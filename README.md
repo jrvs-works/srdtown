@@ -10,7 +10,7 @@ SrdTown holds code only: never game text, art or rules. Each site brings its own
 | --- | --- | --- |
 | [`@srdtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry | 0.1 |
 | [`@srdtown/bot`](packages/bot) | Discord bot plumbing on `@randsum/discord`: component ids, the /bot page's command list and sample replies, dice, term lookup | new |
-| [`@srdtown/rules`](packages/rules) | The private rules text: extract it, find a rule with its page (the fidelity check joins next) | new |
+| [`@srdtown/rules`](packages/rules) | The private rules text: extract it, find a rule with its page, and check a site's data against it | new |
 | [`@srdtown/api`](packages/api) | `/api/info.json` and the compat contract, the dataset API files, llms.txt | new |
 | [`@srdtown/worker`](packages/worker) | The server half of a site: Discord sign-in, D1 helpers and a test harness, backups and share links, error reporting | new |
 

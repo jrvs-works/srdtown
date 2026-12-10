@@ -1,6 +1,6 @@
 {
   "name": "@srdtown/rules",
-  "description": "The CLI and library for a game's private rules text: extract the PDFs, find a rule with its page, and (next) check a site's data against the books",
+  "description": "The CLI and library for a game's private rules text: extract the PDFs, find a rule with its page, and check a site's data against the books",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
@@ -26,6 +26,12 @@
       "import": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      }
+    },
+    "./fidelity": {
+      "import": {
+        "types": "./dist/fidelity/index.d.ts",
+        "default": "./dist/fidelity/index.js"
       }
     }
   },
