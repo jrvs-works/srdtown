@@ -89,7 +89,11 @@ declare module 'svelte/elements' {
       readonly name?: string
       readonly disabled?: boolean
     }
-    'st-tooltip': Base & { readonly text?: string; readonly placement?: 'top' | 'bottom' }
+    'st-tooltip': Base & {
+      readonly text?: string
+      readonly placement?: 'top' | 'bottom'
+      readonly delay?: number
+    }
     'st-dialog': Base & {
       readonly open?: boolean
       readonly heading?: string

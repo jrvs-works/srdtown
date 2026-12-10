@@ -18,6 +18,8 @@ import '../src/offline-banner'
 import type { StPopover } from '../src/popover'
 import '../src/popover'
 import '../src/prose'
+import type { StTooltip } from '../src/tooltip'
+import '../src/tooltip'
 import type { StSearch } from '../src/search'
 import { filterResults } from '../src/search'
 import type { StSegmented } from '../src/segmented'
@@ -169,6 +171,29 @@ describe('controls', () => {
       'false'
     )
     expect(shadow(toggle).querySelector('[part="thumb"]')).not.toBeNull()
+  })
+
+  test('st-tooltip describes its content and opens its bubble in the top layer', async () => {
+    const tooltip = await mount<StTooltip>(
+      '<st-tooltip text="Legal at the start" delay="10"><button>Mule</button></st-tooltip>'
+    )
+    expect(tooltip.querySelector('button')?.getAttribute('aria-description')).toBe(
+      'Legal at the start'
+    )
+    const tip = shadow(tooltip).querySelector<HTMLElement>('[part="tip"]')
+    if (tip === null) throw new Error('no tip')
+    expect(tip.getAttribute('popover')).toBe('manual')
+    const calls: string[] = []
+    tip.showPopover = () => calls.push('show')
+    tip.hidePopover = () => calls.push('hide')
+    tooltip.dispatchEvent(new Event('pointerenter'))
+    expect(calls).toEqual([])
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(calls).toEqual(['show'])
+    expect(tip.style.top).not.toBe('')
+    tooltip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    tooltip.dispatchEvent(new Event('pointerleave'))
+    expect(calls).toEqual(['show', 'hide'])
   })
 
   test('st-tabs builds tabs from its panels and moves with the arrow keys', async () => {
