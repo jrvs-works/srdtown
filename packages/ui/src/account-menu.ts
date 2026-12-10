@@ -4,9 +4,15 @@
 // default slot) and a sign-out button. `unavailable` says sign-in is down
 // instead of offering a link that fails. Identity is per site: the site
 // passes in who is signed in; the element stores nothing.
+//
+// The sign-in link's words can be the site's own markup in the `sign-in`
+// slot. Sign-out POSTs to `sign-out-href` unless a listener cancels the
+// `st-sign-out` event it fires first (a site that signs out with fetch and
+// stays on the page). Parts: control, avatar, initial, name, panel, sign-out,
+// unavailable.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
-import { StElement, define } from './internal/element'
+import { StElement, define, emit } from './internal/element'
 import { control, tokens } from './internal/styles'
 
 export class StAccountMenu extends StElement {
@@ -168,16 +174,25 @@ export class StAccountMenu extends StElement {
     else document.removeEventListener('click', this.#outside)
   }
 
+  /** Fires `st-sign-out`; a listener that cancels it signs out itself, and the form stays put. */
+  #signOut(event: SubmitEvent): void {
+    if (emit(this, 'st-sign-out', {}, true)) return
+    event.preventDefault()
+    this.open = false
+  }
+
   protected override render(): TemplateResult {
     if (this.name === undefined || this.name === '') {
       if (this.unavailable) {
         return html`<span class="unavailable" part="unavailable">${this.unavailableLabel}</span>`
       }
-      return html`<a class="control" part="control" href=${this.signInHref}>${this.signInLabel}</a>`
+      return html`<a class="control" part="control" href=${this.signInHref}
+        ><slot name="sign-in">${this.signInLabel}</slot></a
+      >`
     }
     const face = this.avatar
-      ? html`<img class="avatar" src=${this.avatar} alt="" width="28" height="28" />`
-      : html`<span class="initial" aria-hidden="true">${([...this.name][0] ?? '').toUpperCase()}</span>`
+      ? html`<img class="avatar" part="avatar" src=${this.avatar} alt="" width="28" height="28" />`
+      : html`<span class="initial" part="initial" aria-hidden="true">${([...this.name][0] ?? '').toUpperCase()}</span>`
     return html`<button
         class="control"
         part="control"
@@ -188,12 +203,12 @@ export class StAccountMenu extends StElement {
           this.open = !this.open
         }}
       >
-        ${face}<span class="name">${this.name}</span>
+        ${face}<span class="name" part="name">${this.name}</span>
       </button>
       <div id="panel" class="panel" part="panel" ?hidden=${!this.open}>
         <slot></slot>
-        <form method="post" action=${this.signOutHref}>
-          <button class="signout" type="submit">${this.signOutLabel}</button>
+        <form method="post" action=${this.signOutHref} @submit=${this.#signOut}>
+          <button class="signout" part="sign-out" type="submit">${this.signOutLabel}</button>
         </form>
       </div>`
   }

@@ -165,6 +165,7 @@ declare module 'svelte/elements' {
       readonly unavailable?: boolean
       readonly 'unavailable-label'?: string
       readonly open?: boolean
+      readonly 'onst-sign-out'?: (event: CustomEvent<Record<string, never>>) => void
     }
     'st-install-prompt': Base & { readonly 'onst-install'?: (event: StInstallEvent) => void }
     'st-offline-banner': Base
