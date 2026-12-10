@@ -389,7 +389,7 @@
   }
 
   .swatches i:nth-child(3) {
-    background: var(--st-raised);
+    background: var(--st-ink-subtle);
   }
 
   .swatches i:nth-child(4) {

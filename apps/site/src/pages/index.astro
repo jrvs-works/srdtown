@@ -4,15 +4,23 @@
 // opens in place), the sites on the kit, and the UI kit as an embedded Storybook.
 import '@fontsource/barlow/latin-400.css'
 import '@fontsource/barlow/latin-600.css'
+import '@fontsource/barlow/latin-700.css'
+import '@fontsource/barlow-semi-condensed/latin-600.css'
 import '@fontsource/barlow-semi-condensed/latin-700.css'
+import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/league-spartan/latin-600.css'
 import '@fontsource/league-spartan/latin-700.css'
 import '@fontsource/montserrat/latin-400.css'
 import '@fontsource/montserrat/latin-600.css'
+import '@fontsource/montserrat/latin-700.css'
+import '@fontsource/schibsted-grotesk/latin-600.css'
 import '@fontsource/schibsted-grotesk/latin-700.css'
 import '@fontsource/hanken-grotesk/latin-400.css'
 import '@fontsource/hanken-grotesk/latin-600.css'
+import '@fontsource/hanken-grotesk/latin-700.css'
 import '@fontsource/gabarito/latin-400.css'
+import '@fontsource/gabarito/latin-600.css'
 import '@fontsource/gabarito/latin-700.css'
 import '../styles/themes.css'
 import Roller from '@randsum/ui/astro/roller'
@@ -199,7 +207,8 @@ const map = layers.map(layer => ({
 <script>
   // The specimen walks through the family's themes while it is on screen.
   // The Cycle button pauses and resumes it, and picking a theme pauses it;
-  // hovering it, or focus in the picker, holds it while there. Under reduced motion it
+  // using it, or focus in the picker, holds it while there. It is as tall as
+  // its tallest theme, so a change of theme never moves the page. Under reduced motion it
   // starts paused. Without script it stays in Sage and its controls stay hidden.
   const picker = document.querySelector<HTMLElement & { value: string }>('#theme-picker')
   const walk = document.querySelector<HTMLElement & { pressed: boolean }>('#theme-walk')
@@ -207,7 +216,7 @@ const map = layers.map(layer => ({
 
   if (picker && walk && specimen) {
     const themes = (specimen.dataset.themes ?? 'sage').split(' ')
-    const state = { hovered: false, picking: false, seen: false, timer: 0 }
+    const state = { hovered: false, touched: false, focused: false, picking: false, seen: false, timer: 0 }
 
     const show = (theme: string): void => {
       specimen.dataset.theme = theme
@@ -215,7 +224,8 @@ const map = layers.map(layer => ({
     }
 
     const tick = (): void => {
-      if (state.hovered || state.picking || !state.seen || document.hidden) return
+      const held = state.hovered || state.touched || state.focused || state.picking
+      if (held || !state.seen || document.hidden) return
       const next = themes[(themes.indexOf(specimen.dataset.theme ?? 'sage') + 1) % themes.length]
       if (next) show(next)
     }
@@ -233,13 +243,24 @@ const map = layers.map(layer => ({
       play(false)
       show(picker.value)
     })
-    // Hover on the specimen itself holds it, not on the controls above, so
-    // pressing Cycle visibly resumes the walk.
-    specimen.addEventListener('pointerenter', () => {
-      state.hovered = true
+    // Hover, a touch or focus on the specimen itself holds it (not on the
+    // controls above, so pressing Cycle visibly resumes the walk). A touch has
+    // no hover to end, so it holds until the next touch lands elsewhere.
+    specimen.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') state.hovered = true
     })
-    specimen.addEventListener('pointerleave', () => {
-      state.hovered = false
+    specimen.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'touch') state.hovered = false
+    })
+    document.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch')
+        state.touched = event.composedPath().includes(specimen)
+    })
+    specimen.addEventListener('focusin', () => {
+      state.focused = true
+    })
+    specimen.addEventListener('focusout', () => {
+      state.focused = false
     })
     // Never move the checked theme under a reader who is in the picker.
     picker.addEventListener('focusin', () => {
@@ -248,6 +269,46 @@ const map = layers.map(layer => ({
     picker.addEventListener('focusout', () => {
       state.picking = false
     })
+    // Each theme's fonts set a different height: measure an unseen copy of
+    // the specimen in every theme and hold the stage at the tallest.
+    const sheet = specimen.querySelector<HTMLElement>('.specimen')
+    const fit = async (): Promise<void> => {
+      if (!sheet) return
+      const width = `${specimen.offsetWidth}px`
+      const probes = themes.map(theme => {
+        const probe = specimen.cloneNode(true) as HTMLElement
+        probe.removeAttribute('id')
+        probe.dataset.theme = theme
+        probe.inert = true
+        probe.setAttribute('aria-hidden', 'true')
+        probe.querySelector<HTMLElement>('.specimen')?.style.removeProperty('min-block-size')
+        Object.assign(probe.style, {
+          position: 'absolute',
+          insetBlockStart: '0',
+          insetInlineStart: '0',
+          inlineSize: width,
+          visibility: 'hidden',
+          pointerEvents: 'none'
+        })
+        document.body.append(probe)
+        return probe
+      })
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      await document.fonts.ready
+      const tallest = Math.max(
+        ...probes.map(probe => probe.querySelector<HTMLElement>('.specimen')?.offsetHeight ?? 0)
+      )
+      for (const probe of probes) probe.remove()
+      sheet.style.minBlockSize = `${Math.ceil(tallest)}px`
+    }
+    void fit()
+    const resized = { width: specimen.offsetWidth, timer: 0 }
+    new ResizeObserver(() => {
+      if (specimen.offsetWidth === resized.width) return
+      resized.width = specimen.offsetWidth
+      window.clearTimeout(resized.timer)
+      resized.timer = window.setTimeout(() => void fit(), 200)
+    }).observe(specimen)
     new IntersectionObserver(entries => {
       state.seen = entries.some(entry => entry.isIntersecting)
     }).observe(specimen)
