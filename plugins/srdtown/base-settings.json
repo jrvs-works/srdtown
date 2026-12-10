@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "srdtown": {
+      "source": {
+        "source": "github",
+        "repo": "jrvs-works/srdtown"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "srdtown@srdtown": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(bun *)",
+      "Bash(bun)",
+      "Bash(bunx *)",
+      "Bash(git)",
+      "Bash(git *)",
+      "Bash(gh *)",
+      "Bash(rg *)",
+      "Bash(grep *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(jq *)",
+      "Bash(ls *)",
+      "Bash(ls)"
+    ],
+    "ask": [
+      "Bash(* deploy)",
+      "Bash(* deploy *)",
+      "Bash(*wrangler* delete*)",
+      "Bash(*wrangler* secret *)",
+      "Bash(*wrangler* d1 execute*)",
+      "Bash(*wrangler*--remote*)",
+      "Bash(*wrangler* rollback*)",
+      "Bash(gh repo delete*)",
+      "Bash(gh release delete*)",
+      "Bash(gh secret *)",
+      "Bash(gh variable *)",
+      "Bash(gh api -X DELETE*)",
+      "Bash(gh api * -X DELETE*)",
+      "Bash(gh api --method DELETE*)",
+      "Bash(gh api * --method DELETE*)",
+      "Bash(git branch -D*)",
+      "Bash(git push * --delete*)",
+      "Bash(git push * --force-with-lease*)",
+      "Bash(git rebase*)",
+      "Bash(git clean*)"
+    ],
+    "deny": [
+      "Bash(npm *)",
+      "Bash(yarn *)",
+      "Bash(pnpm *)",
+      "Bash(npx *)",
+      "Bash(git push --force *)",
+      "Bash(git push --force)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force)",
+      "Bash(git push * --force *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git reset --hard*)",
+      "Bash(rm -rf *)"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "srdtown",
+  "owner": {
+    "name": "JRVS.works",
+    "url": "https://jrvs.works"
+  },
+  "metadata": {
+    "description": "The shared agent layer for JRVS.works repos: subagents, skills and hooks every repo enables",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "srdtown",
+      "source": "./plugins/srdtown",
+      "description": "Shared subagents (rules lookup, gate fixer, design reviewer), skills (open a PR, stack PRs, site operations) and hooks (session install, generated-file guard, typecheck) for JRVS.works repos",
+      "homepage": "https://srd.town",
+      "repository": "https://github.com/jrvs-works/srdtown",
+      "license": "MIT",
+      "keywords": ["srdtown", "jrvs-works", "agents", "hooks", "bun", "cloudflare-workers"],
+      "category": "development"
+    }
+  ]
+}

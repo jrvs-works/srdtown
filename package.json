@@ -24,12 +24,13 @@
     "typecheck": "bun run --filter '@srdtown/*' typecheck && bun run --filter srd.town typecheck && tsc --noEmit -p scripts",
     "lint": "biome lint .",
     "format": "biome format --write .",
-    "check": "biome ci . && bun run build && bun run typecheck && bun run test && bun run site:build",
+    "check": "biome ci . && bun run build && bun run typecheck && bun run test && bun run test:plugin && bun run site:build",
     "changeset": "changeset",
     "version:packages": "changeset version",
     "publish:packages": "bun scripts/publish.ts",
     "site:build": "bun run --filter srd.town build",
     "site:dev": "bun run --filter srd.town dev",
-    "storybook": "bun run --filter srd.town-storybook dev"
+    "storybook": "bun run --filter srd.town-storybook dev",
+    "test:plugin": "bun test ./scripts/plugin.test.ts"
   }
 }

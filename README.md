@@ -20,6 +20,10 @@ Planned, one folder each under `packages/`: site and tables.
 
 Every package shares one version, so a site never mixes them.
 
+## The agent plugin
+
+[`plugins/srdtown`](plugins/srdtown) is the Claude Code plugin every JRVS.works repo enables: shared subagents (rules lookup, gate fixer, design reviewer), skills (open a PR, stack PRs, site operations) and hooks (install on session start, guard generated files, typecheck after an edit). It ships from this repo's marketplace, not npm: `/plugin install srdtown --marketplace jrvs-works/srdtown`, or the two settings keys in its README.
+
 ## srd.town
 
 [`apps/site`](apps/site) is srd.town, built on the kit itself: an Astro site whose every element is `@srdtown/ui` in the Sage theme, with a page per package (from its README) and a live gallery of the UI. It is private and never published to npm. `bun run site:dev` serves it; `bun run check` builds it; a green CI on main deploys it to srd.town (`.github/workflows/deploy-site.yml`).
