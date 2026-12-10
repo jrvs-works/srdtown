@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.3.0
+
+### Minor Changes
+
+- [#18](https://github.com/jrvs-works/srdtown/pull/18) [`8aa56f7`](https://github.com/jrvs-works/srdtown/commit/8aa56f70245725499a27d7b24c2c9f79f3c71433) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-footer` puts its stamps at the end of the links' row (the note's, when there are no links), 1.5rem tall, so they add no height to the footer. An empty note adds no gap.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
