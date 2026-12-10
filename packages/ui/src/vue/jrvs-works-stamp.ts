@@ -6,11 +6,12 @@ import '../jrvs-works-stamp'
 
 export type JrvsWorksStampProps = {
   readonly href?: string
+  readonly target?: string
   readonly variant?: StampVariant
 }
 
 export const JrvsWorksStamp: VueWrapper<JrvsWorksStampProps> = wrapVue<JrvsWorksStampProps>(
   'StJrvsWorksStamp',
   'st-jrvs-works-stamp',
-  ['href', 'variant']
+  ['href', 'target', 'variant']
 )

@@ -1,9 +1,10 @@
 // <st-jrvs-works-stamp>: the JRVS.works stamp every family site carries in
 // its footer, linking to jrvs.works. One colour, currentColor, so it takes
 // the footer's ink; it is 2em tall unless the page sets a height.
-import { css, html, svg } from 'lit'
+import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
+import { relFor } from './internal/rel'
 import { STAMP_FRAMED, STAMP_OPEN, STAMP_VIEWBOX } from './internal/stamp-art'
 
 /** `framed` (the default, in a squircle) or `open` (no frame). */
@@ -44,10 +45,13 @@ export class StJrvsWorksStamp extends StElement {
 
   static override properties: PropertyDeclarations = {
     href: { type: String },
+    target: { type: String },
     variant: { type: String, reflect: true }
   }
 
   declare href: string
+  /** Where the link opens, such as `_blank` on a screen a click must not leave. */
+  declare target: string | undefined
   declare variant: StampVariant
 
   constructor() {
@@ -58,7 +62,12 @@ export class StJrvsWorksStamp extends StElement {
 
   protected override render(): TemplateResult {
     const paths = this.variant === 'open' ? STAMP_OPEN : STAMP_FRAMED
-    return html`<a part="link" href=${this.href} aria-label=${JRVS_WORKS_LABEL}
+    return html`<a
+      part="link"
+      href=${this.href}
+      target=${this.target ?? nothing}
+      rel=${relFor(undefined, this.target) ?? nothing}
+      aria-label=${JRVS_WORKS_LABEL}
       ><svg part="stamp" viewBox=${STAMP_VIEWBOX} fill="currentColor" aria-hidden="true" focusable="false">
         ${paths.map(d => svg`<path d=${d}></path>`)}
       </svg></a

@@ -50,6 +50,9 @@ declare module 'svelte/elements' {
       readonly type?: 'button' | 'submit' | 'reset'
       readonly href?: string
       readonly target?: string
+      readonly rel?: string
+      readonly toggle?: boolean
+      readonly pressed?: boolean
       readonly disabled?: boolean
       readonly busy?: boolean
       readonly label?: string
@@ -158,7 +161,15 @@ declare module 'svelte/elements' {
     }
     'st-install-prompt': Base & { readonly 'onst-install'?: (event: StInstallEvent) => void }
     'st-offline-banner': Base
-    'st-footer': Base & { readonly label?: string; readonly stamp?: StampVariant }
-    'st-jrvs-works-stamp': Base & { readonly href?: string; readonly variant?: StampVariant }
+    'st-footer': Base & {
+      readonly label?: string
+      readonly stamp?: StampVariant
+      readonly 'stamp-target'?: string
+    }
+    'st-jrvs-works-stamp': Base & {
+      readonly href?: string
+      readonly target?: string
+      readonly variant?: StampVariant
+    }
   }
 }

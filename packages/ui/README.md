@@ -18,7 +18,8 @@ import type {} from '@srdtown/ui/svelte'   // tag types for Svelte markup
 
 One subpath per element (lodash style), no root entry, so a page bundles only
 what it imports. Lit is a dependency; React, Vue, Svelte, Astro and
-`@lit-labs/ssr` are optional peers.
+`@lit-labs/ssr` are optional peers. The Astro wrappers render on the server, so
+an Astro site installs `@lit-labs/ssr` too.
 
 ## Elements
 
@@ -34,6 +35,15 @@ what it imports. Lit is a dependency; React, Vue, Svelte, Astro and
 | Account | `st-account-menu` (sign-in link, or the signed-in player's menu) |
 | App | `st-install-prompt`, `st-offline-banner` |
 | Footer | `st-footer` with the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice |
+
+`st-button` with `toggle` is a toggle button: it announces whether it is
+`pressed`, and a pressed one is lit in the brand. The page sets `pressed` on
+click. A link-style button takes
+`rel` (with `noopener` added for a new tab). It is not a
+form's default button: a browser presses only a native button on Enter, so a
+form with more than one field keeps a hidden native `<button type="submit">`
+(disabled with it) beside the kit's. `st-jrvs-works-stamp` takes `target` (and
+`st-footer` passes its `stamp-target` on), for a screen a click must not leave.
 
 Events are `st-*` (`st-change`, `st-select`, `st-close`, …), bubbling and
 composed, except `st-toggle`, which stays on the element that opened or closed
