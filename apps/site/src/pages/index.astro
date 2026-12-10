@@ -207,7 +207,14 @@ const map = layers.map(layer => ({
 
   if (picker && walk && specimen) {
     const themes = (specimen.dataset.themes ?? 'sage').split(' ')
-    const state = { hovered: false, focused: false, seen: false, timer: 0 }
+    const state = {
+      hovered: false,
+      focused: false,
+      picking: false,
+      pointer: false,
+      seen: false,
+      timer: 0
+    }
 
     const show = (theme: string): void => {
       specimen.dataset.theme = theme
@@ -215,7 +222,7 @@ const map = layers.map(layer => ({
     }
 
     const tick = (): void => {
-      if (state.hovered || state.focused || !state.seen || document.hidden) return
+      if (state.hovered || state.focused || state.picking || !state.seen || document.hidden) return
       const next = themes[(themes.indexOf(specimen.dataset.theme ?? 'sage') + 1) % themes.length]
       if (next) show(next)
     }
@@ -241,11 +248,26 @@ const map = layers.map(layer => ({
     specimen.addEventListener('pointerleave', () => {
       state.hovered = false
     })
-    specimen.addEventListener('focusin', () => {
+    // Keyboard focus holds it; the focus a click leaves behind does not.
+    specimen.addEventListener('pointerdown', () => {
+      state.pointer = true
+    })
+    specimen.addEventListener('keydown', () => {
+      state.pointer = false
       state.focused = true
+    })
+    specimen.addEventListener('focusin', () => {
+      state.focused = !state.pointer
     })
     specimen.addEventListener('focusout', () => {
       state.focused = false
+    })
+    // Never move the checked theme under a reader who is in the picker.
+    picker.addEventListener('focusin', () => {
+      state.picking = true
+    })
+    picker.addEventListener('focusout', () => {
+      state.picking = false
     })
     new IntersectionObserver(entries => {
       state.seen = entries.some(entry => entry.isIntersecting)

@@ -1,7 +1,7 @@
 /*
  * The family's themes, as other sites set the kit's --st-* roles: each
  * [data-theme] restyles every @srdtown/ui (and @randsum/ui) element inside it,
- * and nothing else. The values are read from each live site's own role block.
+ * and nothing else. The values follow each site's own role block (resolved).
  * `sage` sets nothing, so it is srd.town's own Sage, day or night.
  *
  * The colour roles are registered so a change of theme cross-fades instead of
@@ -98,7 +98,7 @@
     color-scheme: light;
     --st-ground: #efece6;
     --st-raised: #fbfaf7;
-    --st-sunken: #e4ddd0;
+    --st-sunken: #cfcbc5;
     --st-line: #d4cdc5;
     --st-line-strong: #a9a39c;
     --st-ink: #282019;
@@ -106,11 +106,11 @@
     --st-ink-subtle: #6b6257;
     --st-brand: #a85222;
     --st-on-brand: #fbfaf7;
-    --st-accent: #ef894f;
+    --st-accent: #a85222;
     --st-focus: #a85222;
     --st-font-body: "Barlow", system-ui, sans-serif;
     --st-font-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
-    --st-radius: 2px;
+    --st-radius: 3px;
     --st-radius-lg: 4px;
     --st-texture: none;
   }
@@ -199,7 +199,7 @@
     --st-texture: none;
   }
 
-  /* RANDSUM: near-black, one red, Gabarito. */
+  /* RANDSUM: near-black, white actions, Gabarito; its products' red as the accent. */
   [data-theme="randsum"] {
     --st-overlay: rgb(0 0 0 / 0.6);
     --st-danger: #ff6b6b;
@@ -209,17 +209,17 @@
     --st-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
     color-scheme: dark;
     --st-ground: #0f0f11;
-    --st-raised: #1a1a1d;
+    --st-raised: #0f0f11;
     --st-sunken: #141416;
     --st-line: #2a2a2e;
     --st-line-strong: #55555c;
     --st-ink: #f2f2f3;
-    --st-ink-muted: #c8c8cc;
-    --st-ink-subtle: #a3a3aa;
-    --st-brand: #ee6666;
+    --st-ink-muted: #a3a3aa;
+    --st-ink-subtle: #8b8b93;
+    --st-brand: #f2f2f3;
     --st-on-brand: #0f0f11;
     --st-accent: #ee6666;
-    --st-focus: #ee6666;
+    --st-focus: #f2f2f3;
     --st-font-body: "Gabarito", system-ui, sans-serif;
     --st-font-display: "Gabarito", system-ui, sans-serif;
     --st-radius: 8px;

@@ -130,6 +130,8 @@
 
   .mark-under {
     background: linear-gradient(var(--st-accent), var(--st-accent)) 0 92% / 100% 0.12em no-repeat;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   .glance {
@@ -177,14 +179,14 @@
 
   .specimen-stage::before {
     background: color-mix(in srgb, var(--st-brand) 70%, var(--st-ground));
-    rotate: 3.5deg;
-    translate: 0.6rem 0.4rem;
+    rotate: 2deg;
+    translate: 0.3rem 0.4rem;
   }
 
   .specimen-stage::after {
     background: color-mix(in srgb, var(--st-accent) 55%, var(--st-ground));
-    rotate: -2.5deg;
-    translate: -0.5rem 0.5rem;
+    rotate: -1.5deg;
+    translate: -0.3rem 0.5rem;
   }
 
   /* A tall, narrow stage swings far for its angle: keep the sheets on a phone. */
