@@ -1,0 +1,1 @@
+GHSA-37g9-w4hg-h9qr # ws (high), pinned by miniflare via wrangler, apps/site's deploy tool. Only `wrangler deploy` runs, in the Deploy workflow; it starts no WebSocket server. Drop once a wrangler past the 7-day install cooldown pins a fixed ws.
