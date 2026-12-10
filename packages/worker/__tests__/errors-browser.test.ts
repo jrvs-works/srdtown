@@ -219,8 +219,9 @@ describe('createBrowserObservability', () => {
       Object.assign(event, {
         disposition,
         effectiveDirective,
+        documentURI: 'https://site.example/',
         sample: 'Element innerHTML|<p>',
-        sourceFile: '/assets/kofi.js',
+        sourceFile: 'https://site.example/assets/kofi.js',
         lineNumber: 3
       })
       target.dispatchEvent(event)
@@ -230,7 +231,10 @@ describe('createBrowserObservability', () => {
     violation('report', 'script-src')
 
     expect(sent.map(s => [s.report.message, s.report.tags])).toEqual([
-      ['require-trusted-types-for /assets/kofi.js:3', { handler: 'securitypolicyviolation' }]
+      [
+        'require-trusted-types-for https://site.example/assets/kofi.js:3',
+        { handler: 'securitypolicyviolation' }
+      ]
     ])
   })
 
@@ -252,6 +256,34 @@ describe('createBrowserObservability', () => {
     }
     violation('https://site.example/items/brass-lantern/', 'Element innerHTML|Skip to content')
     violation('https://site.example/items/brass-lantern/?x=1', 'Element innerHTML|⌘K')
+    violation('https://site.example/assets/TipJar.js', 'Element innerHTML|<style>')
+
+    expect(sent.map(s => s.report.message)).toEqual([
+      'require-trusted-types-for https://site.example/assets/TipJar.js:1'
+    ])
+  })
+
+  test('a Trusted Types report from a script the site does not serve is dropped', () => {
+    const { sent, transport } = recorder()
+    const target = new EventTarget()
+    createBrowserObservability({ transport }).init({ endpoint: ENDPOINT, target })
+    const violation = (sourceFile: string, sample: string) => {
+      const event = new Event('securitypolicyviolation')
+      Object.assign(event, {
+        disposition: 'report',
+        effectiveDirective: 'require-trusted-types-for',
+        documentURI: 'https://site.example/items/brass-lantern/',
+        sample,
+        sourceFile,
+        lineNumber: 1
+      })
+      target.dispatchEvent(event)
+    }
+    violation('', 'Element innerHTML|<!DOCTYPE html><html lang="en"><head><me')
+    violation('blob:1', 'eval|var KERNEL = 1')
+    violation('blob:https://site.example/0b1c', 'eval|var KERNEL = 1')
+    violation('chrome-extension://abc/content.js', 'Element innerHTML|<div>')
+    violation('https://cdn.example.com/widget.js', 'Element innerHTML|<p>')
     violation('https://site.example/assets/TipJar.js', 'Element innerHTML|<style>')
 
     expect(sent.map(s => s.report.message)).toEqual([

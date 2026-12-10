@@ -216,6 +216,26 @@ function isInlineViolation(violation: SecurityPolicyViolationEvent): boolean {
   return !!violation.sourceFile && !!page && bare(violation.sourceFile) === bare(page)
 }
 
+/**
+ * Whether a Trusted Types violation came from a script the site does not
+ * serve: no `sourceFile` at all, a `blob:` URL, an extension or another
+ * origin. Every script of a site loads from its own origin, so these are a
+ * browser's or an extension's injected code (an `eval` in a `blob:` script,
+ * an `innerHTML` of the whole page with no source file). On salvageunion.io
+ * they were nearly every report.
+ */
+function isForeignViolation(violation: SecurityPolicyViolationEvent): boolean {
+  const page = violation.documentURI || currentPage()
+  if (!violation.sourceFile || !page) return true
+  // A `blob:` URL carries its creator's origin, so it would pass the check below.
+  if (violation.sourceFile.startsWith('blob:')) return true
+  try {
+    return new URL(violation.sourceFile).origin !== new URL(page).origin
+  } catch {
+    return true
+  }
+}
+
 /** Long enough for any real message and a deep minified stack; the Worker reads 16 KB. */
 const MAX_MESSAGE_CHARS = 1_000
 const MAX_STACK_CHARS = 8_000
@@ -447,6 +467,7 @@ export function createBrowserObservability(
         if (violation.disposition !== 'report') return
         if (!violation.effectiveDirective.startsWith('require-trusted-types-for')) return
         if (isInlineViolation(violation)) return
+        if (isForeignViolation(violation)) return
         captureException(
           // Never the violation's `sample`: it is the start of the string the sink was fed,
           // which can be what a player wrote.
