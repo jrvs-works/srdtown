@@ -1,5 +1,11 @@
 # @srdtown/bot
 
+## 0.5.0
+
+### Minor Changes
+
+- [#30](https://github.com/jrvs-works/srdtown/pull/30) [`b92afbe`](https://github.com/jrvs-works/srdtown/commit/b92afbed936b21cb583cfa3b2395c9f5d360722e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `familyCredit()`, `ROLLS_BY_RANDSUM` and `JRVS_WORKS`: the one credit line every JRVS.works bot ends its cards on, so each bot keeps its own design and still reads as one family.
+
 ## 0.4.1
 
 ### Patch Changes
