@@ -83,9 +83,9 @@ const map = layers.map(layer => ({
     </div>
 
     <figure class="dress" aria-labelledby="dress-caption">
-      <div class="picker">
+      <div class="picker" id="theme-controls" hidden>
         <Segmented id="theme-picker" label="Theme" value="sage" options={themes} />
-        <span id="theme-walk-wrap" hidden><Button id="theme-walk" size="sm" toggle pressed>Cycle</Button></span>
+        <Button id="theme-walk" size="sm" toggle pressed>Cycle</Button>
       </div>
       <div
         class="specimen-stage"
@@ -188,7 +188,7 @@ const map = layers.map(layer => ({
       the --st-* roles to its own theme; these stories wear srd.town's Sage, day or night.
     </p>
     <iframe
-      class="storybook reveal"
+      class="storybook"
       src="/storybook/?path=/story/reference--entity-card"
       title="@srdtown/ui Storybook"
       loading="lazy"></iframe>
@@ -200,7 +200,7 @@ const map = layers.map(layer => ({
   // The specimen walks through the family's themes while it is on screen.
   // The Cycle button pauses and resumes it; picking a theme pauses it;
   // hovering it or focusing inside it holds it while there. Under reduced motion it
-  // starts paused. Without script it stays in Sage and the button stays hidden.
+  // starts paused. Without script it stays in Sage and its controls stay hidden.
   const picker = document.querySelector<HTMLElement & { value: string }>('#theme-picker')
   const walk = document.querySelector<HTMLElement & { pressed: boolean }>('#theme-walk')
   const specimen = document.querySelector<HTMLElement>('#specimen')
@@ -233,8 +233,8 @@ const map = layers.map(layer => ({
       if (on) state.timer = window.setInterval(tick, 3200)
     }
 
-    const wrap = document.getElementById('theme-walk-wrap')
-    if (wrap) wrap.hidden = false
+    const controls = document.getElementById('theme-controls')
+    if (controls) controls.hidden = false
     walk.addEventListener('click', () => play(!walk.pressed))
     picker.addEventListener('change', () => {
       play(false)
@@ -251,6 +251,12 @@ const map = layers.map(layer => ({
     // Keyboard focus holds it; the focus a click leaves behind does not.
     specimen.addEventListener('pointerdown', () => {
       state.pointer = true
+    })
+    // Focus lands on pointerdown, so the flag only has to outlive this click.
+    specimen.addEventListener('pointerup', () => {
+      window.setTimeout(() => {
+        state.pointer = false
+      })
     })
     specimen.addEventListener('keydown', () => {
       state.pointer = false

@@ -114,8 +114,6 @@
     gap: clamp(2rem, 5vw, 4rem);
     align-items: center;
     padding: clamp(1.5rem, 6vw, 4rem) 0 clamp(1.5rem, 5vw, 3rem);
-    overflow: clip;
-    overflow-clip-margin: 1rem;
   }
 
   @media (min-width: 62rem) {
@@ -141,14 +139,14 @@
 
   /* The specimen: live elements on a stage, with two tilted sheets behind it
      in the theme's brand and accent, so the stack reads as one kit in many
-     dresses. The hero clips the sheets a little past its edge, so a tilt never
-     widens the page. */
+     dresses. The tilt is small enough that the sheets stay inside the page's
+     side margin, so they never widen the page. */
   .dress {
     margin: 0;
     min-inline-size: 0;
   }
 
-  .picker {
+  .picker:not([hidden]) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
