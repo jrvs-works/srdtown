@@ -272,8 +272,11 @@ const map = layers.map(layer => ({
     // Each theme's fonts set a different height: measure an unseen copy of
     // the specimen in every theme and hold the stage at the tallest.
     const sheet = specimen.querySelector<HTMLElement>('.specimen')
+    const runs = { latest: 0 }
     const fit = async (): Promise<void> => {
       if (!sheet) return
+      runs.latest += 1
+      const run = runs.latest
       const width = `${specimen.offsetWidth}px`
       const probes = themes.map(theme => {
         const probe = specimen.cloneNode(true) as HTMLElement
@@ -293,15 +296,20 @@ const map = layers.map(layer => ({
         document.body.append(probe)
         return probe
       })
-      await new Promise(resolve => requestAnimationFrame(resolve))
+      // Reading a height lays the probes out, which asks for their fonts;
+      // only then does fonts.ready wait for them.
+      for (const probe of probes) void probe.offsetHeight
       await document.fonts.ready
+      await new Promise(resolve => requestAnimationFrame(resolve))
       const tallest = Math.max(
         ...probes.map(probe => probe.querySelector<HTMLElement>('.specimen')?.offsetHeight ?? 0)
       )
       for (const probe of probes) probe.remove()
+      if (run !== runs.latest) return
       sheet.style.minBlockSize = `${Math.ceil(tallest)}px`
     }
     void fit()
+    document.fonts.addEventListener('loadingdone', () => void fit())
     const resized = { width: specimen.offsetWidth, timer: 0 }
     new ResizeObserver(() => {
       if (specimen.offsetWidth === resized.width) return

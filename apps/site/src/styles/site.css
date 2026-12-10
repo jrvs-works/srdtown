@@ -200,9 +200,9 @@
     }
   }
 
+  /* Not clipped: the roller's result and keys open below it. */
   .specimen {
-    overflow: hidden;
-    min-block-size: 25rem;
+    min-block-size: 30rem;
     background: var(--st-ground);
     color: var(--st-ink);
     font-family: var(--st-font-body);
@@ -217,6 +217,7 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 0.7rem 1rem;
+    border-radius: calc(var(--st-radius-lg) - 1px) calc(var(--st-radius-lg) - 1px) 0 0;
     background: var(--st-brand);
     color: var(--st-on-brand);
   }
