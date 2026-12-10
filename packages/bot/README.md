@@ -9,6 +9,7 @@ The Discord plumbing every SRD site's bot repeats, built on [`@randsum/discord`]
 | `rollNotation(notation)` | Free-form dice (`2d8+3`, `4d6L`) on `@randsum/roller`, held to `DICE_LIMITS` (dice, sides, groups, and the pool an explode can grow to). Returns the kept and dropped dice, or `{ problem }` in words a player can act on. `notationProblem` checks notation without rolling; `rollDie(sides)` rolls one die. |
 | `sampleReply(command, view)` | A reply as the /bot page pictures it: component ids and menu options dropped. `renderSampleRepliesModule` writes the samples as a committed module. |
 | `createTermFinder(() => terms, options)` | The terms a chat message names, longest first, for a "Look up" message menu. One-word names need their capital unless `matchCase` says otherwise. Punctuation between a name's words (`Warden: Ember`) is part of it, and a message may respace it or leave it out. |
+| `familyCredit({ dice })` | The family's credit line for a card's end: "Rolls by RANDSUM · JRVS.works" (linked), or "JRVS.works" alone on a card that rolls nothing. Each bot keeps its own design and ends on this line, so every bot reads as one family. Also `ROLLS_BY_RANDSUM` and `JRVS_WORKS`. |
 
 The generated modules are JSON-shaped: format them after writing (and format the fresh render before a drift test compares it), or leave them out of the formatter.
 
