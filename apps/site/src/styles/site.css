@@ -2,7 +2,7 @@
  * srd.town's own layout. Colour, type and shape come from the Sage theme's
  * --st-* roles (@srdtown/ui/themes/sage.css); nothing here names a colour.
  */
-@layer base, site;
+@layer base, themes, site;
 
 @layer base {
   *,
@@ -299,7 +299,6 @@
   }
 
   .tile:hover {
-    translate: 0 -2px;
     border-color: var(--st-line-strong);
     border-inline-start-color: var(--st-accent);
     box-shadow: var(--st-shadow);
@@ -350,8 +349,6 @@
   }
 
   .site:hover {
-    translate: 0 -4px;
-    rotate: -1deg;
     box-shadow: var(--st-shadow);
   }
 
@@ -399,6 +396,15 @@
   /* Things rise into place as they scroll in, where the browser can tie
      an animation to scrolling and the reader has not asked for less motion. */
   @media (prefers-reduced-motion: no-preference) {
+    .tile:hover {
+      translate: 0 -2px;
+    }
+
+    .site:hover {
+      translate: 0 -4px;
+      rotate: -1deg;
+    }
+
     @supports (animation-timeline: view()) {
       .reveal {
         animation: rise linear both;

@@ -241,11 +241,20 @@ const map = layers.map(layer => ({
     window.setInterval(tick, 3200)
   }
 
-  // A tile on the map opens its package's card before the page lands on it.
+  // A package's card opens when the address names it: from a tile on the
+  // map, or a shared /#pkg-<slug> link.
+  const openCard = (id: string): void => {
+    if (!id.startsWith('pkg-')) return
+    const card = document.getElementById(id) as
+      | (HTMLElement & { toggle?: (force?: boolean) => void })
+      | null
+    card?.toggle?.(true)
+  }
+  const openFromHash = (): void => openCard(decodeURIComponent(location.hash.slice(1)))
+  window.addEventListener('hashchange', openFromHash)
+  void customElements.whenDefined('st-entity-card').then(openFromHash)
+  // The same tile twice changes no hash, so a tile opens its card itself too.
   for (const tile of document.querySelectorAll<HTMLAnchorElement>('[data-open]')) {
-    tile.addEventListener('click', () => {
-      const card = document.getElementById(tile.dataset.open ?? '') as (HTMLElement & { open?: boolean }) | null
-      if (card) card.open = true
-    })
+    tile.addEventListener('click', () => openCard(tile.dataset.open ?? ''))
   }
 </script>
