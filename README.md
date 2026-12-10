@@ -22,7 +22,7 @@ Every package shares one version, so a site never mixes them.
 
 ## srd.town
 
-[`apps/site`](apps/site) is srd.town, built on the kit itself: an Astro site whose every element is `@srdtown/ui` in the Sage theme, with a page per package (from its README) and a live gallery of the UI. It is private and never published. `bun run site:dev` serves it; `bun run check` builds it.
+[`apps/site`](apps/site) is srd.town, built on the kit itself: an Astro site whose every element is `@srdtown/ui` in the Sage theme, with a page per package (from its README) and a live gallery of the UI. It is private and never published to npm. `bun run site:dev` serves it; `bun run check` builds it; a green CI on main deploys it to srd.town (`.github/workflows/deploy-site.yml`).
 
 ## Develop
 
