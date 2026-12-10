@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    // The browser half reads window events, Storage and CSP violation events.
+    "lib": ["ESNext", "DOM"]
+  },
+  "include": ["src/**/*", "__tests__/**/*"]
+}
