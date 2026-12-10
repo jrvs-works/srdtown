@@ -290,7 +290,8 @@ export async function handleErrorReport(
   }
   if (report === null) return noStore(400)
 
-  console.error(errorOfReport(report), {
+  const error = errorOfReport(report)
+  console.error(error, {
     source: 'browser',
     app: options.app,
     url: report.url,
@@ -298,7 +299,11 @@ export async function handleErrorReport(
     tags: report.tags,
     context: report.context,
     // A fingerprinted error is logged under its fingerprint; its own message and stack ride along.
-    ...(report.fingerprint ? { message: report.message, stack: report.stack } : {}),
+    // Otherwise the headline is the message, as `reportError` logs it: without it Workers Logs
+    // showed a browser error's first stack frame (` at nc (…app.js:6:36149)`) as its message.
+    ...(report.fingerprint
+      ? { message: report.message, stack: report.stack }
+      : { message: headlineOf(error) }),
     userAgent: request.headers.get('user-agent') ?? undefined
   })
   return noStore(204)

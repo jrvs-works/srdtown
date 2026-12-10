@@ -85,6 +85,7 @@ describe('handleErrorReport', () => {
       release: 'abc123',
       tags: { handler: 'error' },
       context: { where: 'island' },
+      message: 'TypeError: x is undefined',
       userAgent: 'test-agent'
     })
   })
