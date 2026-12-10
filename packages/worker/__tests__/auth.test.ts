@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AuthConfig, Identity, SessionAnswer } from '../src/auth'
-import { AUTH_PATHS, createAuth, discordAvatar, SESSION_MS, waitingFor } from '../src/auth'
+import {
+  AUTH_PATHS,
+  activityOrigin,
+  createAuth,
+  discordAvatar,
+  SESSION_MS,
+  waitingFor
+} from '../src/auth'
+import { SIGN_IN_SQL, TEST_SIGN_IN_SQL } from '../src/d1'
 import { seedAccounts, testDatabase } from '../src/d1/testing'
 
 const ORIGIN = 'https://site.example'
@@ -89,6 +97,7 @@ describe('signing in with Discord', () => {
     const res = await answer(get(AUTH_PATHS.session, session), c)
     const body = (await res.json()) as SessionAnswer
     expect(body.name).toBe('Wren')
+    expect(body.person).toBe('80351110224678912')
     expect(body.avatarUrl).toStartWith('https://cdn.discordapp.com/embed/avatars/')
   })
 
@@ -288,6 +297,123 @@ describe('deleting an account', () => {
 
   test('signed out is a 401', async () => {
     expect((await answer(post(AUTH_PATHS.deleteAccount), config())).status).toBe(401)
+  })
+})
+
+describe('the Discord Activity (activity)', () => {
+  const FRAME = activityOrigin('client')
+  const fromFrame = (path: string, body: unknown, cookie = '') =>
+    new Request(`${ORIGIN}${path}`, {
+      method: 'POST',
+      headers: { cookie, origin: FRAME, 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+
+  test('is not answered unless the site turns it on', async () => {
+    expect(await createAuth(config()).handle(get(AUTH_PATHS.activity ?? ''))).toBeNull()
+  })
+
+  test('gives the SDK its client id, or 503 without Discord', async () => {
+    const res = await answer(get(AUTH_PATHS.activity ?? ''), config({ activity: true }))
+    expect(await res.json()).toEqual({ clientId: 'client' })
+    const none = config({ activity: true, discord: undefined })
+    expect((await answer(get(AUTH_PATHS.activity ?? ''), none)).status).toBe(503)
+  })
+
+  test('trades the code for a session in a partitioned cookie, and answers the token', async () => {
+    const c = config({ activity: true })
+    const res = await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'abc' }), c)
+    expect(await res.json()).toEqual({ accessToken: 'discord-token' })
+    const set = res.headers.get('set-cookie') ?? ''
+    expect(set).toContain('SameSite=None; Secure; Partitioned')
+    const session = set.split(';')[0] ?? ''
+    const who = await answer(
+      new Request(`${ORIGIN}${AUTH_PATHS.session}`, {
+        headers: { cookie: session, referer: `${FRAME}/` }
+      }),
+      c
+    )
+    expect(((await who.json()) as SessionAnswer).name).toBe('Wren')
+  })
+
+  test('a refused code is a 401 and saves nothing; no code is a 400', async () => {
+    const c = config({ activity: true })
+    expect((await answer(fromFrame(AUTH_PATHS.activity ?? '', {}), c)).status).toBe(400)
+    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
+      async () => new Response('no', { status: 400 })
+    )
+    expect((await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'x' }), c)).status).toBe(401)
+  })
+
+  test('the frame may sign out, its cookie cleared partitioned; another origin may not', async () => {
+    const c = config({ activity: true })
+    const out = await answer(fromFrame(AUTH_PATHS.signOut, null), c)
+    expect(out.status).toBe(204)
+    expect(out.headers.get('set-cookie')).toContain('Partitioned')
+    const other = await answer(post(AUTH_PATHS.activity ?? '', '', 'https://evil.example'), c)
+    expect(other.status).toBe(403)
+  })
+})
+
+describe('preview builds (callbackOrigin, previewHosts)', () => {
+  const PREVIEW = 'abc123-site.workers.dev'
+  const previews = { callbackOrigin: ORIGIN, previewHosts: /^[a-z0-9]+-site\.workers\.dev$/ }
+
+  test('a preview sends Discord to the listed callback, naming itself in the state', async () => {
+    const res = await createAuth(config(previews)).handle(
+      new Request(`https://${PREVIEW}${AUTH_PATHS.signIn}`)
+    )
+    const to = new URL(res?.headers.get('location') ?? '')
+    expect(to.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/auth/callback/`)
+    expect(to.searchParams.get('state')).toStartWith(`${PREVIEW}~`)
+  })
+
+  test('the listed callback hands the round trip on to the preview, query unchanged', async () => {
+    const query = `?code=abc&state=${PREVIEW}~xyz`
+    const res = await answer(get(`${AUTH_PATHS.callback}${query}`), config(previews))
+    expect(res.headers.get('location')).toBe(`https://${PREVIEW}/auth/callback/${query}`)
+  })
+
+  test('a host the site does not list is never handed a code', async () => {
+    const query = '?code=abc&state=evil.example~xyz'
+    const res = await answer(get(`${AUTH_PATHS.callback}${query}`), config(previews))
+    expect(res.headers.get('location')).toBe('/app/')
+  })
+
+  test('without callbackOrigin, the state is plain and nothing is handed on', async () => {
+    const res = await answer(get(AUTH_PATHS.signIn), config())
+    expect(new URL(res.headers.get('location') ?? '').searchParams.get('state')).not.toContain('~')
+  })
+})
+
+describe('the test seam (testSignIn)', () => {
+  const seam = () =>
+    config({ testSignIn: true, sql: testDatabase({ sql: [SIGN_IN_SQL, TEST_SIGN_IN_SQL] }) })
+  const asTest = (body: unknown) =>
+    new Request(`${ORIGIN}${AUTH_PATHS.testSignIn}`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+
+  test('is not answered unless the site turns it on', async () => {
+    expect(await createAuth(config()).handle(asTest({}))).toBeNull()
+  })
+
+  test('signs up once, signs in with the same password, and names a stand-in person', async () => {
+    const c = seam()
+    const up = await answer(asTest({ email: 'a@test', password: 'pw', flow: 'signUp' }), c)
+    expect(up.status).toBe(204)
+    expect((await answer(asTest({ email: 'a@test', password: 'pw' }), c)).status).toBe(409)
+    expect(
+      (await answer(asTest({ email: 'a@test', password: 'no', flow: 'signIn' }), c)).status
+    ).toBe(401)
+    const back = await answer(asTest({ email: 'a@test', password: 'pw', flow: 'signIn' }), c)
+    const session = back.headers.get('set-cookie')?.split(';')[0] ?? ''
+    const who = (await createAuth(c).identityOf(get('/', session))) as Identity
+    expect(who.discordId).toMatch(/^test:[0-9a-f]{64}$/)
+    expect(who.admin).toBe(false)
+    expect((await answer(asTest({ email: '', password: 'pw' }), c)).status).toBe(400)
   })
 })
 

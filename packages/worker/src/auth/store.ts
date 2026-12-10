@@ -5,7 +5,10 @@ import { randomToken, sha256Hex } from './crypto'
 
 /** How an account signs in, and the profile that sign-in brings. */
 export interface SignIn {
-  discordId: string
+  /** `null` only for a test account (`TEST_SIGN_IN_SQL`), which signs in by email. */
+  discordId: string | null
+  /** A test account's email; absent or `null` for a Discord one. */
+  testEmail?: string | null | undefined
   name: string | null
   avatarUrl: string | null
   email: string | null
@@ -17,7 +20,9 @@ export interface Account extends SignIn {
 
 interface AccountRow {
   account_id: string
-  discord_id: string
+  discord_id: string | null
+  /** Only where the site added the test seam's columns (`TEST_SIGN_IN_SQL`). */
+  test_email?: string | null
   name: string | null
   avatar_url: string | null
   email: string | null
@@ -27,6 +32,7 @@ function accountOf(row: AccountRow): Account {
   return {
     accountId: row.account_id,
     discordId: row.discord_id,
+    ...(row.test_email ? { testEmail: row.test_email } : {}),
     name: row.name,
     avatarUrl: row.avatar_url,
     email: row.email
@@ -89,6 +95,45 @@ export async function saveAccount(
     account.name,
     account.avatarUrl,
     account.email,
+    now,
+    now
+  )
+}
+
+/** A test account's stored password hash, or `undefined` when there is no such account. */
+export async function testSecret(sql: Sql, email: string): Promise<string | null | undefined> {
+  const row = await sql.first<{ secret: string | null }>(
+    'select secret from accounts where test_email = ?',
+    email
+  )
+  return row === null ? undefined : row.secret
+}
+
+/** The id of the test account `email` signs in to, or `null` for its first. */
+export async function testAccountIdOf(sql: Sql, email: string): Promise<string | null> {
+  const row = await sql.first<{ account_id: string }>(
+    'select account_id from accounts where test_email = ?',
+    email
+  )
+  return row?.account_id ?? null
+}
+
+/** Saves a test account: no Discord id, its email and the password's hash (kept once set). */
+export async function saveTestAccount(
+  sql: Sql,
+  account: { accountId: string; email: string; secret: string },
+  now: number
+): Promise<void> {
+  await sql.run(
+    `insert into accounts
+       (account_id, discord_id, test_email, name, avatar_url, email, secret, created_at, updated_at)
+     values (?, null, ?, null, null, ?, ?, ?, ?)
+     on conflict (account_id) do update set
+       secret = coalesce(accounts.secret, excluded.secret), updated_at = excluded.updated_at`,
+    account.accountId,
+    account.email,
+    account.email,
+    account.secret,
     now,
     now
   )

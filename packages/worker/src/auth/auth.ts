@@ -12,6 +12,20 @@
  *   - `POST sign-out`     → the session closed.
  *   - `POST delete-account` → `removeAccount`, then the sign-in and every session.
  *
+ * Opt-ins a site turns on in {@link AuthConfig}:
+ *
+ *   - `activity`: a Discord Activity's frame signs in through `GET activity`
+ *     (the client id) and `POST activity {code}` (the Embedded App SDK's code
+ *     traded for a session and Discord's access token). Discord shows the frame
+ *     on discord.com, so its cookies are partitioned (CHIPS), and its POSTs
+ *     count as the site's own.
+ *   - `callbackOrigin` with `previewHosts`: a preview build's round trip comes
+ *     back through the one callback Discord lists, which hands the code on to
+ *     the preview named in the state. PKCE ties the code to the verifier in the
+ *     preview's own cookie, so the hand-off carries nothing another host could use.
+ *   - `testSignIn`: `POST test-sign-in {email, password, flow}`, accounts with
+ *     no Discord, for end-to-end tests. Never on in production.
+ *
  * Every other route asks `identityOf` who is calling.
  */
 
@@ -19,7 +33,7 @@ import { Discord, generateCodeVerifier, generateState, OAuth2RequestError } from
 import { json, readCookie, redirect, sameOrigin, setCookie, sitePath } from '../http'
 import type { Sql } from '../d1/sql'
 import { reportError } from '../errors/server'
-import { base64urlJson, fromBase64urlJson } from './crypto'
+import { base64urlJson, fromBase64urlJson, passwordHash, sha256Hex } from './crypto'
 import type { Account } from './store'
 import {
   accountIdOf,
@@ -28,7 +42,10 @@ import {
   openSession,
   readSession,
   SESSION_MS,
-  saveAccount
+  saveAccount,
+  saveTestAccount,
+  testAccountIdOf,
+  testSecret
 } from './store'
 
 /** The sign-in's addresses. Matched with or without a closing slash. */
@@ -38,6 +55,10 @@ export interface AuthPaths {
   session: string
   signOut: string
   deleteAccount: string
+  /** The Discord Activity's sign-in (`AuthConfig.activity`). */
+  activity?: string | undefined
+  /** The test seam (`AuthConfig.testSignIn`). */
+  testSignIn?: string | undefined
 }
 
 /** Where the sign-in lives unless a site says otherwise: under `/auth/`, each ending in a slash. */
@@ -46,12 +67,18 @@ export const AUTH_PATHS: AuthPaths = {
   callback: '/auth/callback/',
   session: '/auth/session/',
   signOut: '/auth/sign-out/',
-  deleteAccount: '/auth/delete-account/'
+  deleteAccount: '/auth/delete-account/',
+  activity: '/auth/activity/',
+  testSignIn: '/auth/test-sign-in/'
 }
 
 /** Who a Worker route's caller is. The family's Identity contract. */
 export interface Identity {
   accountId: string
+  /**
+   * The Discord id; for a test account (no Discord), a stable stand-in, `test:`
+   * and the SHA-256 of its email, which no Discord id can equal.
+   */
   discordId: string
   name: string | null
   avatarUrl: string | null
@@ -63,6 +90,8 @@ export interface Identity {
 export interface SessionAnswer {
   /** The account's id. */
   account: string
+  /** Who the account is to the site's rooms: {@link Identity.discordId}. */
+  person: string
   /** Discord's display name and avatar, for the header. */
   name: string | null
   avatarUrl: string | null
@@ -99,6 +128,20 @@ export interface AuthConfig {
    * claimed by someone else before its owner first signs in.
    */
   claimWaiting?: boolean | undefined
+  /** Sign-in from the Discord Activity's frame (`paths.activity`). Needs `discord`. */
+  activity?: boolean | undefined
+  /**
+   * Whose callback Discord returns to (`AUTH_CALLBACK_ORIGIN`), when it is not
+   * this origin's: a preview build's round trip goes through it.
+   */
+  callbackOrigin?: string | undefined
+  /** The hosts a callback hands a round trip on to: the site's preview builds. */
+  previewHosts?: RegExp | undefined
+  /**
+   * The test seam (`paths.testSignIn`): accounts by email and password, with
+   * no Discord. Needs `TEST_SIGN_IN_SQL`'s columns. Never on in production.
+   */
+  testSignIn?: boolean | undefined
   now?: (() => number) | undefined
 }
 
@@ -111,6 +154,21 @@ export interface Auth {
 
 const OAUTH_TTL_S = 10 * 60
 const FAILED_TTL_S = 60
+/** Between a preview's host and the random state, in a round trip handed on. */
+const STATE_HOST = '~'
+/** How a test account (no Discord) is named to the rooms. */
+const TEST_SUBJECT = 'test:'
+
+/** The Discord Activity's frame origin for this application. */
+export const activityOrigin = (clientId: string): string => `https://${clientId}.discordsays.com`
+
+/**
+ * A cookie for the Activity's frame. Discord shows it on discord.com, so the
+ * frame is a third party there: the browser keeps only a cookie that is
+ * `SameSite=None`, `Secure` and `Partitioned` (CHIPS), kept for discord.com alone.
+ */
+const activityCookie = (name: string, value: string, maxAgeS: number): string =>
+  `${name}=${value}; Path=/; Max-Age=${maxAgeS}; HttpOnly; SameSite=None; Secure; Partitioned`
 
 /** The path with its closing slash, given or not. */
 const withSlash = (path: string): string => `${path.replace(/\/$/, '')}/`
@@ -157,28 +215,71 @@ export function createAuth(config: AuthConfig): Auth {
       .filter(Boolean)
   )
   const route = new Map<string, keyof AuthPaths>(
-    (Object.entries(paths) as [keyof AuthPaths, string][]).map(([name, path]) => [
-      withSlash(path),
-      name
-    ])
+    (Object.entries(paths) as [keyof AuthPaths, string | undefined][]).flatMap(([name, path]) =>
+      path === undefined ? [] : [[withSlash(path), name] as const]
+    )
   )
 
-  const identityFor = (a: Account): Identity => ({
+  /** The rooms' name for an account: its Discord id, or a test account's stand-in. */
+  const personOf = async (a: Account): Promise<string> =>
+    a.discordId ?? `${TEST_SUBJECT}${await sha256Hex(a.testEmail ?? a.accountId)}`
+
+  const identityFor = async (a: Account): Promise<Identity> => ({
     accountId: a.accountId,
-    discordId: a.discordId,
+    discordId: await personOf(a),
     name: a.name,
     avatarUrl: a.avatarUrl,
-    admin: admins.has(a.discordId)
+    admin: a.discordId !== null && admins.has(a.discordId)
   })
+
+  const callbackOrigin = (url: URL): string =>
+    config.callbackOrigin?.replace(/\/$/, '') || url.origin
 
   const discordClient = (url: URL): Discord | null =>
     config.discord
       ? new Discord(
           config.discord.clientId,
           config.discord.clientSecret,
-          `${url.origin}${paths.callback}`
+          `${callbackOrigin(url)}${paths.callback}`
         )
       : null
+
+  const frame = (): string | null =>
+    config.activity && config.discord ? activityOrigin(config.discord.clientId) : null
+
+  /** Whether a request comes from the Activity's frame: its origin, or a GET's referrer. */
+  function inActivity(request: Request): boolean {
+    const origin = frame()
+    if (origin === null) return false
+    const sent = request.headers.get('origin')
+    if (sent !== null) return sent === origin
+    return (request.headers.get('referer') ?? '').startsWith(`${origin}/`)
+  }
+
+  /** A write from this site's own page, or from its Activity's frame. */
+  const fromSite = (request: Request, url: URL): boolean =>
+    sameOrigin(request, url) || (frame() !== null && request.headers.get('origin') === frame())
+
+  /** The session cookie as this request's browser keeps it: partitioned in the Activity's frame. */
+  const sessionSet = (request: Request, url: URL, value: string, maxAgeS: number): string =>
+    inActivity(request)
+      ? activityCookie(sessionCookie, value, maxAgeS)
+      : setCookie(url, sessionCookie, value, maxAgeS)
+
+  /**
+   * The preview a round trip started on, when it came back here instead: the
+   * callback answers it there, Discord's query unchanged. `null` for a state
+   * this host keeps.
+   */
+  function handOn(url: URL): Response | null {
+    if (!config.previewHosts) return null
+    const state = url.searchParams.get('state') ?? ''
+    const at = state.lastIndexOf(STATE_HOST)
+    if (at < 0) return null
+    const host = state.slice(0, at)
+    if (host === url.host || !config.previewHosts.test(host)) return null
+    return redirect(`https://${host}${paths.callback}${url.search}`)
+  }
 
   function failed(url: URL, on: boolean): string[] {
     const at = config.failedMark?.indexOf('=') ?? -1
@@ -191,7 +292,8 @@ export function createAuth(config: AuthConfig): Auth {
   function signIn(url: URL): Response {
     const discord = discordClient(url)
     if (discord === null) return new Response('Sign-in is not configured here', { status: 503 })
-    const state = generateState()
+    const own = callbackOrigin(url) === url.origin
+    const state = own ? generateState() : `${url.host}${STATE_HOST}${generateState()}`
     const verifier = generateCodeVerifier()
     const to = sitePath(url.searchParams.get('to'), frontDoor)
     const authorize = discord.createAuthorizationURL(state, verifier, [
@@ -213,6 +315,8 @@ export function createAuth(config: AuthConfig): Auth {
   }
 
   async function callback(request: Request, url: URL): Promise<Response> {
+    const handed = handOn(url)
+    if (handed !== null) return handed
     const saved = readOAuth(request)
     const clear = setCookie(url, oauthCookie, '', 0, { path: oauthPath })
     const to = sitePath(saved?.to, frontDoor)
@@ -275,32 +379,33 @@ export function createAuth(config: AuthConfig): Auth {
 
   async function session(request: Request, url: URL): Promise<Response> {
     const raw = readCookie(request, sessionCookie)
-    const signedOut = () => json(null, 401, raw ? [setCookie(url, sessionCookie, '', 0)] : [])
+    const signedOut = () => json(null, 401, raw ? [sessionSet(request, url, '', 0)] : [])
     if (!raw) return signedOut()
     const found = await readSession(config.sql, raw, now())
     if (found === null) return signedOut()
     const answer: SessionAnswer = {
       account: found.account.accountId,
+      person: await personOf(found.account),
       name: found.account.name,
       avatarUrl: found.account.avatarUrl
     }
     return json(
       answer,
       200,
-      found.renewed ? [setCookie(url, sessionCookie, raw, SESSION_MS / 1000)] : []
+      found.renewed ? [sessionSet(request, url, raw, SESSION_MS / 1000)] : []
     )
   }
 
-  const closed = (url: URL): Response =>
+  const closed = (request: Request, url: URL): Response =>
     new Response(null, {
       status: 204,
-      headers: { 'set-cookie': setCookie(url, sessionCookie, '', 0), 'cache-control': 'no-store' }
+      headers: { 'set-cookie': sessionSet(request, url, '', 0), 'cache-control': 'no-store' }
     })
 
   async function signOut(request: Request, url: URL): Promise<Response> {
     const raw = readCookie(request, sessionCookie)
     if (raw) await closeSession(config.sql, raw)
-    return closed(url)
+    return closed(request, url)
   }
 
   /** Everything the account holds, then its sign-in and every session, so no cookie outlives it. */
@@ -311,12 +416,103 @@ export function createAuth(config: AuthConfig): Auth {
       return json(
         { errorMessage: 'Not signed in' },
         401,
-        raw ? [setCookie(url, sessionCookie, '', 0)] : []
+        raw ? [sessionSet(request, url, '', 0)] : []
       )
-    const refused = (await config.removeAccount?.(identityFor(found.account))) ?? null
+    const refused = (await config.removeAccount?.(await identityFor(found.account))) ?? null
     if (refused !== null) return refused
     await forgetAccount(config.sql, found.account.accountId)
-    return closed(url)
+    return closed(request, url)
+  }
+
+  /** `GET activity`: the client id the Activity's SDK starts with, or 503 unset. */
+  function activityClient(): Response {
+    if (!config.discord) return new Response('Sign-in is not configured here', { status: 503 })
+    return json({ clientId: config.discord.clientId })
+  }
+
+  /**
+   * `POST activity {code}`: the code the SDK's `authorize` gave, traded with
+   * Discord (an Activity's code has no redirect), the account saved and a
+   * session opened in the frame's partitioned cookie. Answers Discord's access
+   * token, which the SDK's `authenticate` takes. A refused code is a 401, and
+   * nothing is saved.
+   */
+  async function activityToken(request: Request): Promise<Response> {
+    if (!config.discord) return new Response('Sign-in is not configured here', { status: 503 })
+    const body = (await request.json().catch(() => null)) as { code?: unknown } | null
+    const code = body?.code
+    if (typeof code !== 'string' || code === '') return json({ errorMessage: 'No code' }, 400)
+    const traded = await fetch('https://discord.com/api/oauth2/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: config.discord.clientId,
+        client_secret: config.discord.clientSecret,
+        grant_type: 'authorization_code',
+        code
+      })
+    })
+    const refused = (): Response => json({ errorMessage: 'Discord refused the sign-in' }, 401)
+    if (!traded.ok) {
+      reportError(new Error(`Discord refused the Activity's code: ${traded.status}`), {
+        step: 'activity-sign-in'
+      })
+      return refused()
+    }
+    const { access_token: accessToken } = (await traded.json()) as { access_token?: string }
+    if (!accessToken) return refused()
+    const res = await fetch('https://discord.com/api/v10/users/@me', {
+      headers: { authorization: `Bearer ${accessToken}` }
+    })
+    if (!res.ok) return refused()
+    const user = (await res.json()) as DiscordUser
+    const at = now()
+    const accountId = (await accountIdOf(config.sql, user.id)) ?? crypto.randomUUID()
+    // The Activity asks `identify` only: a saved email stays.
+    await saveAccount(
+      config.sql,
+      {
+        accountId,
+        discordId: user.id,
+        name: user.global_name || user.username,
+        avatarUrl: discordAvatar(user),
+        email: null
+      },
+      at,
+      true
+    )
+    const token = await openSession(config.sql, accountId, at)
+    return json({ accessToken }, 200, [activityCookie(sessionCookie, token, SESSION_MS / 1000)])
+  }
+
+  /**
+   * The test seam: `signUp` makes the account (and refuses one that exists, so
+   * a run never inherits another's data); `signIn` returns to one with the same
+   * password.
+   */
+  async function testSignIn(request: Request, url: URL): Promise<Response> {
+    const body = (await request.json().catch(() => null)) as {
+      email?: unknown
+      password?: unknown
+      flow?: unknown
+    } | null
+    const { email, password, flow } = body ?? {}
+    if (typeof email !== 'string' || typeof password !== 'string' || email === '')
+      return new Response('email and password', { status: 400 })
+    const secret = await passwordHash(password, email)
+    const existing = await testSecret(config.sql, email)
+    if (flow === 'signIn' ? existing !== secret : existing !== undefined)
+      return new Response(flow === 'signIn' ? 'Invalid credentials' : 'Account exists', {
+        status: flow === 'signIn' ? 401 : 409
+      })
+    const at = now()
+    const accountId = (await testAccountIdOf(config.sql, email)) ?? crypto.randomUUID()
+    await saveTestAccount(config.sql, { accountId, email, secret }, at)
+    const token = await openSession(config.sql, accountId, at)
+    return new Response(null, {
+      status: 204,
+      headers: { 'set-cookie': setCookie(url, sessionCookie, token, SESSION_MS / 1000) }
+    })
   }
 
   return {
@@ -327,9 +523,7 @@ export function createAuth(config: AuthConfig): Auth {
       const postOnly = (): Response =>
         new Response('Method Not Allowed', { status: 405, headers: { allow: 'POST' } })
       const guarded = (run: () => Promise<Response>): Promise<Response> =>
-        sameOrigin(request, url)
-          ? run()
-          : Promise.resolve(new Response('Forbidden', { status: 403 }))
+        fromSite(request, url) ? run() : Promise.resolve(new Response('Forbidden', { status: 403 }))
       switch (route.get(withSlash(url.pathname))) {
         case 'signIn':
           return get ? signIn(url) : null
@@ -341,6 +535,12 @@ export function createAuth(config: AuthConfig): Auth {
           return post ? guarded(() => signOut(request, url)) : postOnly()
         case 'deleteAccount':
           return post ? guarded(() => deleteAccount(request, url)) : postOnly()
+        case 'activity':
+          if (!config.activity) return null
+          if (get) return activityClient()
+          return post ? guarded(() => activityToken(request)) : null
+        case 'testSignIn':
+          return config.testSignIn && post ? guarded(() => testSignIn(request, url)) : null
         default:
           return null
       }
@@ -350,7 +550,7 @@ export function createAuth(config: AuthConfig): Auth {
       if (!raw) return null
       // Never renews: only the session route sets the cookie again.
       const found = await readSession(config.sql, raw, now(), false)
-      return found === null ? null : identityFor(found.account)
+      return found === null ? null : await identityFor(found.account)
     }
   }
 }
