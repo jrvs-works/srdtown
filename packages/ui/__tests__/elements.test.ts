@@ -311,6 +311,9 @@ describe('states and reference', () => {
       '6',
       'Close'
     ])
+    // A site restyles each label and value through its parts.
+    expect(shadow(block).querySelectorAll('[part="stat-label"]')).toHaveLength(2)
+    expect(shadow(block).querySelectorAll('[part="stat-value"]')).toHaveLength(2)
   })
 
   test('st-entity-card is a link with no content, and expands with content', async () => {
