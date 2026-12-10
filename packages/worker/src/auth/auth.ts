@@ -19,10 +19,11 @@
  *     traded for a session and Discord's access token). Discord shows the frame
  *     on discord.com, so its cookies are partitioned (CHIPS), and its POSTs
  *     count as the site's own.
- *   - `callbackOrigin` with `previewHosts`: a preview build's round trip comes
+ *   - `callbackOrigin` with `previewSuffix`: a preview build's round trip comes
  *     back through the one callback Discord lists, which hands the code on to
- *     the preview named in the state. PKCE ties the code to the verifier in the
- *     preview's own cookie, so the hand-off carries nothing another host could use.
+ *     the preview named in the state. The state is the browser's to write, so
+ *     only a host the site alone can serve is ever handed a code: one DNS label
+ *     followed by the site's own preview suffix.
  *   - `testSignIn`: `POST test-sign-in {email, password, flow}`, accounts with
  *     no Discord, for end-to-end tests. Never on in production.
  *
@@ -55,9 +56,9 @@ export interface AuthPaths {
   session: string
   signOut: string
   deleteAccount: string
-  /** The Discord Activity's sign-in (`AuthConfig.activity`). */
+  /** The Discord Activity's sign-in (`AuthConfig.activity`); unnamed, `AUTH_PATHS.activity`. */
   activity?: string | undefined
-  /** The test seam (`AuthConfig.testSignIn`). */
+  /** The test seam (`AuthConfig.testSignIn`); unnamed, `AUTH_PATHS.testSignIn`. */
   testSignIn?: string | undefined
 }
 
@@ -136,10 +137,11 @@ export interface AuthConfig {
    */
   callbackOrigin?: string | undefined
   /**
-   * The hosts a callback hands a round trip on to: the site's preview builds.
-   * Anchor it (`^…$`); only a bare host name is ever tested against it.
+   * The host suffix of the site's preview builds, beginning with `-` or `.`,
+   * on a domain only the site can serve (`-su-srd.example.workers.dev`). A
+   * callback hands a round trip on only to one DNS label followed by exactly this.
    */
-  previewHosts?: RegExp | undefined
+  previewSuffix?: string | undefined
   /**
    * The test seam (`paths.testSignIn`): accounts by email and password, with
    * no Discord. Needs `TEST_SIGN_IN_SQL`'s columns. Never on in production.
@@ -159,8 +161,8 @@ const OAUTH_TTL_S = 10 * 60
 const FAILED_TTL_S = 60
 /** Between a preview's host and the random state, in a round trip handed on. */
 const STATE_HOST = '~'
-/** A host name, with a port at most: what a state may hand a round trip on to. */
-const PLAIN_HOST = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/i
+/** One DNS label: what may stand before a site's preview suffix. */
+const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
 /** Two strings compared in time that depends on their length alone. */
 function sameText(a: string, b: string): boolean {
@@ -235,9 +237,10 @@ export function createAuth(config: AuthConfig): Auth {
       .filter(Boolean)
   )
   const route = new Map<string, keyof AuthPaths>(
-    (Object.entries(paths) as [keyof AuthPaths, string | undefined][]).flatMap(([name, path]) =>
-      path === undefined ? [] : [[withSlash(path), name] as const]
-    )
+    // Reversed, so where two names share a path the first listed (a site's own) wins.
+    (Object.entries(paths) as [keyof AuthPaths, string | undefined][])
+      .flatMap(([name, path]) => (path === undefined ? [] : [[withSlash(path), name] as const]))
+      .reverse()
   )
 
   /** The rooms' name for an account: its Discord id, or a test account's stand-in. */
@@ -292,15 +295,16 @@ export function createAuth(config: AuthConfig): Auth {
    * this host keeps.
    */
   function handOn(url: URL): Response | null {
-    if (!config.previewHosts) return null
+    const suffix = config.previewSuffix?.toLowerCase()
+    if (!suffix || !/^[-.]/.test(suffix)) return null
     const state = url.searchParams.get('state') ?? ''
     const at = state.lastIndexOf(STATE_HOST)
     if (at < 0) return null
     const host = state.slice(0, at)
-    // A bare host only: a `/`, `#`, `@` or `?` in it would point the redirect elsewhere.
-    if (host === url.host || !PLAIN_HOST.test(host)) return null
-    config.previewHosts.lastIndex = 0
-    if (!config.previewHosts.test(host)) return null
+    // One label, then the site's own suffix: nothing else (a `/`, `#`, `@`, a
+    // look-alike domain) can point the redirect at a host the site does not serve.
+    if (host === url.host || !host.endsWith(suffix)) return null
+    if (!LABEL.test(host.slice(0, -suffix.length))) return null
     return redirect(`https://${host}${paths.callback}${url.search}`)
   }
 
@@ -376,11 +380,12 @@ export function createAuth(config: AuthConfig): Auth {
     return openFresh(request, accountId, at)
   }
 
-  /** A new session for the account, the one the request's cookie named closed first. */
+  /** A new session for the account; then the one the request's cookie named is closed. */
   async function openFresh(request: Request, accountId: string, at: number): Promise<string> {
+    const token = await openSession(config.sql, accountId, at)
     const earlier = readCookie(request, sessionCookie)
     if (earlier) await closeSession(config.sql, earlier)
-    return openSession(config.sql, accountId, at)
+    return token
   }
 
   async function callback(request: Request, url: URL): Promise<Response> {
@@ -488,7 +493,7 @@ export function createAuth(config: AuthConfig): Auth {
     const refused = (): Response => json({ errorMessage: 'Discord refused the sign-in' }, 401)
     const { clientId, clientSecret } = config.discord
     let accessToken: string
-    let token: string
+    let user: DiscordUser
     try {
       const traded = await fetch('https://discord.com/api/oauth2/token', {
         method: 'POST',
@@ -509,12 +514,13 @@ export function createAuth(config: AuthConfig): Auth {
         headers: { authorization: `Bearer ${accessToken}` }
       })
       if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
-      // The Activity asks `identify` only: a saved email stays.
-      token = await signInAs(request, (await res.json()) as DiscordUser, true)
+      user = (await res.json()) as DiscordUser
     } catch (err) {
       reportError(err, { step: 'activity-sign-in' })
       return refused()
     }
+    // The Activity asks `identify` only: a saved email stays.
+    const token = await signInAs(request, user, true)
     return json({ accessToken }, 200, [activityCookie(sessionCookie, token, SESSION_MS / 1000)])
   }
 

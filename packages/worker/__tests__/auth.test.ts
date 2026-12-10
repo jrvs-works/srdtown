@@ -382,9 +382,9 @@ describe('the Discord Activity (activity)', () => {
   })
 })
 
-describe('preview builds (callbackOrigin, previewHosts)', () => {
+describe('preview builds (callbackOrigin, previewSuffix)', () => {
   const PREVIEW = 'abc123-site.workers.dev'
-  const previews = { callbackOrigin: ORIGIN, previewHosts: /^[a-z0-9]+-site\.workers\.dev$/ }
+  const previews = { callbackOrigin: ORIGIN, previewSuffix: '-site.workers.dev' }
 
   test('a preview sends Discord to the listed callback, naming itself in the state', async () => {
     const res = await createAuth(config(previews)).handle(
@@ -407,20 +407,17 @@ describe('preview builds (callbackOrigin, previewHosts)', () => {
     expect(res.headers.get('location')).toBe('/app/')
   })
 
-  test('a state that is not a bare host is never handed on, however loose the pattern', async () => {
-    const loose = { callbackOrigin: ORIGIN, previewHosts: /-site\.workers\.dev$/ }
-    const query = '?code=abc&state=evil.example%23x-site.workers.dev~xyz'
-    const res = await answer(get(`${AUTH_PATHS.callback}${query}`), config(loose))
+  test.each([
+    'evil.example%23x-site.workers.dev',
+    'x.attacker-site.workers.dev',
+    'evil.example',
+    '-site.workers.dev'
+  ])('never hands a round trip on to %s', async host => {
+    const res = await answer(
+      get(`${AUTH_PATHS.callback}?code=abc&state=${host}~xyz`),
+      config(previews)
+    )
     expect(res.headers.get('location')).toBe('/app/')
-  })
-
-  test('a global pattern hands on every time, not every other time', async () => {
-    const c = config({ callbackOrigin: ORIGIN, previewHosts: /^[a-z0-9]+-site\.workers\.dev$/g })
-    const query = `?code=abc&state=${PREVIEW}~xyz`
-    for (const _ of [1, 2])
-      expect((await answer(get(`${AUTH_PATHS.callback}${query}`), c)).headers.get('location')).toBe(
-        `https://${PREVIEW}/auth/callback/${query}`
-      )
   })
 
   test('without callbackOrigin, the state is plain and nothing is handed on', async () => {
