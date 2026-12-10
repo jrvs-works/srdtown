@@ -288,7 +288,46 @@ export function wordDiff(before: string, after: string): WordOp[] {
   }
   while (i < n) push('-', a[i++] ?? '')
   while (j < m) push('+', b[j++] ?? '')
-  return ops
+  return tidyRuns(ops)
+}
+
+/**
+ * Reads a change as whole phrases: a run of spaces kept between two changes joins them, and each
+ * block of changes reads as its removed words, then its added ones. So "gain" -> "roll with" is
+ * one removal and one addition, not three runs split by the space they share.
+ */
+function tidyRuns(ops: readonly { op: WordOp['op']; text: string }[]): WordOp[] {
+  const out: WordOp[] = []
+  let removed = ''
+  let added = ''
+  const flush = (): void => {
+    if (removed) out.push({ op: '-', text: removed })
+    if (added) out.push({ op: '+', text: added })
+    removed = ''
+    added = ''
+  }
+  ops.forEach((run, k) => {
+    const before = ops[k - 1]
+    const after = ops[k + 1]
+    // Only between a removal and an addition: a space between two removals is no added text.
+    const between =
+      before !== undefined &&
+      before.op !== '=' &&
+      after !== undefined &&
+      after.op !== '=' &&
+      (before.op !== after.op || (removed !== '' && added !== ''))
+    const bridge = run.op === '=' && /^[ \t]+$/.test(run.text) && between
+    if (run.op === '-' || bridge) removed += run.text
+    if (run.op === '+' || bridge) added += run.text
+    if (run.op === '=' && !bridge) {
+      flush()
+      const last = out.at(-1)
+      if (last?.op === '=') out[out.length - 1] = { op: '=', text: last.text + run.text }
+      else out.push({ op: '=', text: run.text })
+    }
+  })
+  flush()
+  return out
 }
 
 /** An official errata document. */

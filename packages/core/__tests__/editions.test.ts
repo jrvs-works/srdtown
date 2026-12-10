@@ -120,6 +120,49 @@ describe('editions', () => {
       { op: '+', text: 'twice.' }
     ])
   })
+
+  test('wordDiff reads a changed phrase as one removal and one addition', () => {
+    expect(
+      wordDiff('ring the bell when you find a coin', 'ring the bell when you spend a coin')
+    ).toEqual([
+      { op: '=', text: 'ring the bell when you ' },
+      { op: '-', text: 'find' },
+      { op: '+', text: 'spend' },
+      { op: '=', text: ' a coin' }
+    ])
+    expect(wordDiff('pay gold twice', 'pay with silver twice')).toEqual([
+      { op: '=', text: 'pay ' },
+      { op: '-', text: 'gold ' },
+      { op: '+', text: 'with silver ' },
+      { op: '=', text: 'twice' }
+    ])
+    expect(wordDiff('take one or two', 'take three or four')).toEqual([
+      { op: '=', text: 'take ' },
+      { op: '-', text: 'one' },
+      { op: '+', text: 'three' },
+      { op: '=', text: ' or ' },
+      { op: '-', text: 'two' },
+      { op: '+', text: 'four' }
+    ])
+    // A line break, a space between two removals, or one at the start is unchanged text.
+    expect(wordDiff('a\n\nb', 'c\n\nd')).toEqual([
+      { op: '-', text: 'a' },
+      { op: '+', text: 'c' },
+      { op: '=', text: '\n\n' },
+      { op: '-', text: 'b' },
+      { op: '+', text: 'd' }
+    ])
+    expect(wordDiff('a b', ' ')).toEqual([
+      { op: '-', text: 'a' },
+      { op: '=', text: ' ' },
+      { op: '-', text: 'b' }
+    ])
+    expect(wordDiff(' a b', ' c d')).toEqual([
+      { op: '=', text: ' ' },
+      { op: '-', text: 'a b' },
+      { op: '+', text: 'c d' }
+    ])
+  })
 })
 
 describe('errata ledger', () => {
