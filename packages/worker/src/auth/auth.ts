@@ -589,12 +589,12 @@ export function createAuth(config: AuthConfig): Auth {
       const url = new URL(request.url)
       const get = request.method === 'GET'
       const post = request.method === 'POST'
-      // HEAD and OPTIONS stay the site's to answer.
-      const passed = request.method === 'HEAD' || request.method === 'OPTIONS'
       const postOnly = (allow = 'POST'): Response =>
         new Response('Method Not Allowed', { status: 405, headers: { allow } })
       const guarded = (run: () => Promise<Response>): Promise<Response> =>
         fromSite(request, url) ? run() : Promise.resolve(new Response('Forbidden', { status: 403 }))
+      // HEAD and OPTIONS stay the site's to answer, on every path.
+      if (request.method === 'HEAD' || request.method === 'OPTIONS') return null
       switch (route.get(withSlash(url.pathname))) {
         case 'signIn':
           return get ? signIn(url) : null
@@ -609,10 +609,9 @@ export function createAuth(config: AuthConfig): Auth {
         case 'activity':
           if (!config.activity) return null
           if (get) return activityClient()
-          if (passed) return null
           return post ? guarded(() => activityToken(request)) : postOnly('GET, POST')
         case 'testSignIn':
-          if (!config.testSignIn || passed) return null
+          if (!config.testSignIn) return null
           return post ? guarded(() => testSignIn(request, url)) : postOnly()
         default:
           return null

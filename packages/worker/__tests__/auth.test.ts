@@ -265,6 +265,32 @@ describe('sessions', () => {
     await answer(get(`${AUTH_PATHS.callback}?code=abc&state=${state}`, `${oauth}; ${first}`), c)
     expect((await answer(get(AUTH_PATHS.session, first), c)).status).toBe(401)
   })
+
+  test('a sign-in stands when the earlier session cannot be closed, which is reported', async () => {
+    const c = config()
+    const first = await signedIn(c)
+    const start = await answer(get(AUTH_PATHS.signIn), c)
+    const oauth = cookies(start).find(x => x.startsWith('tt_oauth=')) ?? ''
+    const state = new URL(start.headers.get('location') ?? '').searchParams.get('state')
+    const failing = {
+      ...c,
+      sql: {
+        first: c.sql.first.bind(c.sql),
+        all: c.sql.all.bind(c.sql),
+        run: (query: string, ...bindings: (string | number | null)[]): Promise<void> =>
+          query.startsWith('delete from sessions where id')
+            ? Promise.reject(new Error('D1 is down'))
+            : c.sql.run(query, ...bindings)
+      }
+    }
+    const back = await answer(
+      get(`${AUTH_PATHS.callback}?code=abc&state=${state}`, `${oauth}; ${first}`),
+      failing
+    )
+    const session = cookies(back).find(x => x.startsWith('tt_session=')) ?? ''
+    expect((await answer(get(AUTH_PATHS.session, session), c)).status).toBe(200)
+    expect(console.error).toHaveBeenCalled()
+  })
 })
 
 describe('deleting an account', () => {
@@ -439,6 +465,15 @@ describe('preview builds (callbackOrigin, previewSuffix)', () => {
     expect(res.headers.get('location')).toBe('/app/')
   })
 
+  test('the state is marked wherever the callback is elsewhere: its own suffix decides', async () => {
+    const res = await createAuth(config({ callbackOrigin: ORIGIN })).handle(
+      new Request(`https://${PREVIEW}${AUTH_PATHS.signIn}`)
+    )
+    expect(new URL(res?.headers.get('location') ?? '').searchParams.get('state')).toStartWith(
+      `${PREVIEW}~`
+    )
+  })
+
   test('without callbackOrigin, the state is plain and nothing is handed on', async () => {
     const res = await answer(get(AUTH_PATHS.signIn), config())
     expect(new URL(res.headers.get('location') ?? '').searchParams.get('state')).not.toContain('~')
@@ -506,9 +541,14 @@ describe('the test seam (testSignIn)', () => {
     expect(blind.size).toBe(0)
   })
 
-  test('other methods are a 405 once it is on', async () => {
+  test('other methods are a 405 once it is on; HEAD and OPTIONS are the site’s', async () => {
     const res = await answer(get(AUTH_PATHS.testSignIn ?? ''), seam())
     expect(res.status).toBe(405)
+    for (const method of ['HEAD', 'OPTIONS'])
+      for (const path of [AUTH_PATHS.testSignIn, AUTH_PATHS.signOut])
+        expect(
+          await createAuth(seam()).handle(new Request(`${ORIGIN}${path}`, { method }))
+        ).toBeNull()
   })
 
   test('from the Activity’s frame, its session is partitioned', async () => {
