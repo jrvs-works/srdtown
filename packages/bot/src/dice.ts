@@ -58,8 +58,9 @@ const REFUSED = 'That isn’t dice notation. Try `2d8+3` or `1d20`.'
  * the caps. A roll that passes can still be refused by {@link rollNotation}
  * when it grows past `pool` or the roller rejects it.
  */
-export function notationProblem(notation: string, limits: DiceLimits = DICE_LIMITS): string | null {
-  if (notation.length > limits.length) return `Keep it under ${limits.length} characters.`
+export function notationProblem(raw: string, limits: DiceLimits = DICE_LIMITS): string | null {
+  const notation = raw.trim()
+  if (notation.length > limits.length) return `At most ${limits.length} characters.`
   if (!isDiceNotation(notation)) return REFUSED
   let groups: ReturnType<typeof notationToOptions>
   try {
@@ -72,9 +73,13 @@ export function notationProblem(notation: string, limits: DiceLimits = DICE_LIMI
   for (const group of groups) {
     dice += group.quantity ?? 1
     if (group.sides > limits.sides) return `At most ${limits.sides} sides on a die.`
-    const grows =
-      group.dieType === 'geometric' ||
-      Object.keys(group.modifiers ?? {}).some(name => GROWS.test(name))
+    if (group.dieType === 'custom') return 'Only numbered dice: try `3d6`, not named faces.'
+    const growing = Object.entries(group.modifiers ?? {}).filter(([name]) => GROWS.test(name))
+    // A condition can make every face roll again (`!{>0}`): only the plain forms, on the top face.
+    if (growing.some(([, value]) => value !== true)) {
+      return 'Explode on the top face only: `!`, `!!` or `!p`, without a condition.'
+    }
+    const grows = growing.length > 0 || group.dieType === 'geometric'
     if (grows && group.sides < 2) return 'A die needs at least 2 sides to roll again.'
   }
   if (dice > limits.dice) return `At most ${limits.dice} dice in a roll.`
@@ -89,9 +94,10 @@ export interface NotationRollOptions {
 
 /** Roll dice notation, or say why not: always a result or a reason to show. */
 export function rollNotation(
-  notation: string,
+  raw: string,
   options: NotationRollOptions = {}
 ): DiceResult | DiceProblem {
+  const notation = raw.trim()
   const limits = options.limits ?? DICE_LIMITS
   const problem = notationProblem(notation, limits)
   if (problem) return { problem }
@@ -99,9 +105,11 @@ export function rollNotation(
   let result: ReturnType<typeof roll>
   try {
     result = options.randomFn ? roll(notation, { randomFn: options.randomFn }) : roll(notation)
-  } catch (error) {
-    return { problem: error instanceof Error ? error.message : REFUSED }
+  } catch {
+    // The roller's own words are for developers; a player gets the plain refusal.
+    return { problem: REFUSED }
   }
+  if (!Number.isSafeInteger(result.total)) return { problem: 'That total is too big to show.' }
   const rolled = result.rolls.reduce(
     (sum, r) => sum + r.rolls.length + r.modifierLogs.reduce((n, log) => n + log.removed.length, 0),
     0

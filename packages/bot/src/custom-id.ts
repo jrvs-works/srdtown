@@ -87,6 +87,7 @@ export function customIds<const Action extends string>(
       const rest = customId.slice(prefix.length)
       const colon = rest.indexOf(':')
       const action = colon === -1 ? rest : rest.slice(0, colon)
+      if (action === '') return { kind: 'foreign' }
       if (!isAction(action)) {
         return namespace !== undefined || gone.has(action)
           ? { kind: 'retired', action }

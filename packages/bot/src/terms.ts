@@ -100,7 +100,11 @@ export function createTermFinder<T>(
           continue
         }
         if (length === 1 && first.word.length < minLength) continue
-        const hit = index.get(keyOf(span.map(w => w.word)))
+        const named = span.map(w => w.word)
+        // A possessive names its term: "the Mech's chassis" finds "Mech".
+        const hit =
+          index.get(keyOf(named)) ??
+          index.get(keyOf([...named.slice(0, -1), last.word.replace(/'s$/i, '')]))
         if (hit === undefined) continue
         // A capitalised one-word name is the book's term only where the message capitalises it too.
         if (length === 1 && hit.capital && !capitalised(first.word)) continue

@@ -28,6 +28,7 @@ describe('customIds', () => {
     expect(ids.parse('gx:peek:anything')).toEqual({ kind: 'retired', action: 'peek' })
     expect(ids.parse('gx:gone')).toEqual({ kind: 'retired', action: 'gone' })
     expect(ids.parse('other:roll:x')).toEqual({ kind: 'foreign' })
+    expect(ids.parse('gx:')).toEqual({ kind: 'foreign' })
   })
 
   test('without a namespace, ids are bare and only listed actions are ours', () => {

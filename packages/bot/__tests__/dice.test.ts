@@ -39,6 +39,18 @@ describe('notationProblem', () => {
       expect(notationProblem(notation)).toContain('roll again')
     }
     expect(notationProblem('3d6!')).toBeNull()
+    expect(notationProblem('3d6!!')).toBeNull()
+  })
+
+  test('refuses conditional explodes and named faces', () => {
+    expect(notationProblem('100d6!{>0}')).toContain('top face')
+    expect(notationProblem('100d6!!{>0}')).toContain('top face')
+    expect(notationProblem('3d{a,b,c}')).toContain('numbered')
+  })
+
+  test('trims what it is given', () => {
+    expect(notationProblem(' 2d6 ')).toBeNull()
+    expect(rolled(' 2d6 ', high).notation).toBe('2d6')
   })
 
   test('takes its own limits', () => {
@@ -69,8 +81,12 @@ describe('rollNotation', () => {
     expect(rollNotation('5d3U')).toHaveProperty('problem')
   })
 
-  test('refuses a roll that grows past the pool', () => {
-    expect(rollNotation('100d6!{>0}')).toEqual({ problem: 'That roll grew past 1000 dice.' })
+  test('refuses a roll that grows past the pool, or a total too big to show', () => {
+    const tight = { ...DICE_LIMITS, pool: 5 }
+    expect(rollNotation('3d6!', { limits: tight, randomFn: high })).toEqual({
+      problem: 'That roll grew past 5 dice.'
+    })
+    expect(rollNotation('2d6*99999999*99999999', { randomFn: high })).toHaveProperty('problem')
   })
 })
 
