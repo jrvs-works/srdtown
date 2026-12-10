@@ -26,3 +26,15 @@ create table if not exists sessions (
 );
 create index if not exists sessions_by_account on sessions(account_id);
 `
+
+/**
+ * The test seam's columns (`AuthConfig.testSignIn`), added to `SIGN_IN_SQL`'s
+ * accounts: a test account signs in by email and password, with no Discord id.
+ * Not `if not exists` (SQLite has none for a column): run it once, in its own
+ * migration, on a site that turns the seam on.
+ */
+export const TEST_SIGN_IN_SQL = `-- A test account (no Discord): its email and its password's PBKDF2 hash.
+alter table accounts add column test_email text;
+alter table accounts add column secret text;
+create unique index if not exists accounts_by_test_email on accounts(test_email);
+`

@@ -5,9 +5,9 @@ The server half of an SRD site on Cloudflare Workers, one package with an entry 
 | Entry | What it is |
 | --- | --- |
 | `@srdtown/worker` | `json`, `errorJson`, `redirect`, `readCookie`, `setCookie`, `sameOrigin`, `sitePath`: answers every route gives the same way |
-| `@srdtown/worker/auth` | `createAuth`: Discord sign-in (OAuth with PKCE, through arctic), accounts and sessions in D1, the session in an HttpOnly cookie. `identityOf(request)` tells every other route who is calling (`Identity`) |
+| `@srdtown/worker/auth` | `createAuth`: Discord sign-in (OAuth with PKCE, through arctic), accounts and sessions in D1, the session in an HttpOnly cookie. `identityOf(request)` tells every other route who is calling (`Identity`). Opt-ins: `activity` (a Discord Activity's frame signs in, cookies partitioned), `callbackOrigin` + `previewSuffix` (preview builds on the site's own domain sign in through the one listed callback), `testSignIn` (email-and-password test accounts, never in production) |
 | `@srdtown/worker/backup` | Backup files (`backupFormat`: an envelope per site and kind, refused in words when it is the wrong kind or newer), `planImport` (merges without duplicates, renaming a taken id), and read-only share links in D1 (`createShares`, `sharesSql`) |
-| `@srdtown/worker/d1` | `Sql`, `d1Sql`, `D1Like`, `parseJson`, and `SIGN_IN_SQL`, the `accounts` and `sessions` tables for a site's migrations |
+| `@srdtown/worker/d1` | `Sql`, `d1Sql`, `D1Like`, `parseJson`, and `SIGN_IN_SQL`, the `accounts` and `sessions` tables for a site's migrations (`TEST_SIGN_IN_SQL` adds the test seam's columns) |
 | `@srdtown/worker/d1/testing` | `testDatabase()`: a site's database in memory on `bun:sqlite` with its migrations applied, behind both `Sql` and D1's statement API (`batch` is all or none). Bun only |
 | `@srdtown/worker/errors` | `reportError`, and `handleErrorReport` for `/__errors`, where the browser posts. Workers Issues is the tracker, with no SDK |
 | `@srdtown/worker/errors/browser` | `createBrowserObservability`: uncaught errors and rejections, `captureException`, browser noise dropped, a cap per page, and one reload when a deploy removes a chunk |
