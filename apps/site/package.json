@@ -2,10 +2,10 @@
   "name": "srd.town",
   "private": true,
   "type": "module",
-  "description": "srd.town, the SrdTown showcase: the packages, a live gallery of @srdtown/ui, and the docs",
+  "description": "srd.town, the SrdTown showcase: one page with the packages, their docs and the @srdtown/ui Storybook",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "dev": "bun run --filter srd.town-storybook build && astro dev",
+    "build": "bun run --filter srd.town-storybook build && astro build",
     "typecheck": "tsc --noEmit -p .",
     "deploy": "wrangler deploy"
   },

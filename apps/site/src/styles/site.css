@@ -100,8 +100,7 @@
     text-decoration: none;
   }
 
-  .nav a:hover,
-  .nav a[aria-current="page"] {
+  .nav a:hover {
     color: var(--st-ink);
     text-decoration: underline;
     text-decoration-color: var(--st-accent);
@@ -111,14 +110,6 @@
   .hero {
     padding: clamp(2rem, 8vw, 5rem) 0 clamp(1.5rem, 5vw, 3rem);
     max-width: 44rem;
-  }
-
-  .kicker {
-    margin: 0 0 0.5rem;
-    color: var(--st-accent);
-    font-family: var(--st-font-mono);
-    font-size: 0.85rem;
-    letter-spacing: 0.04em;
   }
 
   h1,
@@ -166,66 +157,29 @@
     max-width: 44rem;
   }
 
-  .package {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    height: 100%;
-    padding: 1rem 1.1rem;
-    background: var(--st-raised);
-    border: 1px solid var(--st-line);
-    border-radius: var(--st-radius-lg);
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .package:hover {
-    border-color: var(--st-brand);
-  }
-
-  .package .name {
-    font-family: var(--st-font-mono);
-    font-weight: 600;
-    color: var(--st-brand);
-  }
-
-  .package p {
-    margin: 0;
-    color: var(--st-ink-muted);
-    font-size: 0.95rem;
-  }
-
-  .package .version {
-    margin-top: auto;
-    color: var(--st-ink-subtle);
-    font-family: var(--st-font-mono);
-    font-size: 0.8rem;
-  }
-
-  .entries {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .entries code {
-    display: inline-block;
-    padding: 0.1rem 0.45rem;
-    background: var(--st-sunken);
-    border-radius: var(--st-radius);
-    font-size: 0.8rem;
-  }
-
   .rolls-by {
     display: inline-flex;
     color: inherit;
   }
 
   .rolls-by svg {
-    height: 1.9em;
+    height: 1.5em;
     width: auto;
+  }
+
+  .version {
+    color: var(--st-ink-subtle);
+    font-family: var(--st-font-mono);
+    font-size: 0.85rem;
+  }
+
+  .storybook {
+    display: block;
+    inline-size: 100%;
+    block-size: min(80svh, 46rem);
+    margin-block-end: 0.75rem;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-radius-lg);
+    background: var(--st-raised);
   }
 }

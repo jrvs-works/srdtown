@@ -1,67 +1,71 @@
 ---
+// srd.town is one page: what SrdTown is, every package (its README opens in
+// place), and the UI kit as an embedded Storybook.
 import Button from '@srdtown/ui/astro/button'
 import Cluster from '@srdtown/ui/astro/cluster'
-import Grid from '@srdtown/ui/astro/grid'
+import EntityCard from '@srdtown/ui/astro/entity-card'
+import Prose from '@srdtown/ui/astro/prose'
+import Stack from '@srdtown/ui/astro/stack'
+import { marked } from 'marked'
 import Base from '../layouts/Base.astro'
-import { packages } from '../data/packages'
+import { packages, repo } from '../data/packages'
 
-const sites = [
-  {
-    name: 'SalvageUnion.io',
-    href: 'https://salvageunion.io',
-    about: 'The Salvage Union reference, and the tools to play it.'
-  },
-  {
-    name: 'Duality.town',
-    href: 'https://duality.town',
-    about: 'The Daggerheart reference, and the tools to play it.'
-  }
-]
+// Each README's own title is the card's name, so it starts at its first paragraph.
+const docs = await Promise.all(
+  packages.map(async pkg => ({
+    pkg,
+    html: await marked.parse(pkg.readme.replace(/^# .*\n/, ''), { gfm: true })
+  }))
+)
 ---
 
 <Base>
-  <div class="hero">
-    <p class="kicker">srd.town</p>
-    <h1>The kit behind the SRD sites.</h1>
+  <section class="hero" aria-labelledby="title">
+    <h1 id="title">The kit behind the SRD sites.</h1>
     <p class="lede">
-      SrdTown is what every rules site in the family shares, as small npm packages: citations and
-      slugs, the checks a dataset passes, the server on Cloudflare Workers, the Discord bot, and one
-      UI kit that each site dresses in its own theme. No game ships in it.
+      What every rules site in the family shares, as small npm packages: citations and slugs, the
+      checks a dataset passes, the server on Cloudflare Workers, the Discord bot, and one UI kit
+      that each site dresses in its own theme. No game ships in it.
     </p>
     <Cluster gap={3} align="center">
       <pre class="install"><code>bun add @srdtown/core @srdtown/ui</code></pre>
-      <Button variant="primary" href="/ui/">See the UI kit</Button>
-      <Button variant="secondary" href="https://github.com/jrvs-works/srdtown">Source</Button>
+      <Button variant="primary" href={repo}>Source on GitHub</Button>
     </Cluster>
-  </div>
-
-  <section aria-labelledby="packages">
-    <h2 id="packages">Packages</h2>
-    <p>One repository, one version for all of them. Each is MIT and published under @srdtown.</p>
-    <Grid gap={4}>
-      {packages.map(pkg => (
-        <a class="package" href={`/packages/${pkg.slug}/`}>
-          <span class="name">{pkg.name}</span>
-          <p>{pkg.description}</p>
-          <span class="version">v{pkg.version}</span>
-        </a>
-      ))}
-    </Grid>
   </section>
 
-  <section aria-labelledby="sites">
-    <h2 id="sites">Where it comes from</h2>
-    <p>
-      SrdTown is drawn out of two rules sites, and they move onto it. A site keeps its own game,
-      look and voice; the kit keeps the parts that were the same.
-    </p>
-    <Grid gap={4}>
-      {sites.map(site => (
-        <a class="package" href={site.href}>
-          <span class="name">{site.name}</span>
-          <p>{site.about}</p>
-        </a>
+  <section id="packages" aria-labelledby="packages-h">
+    <h2 id="packages-h">Packages</h2>
+    <p>One repository and one version for all of them, MIT, under @srdtown. Open one to read its docs.</p>
+    <Stack gap={2}>
+      {docs.map(({ pkg, html }) => (
+        <EntityCard name={pkg.name} kicker={pkg.description}>
+          <span slot="meta" class="version">{pkg.version}</span>
+          <Stack gap={4}>
+            <pre class="install"><code>bun add {pkg.name}</code></pre>
+            <Prose>
+              <Fragment set:html={html} />
+            </Prose>
+            <Cluster gap={4}>
+              <a href={pkg.source}>Source</a>
+              <a href={`https://www.npmjs.com/package/${pkg.name}`}>npm</a>
+            </Cluster>
+          </Stack>
+        </EntityCard>
       ))}
-    </Grid>
+    </Stack>
+  </section>
+
+  <section id="ui" aria-labelledby="ui-h">
+    <h2 id="ui-h">UI</h2>
+    <p>
+      @srdtown/ui is Lit web components with React, Vue, Svelte and Astro wrappers. Each site sets
+      the --st-* roles to its own theme; these stories wear srd.town's Sage, day or night.
+    </p>
+    <iframe
+      class="storybook"
+      src="/storybook/?path=/story/reference--entity-card"
+      title="@srdtown/ui Storybook"
+      loading="lazy"></iframe>
+    <p><a href="/storybook/">Open the Storybook on its own</a></p>
   </section>
 </Base>
