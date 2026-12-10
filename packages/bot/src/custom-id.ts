@@ -32,9 +32,12 @@ export interface CustomIdOptions<Action extends string> {
 }
 
 /**
- * A press read back. `retired` covers an action this bot used to post and an
- * action it never knew: either way the reply is "no longer supported", never
- * "interaction failed". `foreign` is an id that is not this bot's at all.
+ * A press read back. `retired` is an id this bot posted but no longer answers:
+ * a listed retired action, or, under a namespace, any action it does not know.
+ * Answer it with "no longer supported", never "interaction failed". `foreign`
+ * is an id that is not this bot's: leave it for whoever owns it. Without a
+ * namespace only listed actions are this bot's, so an unknown action is
+ * foreign.
  */
 export type ParsedCustomId<Action extends string> =
   | { readonly kind: 'press'; readonly action: Action; readonly payload: string }
@@ -64,6 +67,7 @@ export function customIds<const Action extends string>(
   if (namespace !== undefined) checkName(namespace, 'Namespace')
   for (const action of [...actions, ...retired]) checkName(action, 'Action')
   const live = new Set<string>(actions)
+  const gone = new Set<string>(retired)
   for (const action of retired) {
     if (live.has(action)) throw new CustomIdError(`Action "${action}" is both live and retired`)
   }
@@ -83,7 +87,11 @@ export function customIds<const Action extends string>(
       const rest = customId.slice(prefix.length)
       const colon = rest.indexOf(':')
       const action = colon === -1 ? rest : rest.slice(0, colon)
-      if (!isAction(action)) return { kind: 'retired', action }
+      if (!isAction(action)) {
+        return namespace !== undefined || gone.has(action)
+          ? { kind: 'retired', action }
+          : { kind: 'foreign' }
+      }
       return { kind: 'press', action, payload: colon === -1 ? '' : rest.slice(colon + 1) }
     }
   }
@@ -99,7 +107,9 @@ export function joinFields(fields: readonly Field[], separator = '|'): string {
       if (field === null) return '-'
       if (typeof field === 'boolean') return field ? '1' : '0'
       const text = String(field)
-      if (text === '-') throw new CustomIdError('A string field of "-" would read back as null')
+      if (text === '-' || text === '') {
+        throw new CustomIdError(`A string field of "${text}" would not read back as written`)
+      }
       if (text.includes(separator)) {
         throw new CustomIdError(`Field "${text}" contains the separator "${separator}"`)
       }

@@ -4,9 +4,9 @@ The Discord plumbing every SRD site's bot repeats, built on [`@randsum/discord`]
 
 | Export | What it does |
 | --- | --- |
-| `customIds({ namespace, actions, retired })` | Component ids: `make` (null when over Discord's 100 characters, never truncated) and `parse` (a press, a retired action, or another bot's id). `joinFields`, `splitFields`, `readInt` and `readFlag` pack a payload. |
+| `customIds({ namespace, actions, retired })` | Component ids: `make` (null when over Discord's 100 characters, never truncated) and `parse` (a press, a retired action, or an id that is not this bot's). `joinFields`, `splitFields`, `readInt` and `readFlag` pack a payload. |
 | `commandList(command, { needsAccount })` | Every leaf subcommand, read from the registered command, for the site's /bot page. `renderCommandListModule` writes it as a committed module. |
-| `rollNotation(notation)` | Free-form dice (`2d8+3`, `4d6L`) on `@randsum/roller`, with caps (`DICE_LIMITS`) and the dice a modifier dropped. `notationProblem` says why notation is refused; `rollDie(sides)` rolls one die. |
+| `rollNotation(notation)` | Free-form dice (`2d8+3`, `4d6L`) on `@randsum/roller`, held to `DICE_LIMITS` (dice, sides, groups, and the pool an explode can grow to). Returns the kept and dropped dice, or `{ problem }` in words a player can act on. `notationProblem` checks notation without rolling; `rollDie(sides)` rolls one die. |
 | `sampleReply(command, view)` | A reply as the /bot page pictures it: component ids and menu options dropped. `renderSampleRepliesModule` writes the samples as a committed module. |
 | `createTermFinder(() => terms, options)` | The terms a chat message names, longest first, for a "Look up" message menu. One-word names need their capital unless `matchCase` says otherwise. |
 

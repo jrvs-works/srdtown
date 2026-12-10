@@ -30,12 +30,14 @@ describe('customIds', () => {
     expect(ids.parse('other:roll:x')).toEqual({ kind: 'foreign' })
   })
 
-  test('without a namespace, ids are bare and rerolls stay RANDSUM’s', () => {
-    const bare = customIds({ actions: ['show'] })
+  test('without a namespace, ids are bare and only listed actions are ours', () => {
+    const bare = customIds({ actions: ['show'], retired: ['peek'] })
     expect(bare.make('show', 'key')).toBe('show:key')
     expect(bare.parse('show:a:b')).toEqual({ kind: 'press', action: 'show', payload: 'a:b' })
     expect(bare.parse('r:game roll:x=1')).toEqual({ kind: 'foreign' })
-    expect(bare.parse('nope')).toEqual({ kind: 'retired', action: 'nope' })
+    expect(bare.parse('peek:1')).toEqual({ kind: 'retired', action: 'peek' })
+    expect(bare.parse('nope:1')).toEqual({ kind: 'foreign' })
+    expect(bare.parse('')).toEqual({ kind: 'foreign' })
   })
 
   test('refuses names it could not parse back', () => {
@@ -61,6 +63,7 @@ describe('fields', () => {
   test('an empty payload has no fields, and a "-" string is refused', () => {
     expect(splitFields(joinFields([]))).toEqual([])
     expect(() => joinFields(['-'])).toThrow(CustomIdError)
+    expect(() => joinFields([''])).toThrow(CustomIdError)
   })
 
   test('a field holding the separator is refused', () => {

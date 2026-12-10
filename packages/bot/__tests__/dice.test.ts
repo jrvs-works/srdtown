@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { DICE_LIMITS, notationProblem, rollDie, rollNotation } from '../src/index'
+import { DICE_LIMITS, type DiceResult, notationProblem, rollDie, rollNotation } from '../src/index'
+
+/** The roll, failing the test when it was refused. */
+function rolled(notation: string, randomFn?: () => number): DiceResult {
+  const result = rollNotation(notation, randomFn ? { randomFn } : {})
+  if ('problem' in result) throw new Error(result.problem)
+  return result
+}
 
 /** Always the top face. */
 const high = (): number => 0.999999
@@ -15,19 +22,22 @@ describe('notationProblem', () => {
     expect(notationProblem('fireball')).toContain('dice notation')
     expect(notationProblem(`${'1d6+'.repeat(10)}1`)).toContain('characters')
     expect(notationProblem('101d6')).toContain(`${DICE_LIMITS.dice} dice`)
+    expect(notationProblem('60d6+60d8')).toContain(`${DICE_LIMITS.dice} dice`)
     expect(notationProblem('1d1001')).toContain(`${DICE_LIMITS.sides} sides`)
     expect(notationProblem('1d6x11')).toContain('groups')
   })
 
   test('holds every die form to the caps', () => {
     for (const notation of ['101d%', '101dF', '101g6', '101DD6', '9999999d%']) {
-      expect(notationProblem(notation)).toContain('dice in a group')
+      expect(notationProblem(notation)).toContain('dice in a roll')
     }
     expect(notationProblem('2DD1001')).toContain('sides')
   })
 
-  test('refuses a one-sided die that explodes forever', () => {
-    expect(notationProblem('100d1!')).toContain('explode')
+  test('refuses a one-sided die that rolls again forever', () => {
+    for (const notation of ['100d1!', '100g1', '1d1W']) {
+      expect(notationProblem(notation)).toContain('roll again')
+    }
     expect(notationProblem('3d6!')).toBeNull()
   })
 
@@ -38,25 +48,29 @@ describe('notationProblem', () => {
 
 describe('rollNotation', () => {
   test('rolls with RANDSUM and reports kept and dropped dice', () => {
-    const result = rollNotation('4d6L', { randomFn: high })
-    expect(result?.total).toBe(18)
-    expect(result?.rolls).toEqual([[6, 6, 6]])
-    expect(result?.dropped).toEqual([[6]])
-    expect(result?.steps.length).toBeGreaterThan(0)
+    const result = rolled('4d6L', high)
+    expect(result.total).toBe(18)
+    expect(result.rolls).toEqual([[6, 6, 6]])
+    expect(result.dropped).toEqual([[6]])
+    expect(result.steps.length).toBeGreaterThan(0)
   })
 
   test('adds a flat modifier into the total', () => {
-    expect(rollNotation('2d8+3', { randomFn: high })?.total).toBe(19)
+    expect(rolled('2d8+3', high).total).toBe(19)
   })
 
   test('lists only dice a drop or keep threw away, not rerolled ones', () => {
-    const rolled = rollNotation('4d6R{<3}')
-    expect(rolled?.dropped).toEqual([[]])
+    expect(rolled('4d6R{<3}').dropped).toEqual([[]])
   })
 
-  test('is null for notation it refuses', () => {
-    expect(rollNotation('101d6')).toBeNull()
-    expect(rollNotation('fireball')).toBeNull()
+  test('says why when it refuses', () => {
+    expect(rollNotation('101d6')).toEqual({ problem: notationProblem('101d6') ?? '' })
+    expect(rollNotation('fireball')).toHaveProperty('problem')
+    expect(rollNotation('5d3U')).toHaveProperty('problem')
+  })
+
+  test('refuses a roll that grows past the pool', () => {
+    expect(rollNotation('100d6!{>0}')).toEqual({ problem: 'That roll grew past 1000 dice.' })
   })
 })
 

@@ -40,6 +40,14 @@ describe('createTermFinder', () => {
     ])
   })
 
+  test('a name never spans punctuation', () => {
+    expect(values('Check the reactor. Overload it')).toEqual([])
+    expect(values('Check the Reactor, Overload Table next')).toEqual([
+      'systems::reactor',
+      'tables::overload'
+    ])
+  })
+
   test('straight and curly apostrophes are the same', () => {
     expect(values("cast hunter's mark")).toEqual(['abilities::hunters-mark'])
   })

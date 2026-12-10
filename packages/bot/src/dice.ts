@@ -7,7 +7,7 @@ import type { RandomFn } from '@randsum/roller'
 import { isDiceNotation, notationToOptions, roll } from '@randsum/roller'
 
 export interface DiceLimits {
-  /** Dice in one group. */
+  /** Dice in the whole roll, before any explode. */
   readonly dice: number
   /** Sides on one die. */
   readonly sides: number
@@ -15,9 +15,17 @@ export interface DiceLimits {
   readonly length: number
   /** Groups in one roll: `1d20+1d6` is two, `4d6Lx6` six. */
   readonly groups: number
+  /** Dice rolled in all, explodes and rerolls included: a roll that grows past this is refused. */
+  readonly pool: number
 }
 
-export const DICE_LIMITS: DiceLimits = { dice: 100, sides: 1000, length: 40, groups: 10 }
+export const DICE_LIMITS: DiceLimits = {
+  dice: 100,
+  sides: 1000,
+  length: 40,
+  groups: 10,
+  pool: 1000
+}
 
 /** What was rolled. */
 export interface DiceResult {
@@ -31,35 +39,45 @@ export interface DiceResult {
   readonly steps: string[]
 }
 
+/** Why a roll was refused, in words a player can act on. */
+export interface DiceProblem {
+  readonly problem: string
+}
+
 /** Modifiers that roll more dice while a die shows its top face. */
-const EXPLODES = /explode|compound|penetrate/i
+const GROWS = /explode|compound|penetrate|wild/i
 
 /** Modifiers whose removed dice were thrown away, not rerolled or replaced. */
 const DISCARDS = new Set(['drop', 'keep'])
 
+const REFUSED = 'That isn’t dice notation. Try `2d8+3` or `1d20`.'
+
 /**
- * Why the notation can't be rolled, or null when it can. Reads the roller's
- * own parse, so every die form (`d%`, `dF`, `g6`, `DD6`) is held to the caps.
+ * Why the notation can't be rolled, or null when it may be. Reads the
+ * roller's own parse, so every die form (`d%`, `dF`, `g6`, `DD6`) is held to
+ * the caps. A roll that passes can still be refused by {@link rollNotation}
+ * when it grows past `pool` or the roller rejects it.
  */
 export function notationProblem(notation: string, limits: DiceLimits = DICE_LIMITS): string | null {
-  const refused = 'That isn’t dice notation. Try `2d8+3` or `1d20`.'
   if (notation.length > limits.length) return `Keep it under ${limits.length} characters.`
-  if (!isDiceNotation(notation)) return refused
+  if (!isDiceNotation(notation)) return REFUSED
   let groups: ReturnType<typeof notationToOptions>
   try {
     groups = notationToOptions(notation)
   } catch {
-    return refused
+    return REFUSED
   }
   if (groups.length > limits.groups) return `At most ${limits.groups} groups of dice.`
+  let dice = 0
   for (const group of groups) {
-    const quantity = group.quantity ?? 1
-    const sides = group.sides
-    if (quantity > limits.dice) return `At most ${limits.dice} dice in a group.`
-    if (sides > limits.sides) return `At most ${limits.sides} sides on a die.`
-    const explodes = Object.keys(group.modifiers ?? {}).some(name => EXPLODES.test(name))
-    if (explodes && sides < 2) return 'A die needs at least 2 sides to explode.'
+    dice += group.quantity ?? 1
+    if (group.sides > limits.sides) return `At most ${limits.sides} sides on a die.`
+    const grows =
+      group.dieType === 'geometric' ||
+      Object.keys(group.modifiers ?? {}).some(name => GROWS.test(name))
+    if (grows && group.sides < 2) return 'A die needs at least 2 sides to roll again.'
   }
+  if (dice > limits.dice) return `At most ${limits.dice} dice in a roll.`
   return null
 }
 
@@ -69,27 +87,34 @@ export interface NotationRollOptions {
   readonly randomFn?: RandomFn
 }
 
-/** Roll dice notation, or null when {@link notationProblem} finds one or the roller refuses it. */
+/** Roll dice notation, or say why not: always a result or a reason to show. */
 export function rollNotation(
   notation: string,
   options: NotationRollOptions = {}
-): DiceResult | null {
-  if (notationProblem(notation, options.limits) || !isDiceNotation(notation)) return null
+): DiceResult | DiceProblem {
+  const limits = options.limits ?? DICE_LIMITS
+  const problem = notationProblem(notation, limits)
+  if (problem) return { problem }
+  if (!isDiceNotation(notation)) return { problem: REFUSED }
+  let result: ReturnType<typeof roll>
   try {
-    const result = options.randomFn
-      ? roll(notation, { randomFn: options.randomFn })
-      : roll(notation)
-    return {
-      notation,
-      total: result.total,
-      rolls: result.rolls.map(r => r.rolls),
-      dropped: result.rolls.map(r =>
-        r.modifierLogs.filter(log => DISCARDS.has(log.modifier)).flatMap(log => log.removed)
-      ),
-      steps: result.rolls.flatMap(r => r.description)
-    }
-  } catch {
-    return null
+    result = options.randomFn ? roll(notation, { randomFn: options.randomFn }) : roll(notation)
+  } catch (error) {
+    return { problem: error instanceof Error ? error.message : REFUSED }
+  }
+  const rolled = result.rolls.reduce(
+    (sum, r) => sum + r.rolls.length + r.modifierLogs.reduce((n, log) => n + log.removed.length, 0),
+    0
+  )
+  if (rolled > limits.pool) return { problem: `That roll grew past ${limits.pool} dice.` }
+  return {
+    notation,
+    total: result.total,
+    rolls: result.rolls.map(r => r.rolls),
+    dropped: result.rolls.map(r =>
+      r.modifierLogs.filter(log => DISCARDS.has(log.modifier)).flatMap(log => log.removed)
+    ),
+    steps: result.rolls.flatMap(r => r.description)
   }
 }
 

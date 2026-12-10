@@ -19,7 +19,7 @@ export {
   readInt,
   splitFields
 } from './custom-id'
-export type { DiceLimits, DiceResult, NotationRollOptions } from './dice'
+export type { DiceLimits, DiceProblem, DiceResult, NotationRollOptions } from './dice'
 export { DICE_LIMITS, notationProblem, rollDie, rollNotation } from './dice'
 export type { GeneratedExport, GeneratedModuleOptions } from './generated'
 export { renderGeneratedModule } from './generated'
