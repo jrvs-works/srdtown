@@ -11,7 +11,7 @@ A Bun workspace that publishes the SrdTown kit as `@srdtown/*` npm packages, one
 - Never add game text, art, rules or any content from a private rules repo (`su-rules`, `dh-rules`). This repo is public; tests use invented games only.
 - Never run `npm publish` or `bun publish`. Publishing goes only through `scripts/publish.ts` in the Release workflow.
 - Never import another package's `src/` or `dist/`; import its published entry (`@srdtown/core`). Biome enforces this.
-- RANDSUM never depends on SrdTown. SrdTown may depend on `@randsum/*`; sites reach Discord through `@srdtown/bot`, never `@randsum/discord` directly.
+- `@randsum/ui` extends `@srdtown/ui` and depends on it, so `@srdtown/ui` (and `@srdtown/core` under it) never imports `@randsum/*`: dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`. No other RANDSUM package depends on SrdTown. The other SrdTown packages may depend on `@randsum/*`; sites reach Discord through `@srdtown/bot`, never `@randsum/discord` directly.
 
 ## Build & validation
 

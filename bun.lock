@@ -32,14 +32,14 @@
     },
     "packages/api": {
       "name": "@srdtown/api",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@srdtown/core": "workspace:^",
       },
     },
     "packages/bot": {
       "name": "@srdtown/bot",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@randsum/discord": "0.2.0",
         "@randsum/roller": "~5.1.0",
@@ -50,25 +50,25 @@
     },
     "packages/core": {
       "name": "@srdtown/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
     },
     "packages/gates": {
       "name": "@srdtown/gates",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "srdtown-gates": "./dist/bin.js",
       },
     },
     "packages/rules": {
       "name": "@srdtown/rules",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "srdtown-rules": "./dist/bin.js",
       },
     },
     "packages/ui": {
       "name": "@srdtown/ui",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@srdtown/core": "workspace:*",
         "lit": "^3.3.3",
@@ -101,7 +101,7 @@
     },
     "packages/worker": {
       "name": "@srdtown/worker",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "arctic": "3.7.0",
       },
