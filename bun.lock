@@ -29,18 +29,18 @@
       "name": "@srdtown/core",
       "version": "0.1.0",
     },
-    "packages/worker": {
-      "name": "@srdtown/worker",
-      "version": "0.1.0",
-      "dependencies": {
-        "arctic": "3.7.0",
-      },
-    },
     "packages/rules": {
       "name": "@srdtown/rules",
       "version": "0.1.0",
       "bin": {
         "srdtown-rules": "./dist/bin.js",
+      },
+    },
+    "packages/worker": {
+      "name": "@srdtown/worker",
+      "version": "0.1.0",
+      "dependencies": {
+        "arctic": "3.7.0",
       },
     },
   },
@@ -257,9 +257,9 @@
 
     "@srdtown/core": ["@srdtown/core@workspace:packages/core"],
 
-    "@srdtown/worker": ["@srdtown/worker@workspace:packages/worker"],
-
     "@srdtown/rules": ["@srdtown/rules@workspace:packages/rules"],
+
+    "@srdtown/worker": ["@srdtown/worker@workspace:packages/worker"],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 
@@ -315,7 +315,7 @@
 
     "jju": ["jju@1.4.0", "", {}, "sha512-8wb9Yw966OSxApiCt0K3yNJL8pnNeIv+OEq2YMidz4FKP6nonSRoOXc80iXY4JaN2FC11B9qsNmDsm+ZOfMROA=="],
 
-    "jrvs-works-ci": ["jrvs-works-ci@github:jrvs-works/ci#2f38b14", { "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs" } }, "jrvs-works-ci-2f38b14", "sha512-3UEAeIjkUWbf9pO7E3xtmrJ7msQszZl2ea0BGMLxkFdidp6rY2hohkewsJZjxFCMBbzGNcrJD8WOXH4igzADVg=="],
+    "jrvs-works-ci": ["jrvs-works-ci@github:jrvs-works/ci#4ab9196", { "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs" } }, "jrvs-works-ci-4ab9196", "sha512-FO4A+AVo5iCHsn0XJvWKmIaSRka3QaIlhNRrkvu9GgqpSXCEecq0P7Xu9y7ym+Wi/rQ1zgwZqWxwUrL23Mtyqw=="],
 
     "jsonc-parser": ["jsonc-parser@3.3.1", "", {}, "sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ=="],
 
