@@ -198,8 +198,8 @@ const map = layers.map(layer => ({
 
 <script>
   // The specimen walks through the family's themes while it is on screen.
-  // The Cycle button pauses and resumes it; picking a theme pauses it;
-  // hovering it or focusing inside it holds it while there. Under reduced motion it
+  // The Cycle button pauses and resumes it, and picking a theme pauses it;
+  // hovering it, or focus in the picker, holds it while there. Under reduced motion it
   // starts paused. Without script it stays in Sage and its controls stay hidden.
   const picker = document.querySelector<HTMLElement & { value: string }>('#theme-picker')
   const walk = document.querySelector<HTMLElement & { pressed: boolean }>('#theme-walk')
@@ -207,14 +207,7 @@ const map = layers.map(layer => ({
 
   if (picker && walk && specimen) {
     const themes = (specimen.dataset.themes ?? 'sage').split(' ')
-    const state = {
-      hovered: false,
-      focused: false,
-      picking: false,
-      pointer: false,
-      seen: false,
-      timer: 0
-    }
+    const state = { hovered: false, picking: false, seen: false, timer: 0 }
 
     const show = (theme: string): void => {
       specimen.dataset.theme = theme
@@ -222,7 +215,7 @@ const map = layers.map(layer => ({
     }
 
     const tick = (): void => {
-      if (state.hovered || state.focused || state.picking || !state.seen || document.hidden) return
+      if (state.hovered || state.picking || !state.seen || document.hidden) return
       const next = themes[(themes.indexOf(specimen.dataset.theme ?? 'sage') + 1) % themes.length]
       if (next) show(next)
     }
@@ -240,33 +233,13 @@ const map = layers.map(layer => ({
       play(false)
       show(picker.value)
     })
-    // Hover or focus on the specimen itself holds it, not on the controls
-    // above, so pressing Cycle visibly resumes the walk.
+    // Hover on the specimen itself holds it, not on the controls above, so
+    // pressing Cycle visibly resumes the walk.
     specimen.addEventListener('pointerenter', () => {
       state.hovered = true
     })
     specimen.addEventListener('pointerleave', () => {
       state.hovered = false
-    })
-    // Keyboard focus holds it; the focus a click leaves behind does not.
-    specimen.addEventListener('pointerdown', () => {
-      state.pointer = true
-    })
-    // Focus lands on pointerdown, so the flag only has to outlive this click.
-    specimen.addEventListener('pointerup', () => {
-      window.setTimeout(() => {
-        state.pointer = false
-      })
-    })
-    specimen.addEventListener('keydown', () => {
-      state.pointer = false
-      state.focused = true
-    })
-    specimen.addEventListener('focusin', () => {
-      state.focused = !state.pointer
-    })
-    specimen.addEventListener('focusout', () => {
-      state.focused = false
     })
     // Never move the checked theme under a reader who is in the picker.
     picker.addEventListener('focusin', () => {
