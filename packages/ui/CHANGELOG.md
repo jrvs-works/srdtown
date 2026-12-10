@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.10.0
+
+### Minor Changes
+
+- [#50](https://github.com/jrvs-works/srdtown/pull/50) [`b7eeee0`](https://github.com/jrvs-works/srdtown/commit/b7eeee089cfcfa74cc428a85541e4c11db568f5b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-search` gains `autoactive`: the first suggestion is highlighted as soon as there is one, so Enter goes there (a command palette). The highlighted suggestion scrolls into view as the arrows move it, and the kicker and the no-results line are parts (`::part(kicker)`, `::part(none)`).
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes

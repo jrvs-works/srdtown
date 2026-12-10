@@ -1,5 +1,11 @@
 # @srdtown/worker
 
+## 0.10.0
+
+### Patch Changes
+
+- [#48](https://github.com/jrvs-works/srdtown/pull/48) [`fe74c65`](https://github.com/jrvs-works/srdtown/commit/fe74c657bffc8ec859f0345c37f195f6e8fed24c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `handleErrorReport` logs a browser error's headline as its message, so Workers Logs no longer shows its first stack frame in its place.
+
 ## 0.9.0
 
 No changes in this release.
