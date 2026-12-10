@@ -35,12 +35,17 @@ export function wranglerProblems(app: string, config: WranglerObservability): st
   return problems
 }
 
-/** The source list of a policy's `name` directive, or `null` when it has none. */
+/**
+ * The source list of a policy's `name` directive, or `null` when it has none.
+ * Directive names are case-insensitive; a fetch directive the policy leaves
+ * out falls back to `default-src`, as the browser does.
+ */
 export function cspDirective(policy: string, name: string): string[] | null {
-  const directive = policy
-    .split(';')
-    .map(part => part.trim().split(/\s+/))
-    .find(([directiveName]) => directiveName === name)
+  const directives = policy.split(';').map(part => part.trim().split(/\s+/))
+  const named = (wanted: string) =>
+    directives.find(([directiveName]) => directiveName?.toLowerCase() === wanted)
+  const directive =
+    named(name.toLowerCase()) ?? (name.endsWith('-src') ? named('default-src') : undefined)
   return directive ? directive.slice(1) : null
 }
 
@@ -64,26 +69,34 @@ export interface CspOptions {
  * Web Analytics beacon, which the edge injects so nothing in the source names it.
  */
 export function cspProblems(path: string, headers: string, options: CspOptions = {}): string[] {
-  const text = headers
+  const policies = headers
     .split('\n')
     .filter(line => !line.trim().startsWith('#'))
-    .join('\n')
-  const policy = text.match(/Content-Security-Policy\s*:\s*([^\n]*)/)?.[1] ?? ''
-  const connectSrc = cspDirective(policy, 'connect-src')
-  if (connectSrc === null)
-    return [`${path} declares no Content-Security-Policy connect-src: error reports are unguarded`]
-  const problems: string[] = []
-  if (!connectSrc.includes("'self'"))
-    problems.push(`${path}: CSP connect-src does not allow 'self', so error reports are blocked`)
-  if (options.webAnalytics ?? true) {
-    for (const [name, source] of WEB_ANALYTICS_SOURCES) {
-      if (!(cspDirective(policy, name) ?? []).includes(source))
-        problems.push(
-          `${path}: CSP ${name} does not allow ${source}, so Web Analytics records nothing`
-        )
+    .map(line => line.match(/^\s*Content-Security-Policy\s*:\s*(.*)$/i)?.[1])
+    .filter((policy): policy is string => policy !== undefined)
+  if (policies.length === 0)
+    return [`${path} declares no Content-Security-Policy: error reports are unguarded`]
+  const problems = new Set<string>()
+  for (const policy of policies) {
+    const connectSrc = cspDirective(policy, 'connect-src')
+    if (connectSrc === null) {
+      problems.add(
+        `${path}: a Content-Security-Policy has no connect-src: error reports are unguarded`
+      )
+      continue
+    }
+    if (!connectSrc.includes("'self'"))
+      problems.add(`${path}: CSP connect-src does not allow 'self', so error reports are blocked`)
+    if (options.webAnalytics ?? true) {
+      for (const [name, source] of WEB_ANALYTICS_SOURCES) {
+        if (!(cspDirective(policy, name) ?? []).includes(source))
+          problems.add(
+            `${path}: CSP ${name} does not allow ${source}, so Web Analytics records nothing`
+          )
+      }
     }
   }
-  return problems
+  return [...problems]
 }
 
 /** The parsed source of the files the browser half of reporting runs through. */
@@ -96,6 +109,12 @@ export interface WiringSources {
   worker: { path: string; code: string | null }
   /** The call each entry must make. Default `initBrowserObservability`. */
   initCall?: string | undefined
+}
+
+/** Whether `code` calls `name(`, the name matched literally. */
+function calls(code: string, name: string): boolean {
+  const literal = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^\\w$])${literal}\\(`).test(code)
 }
 
 /**
@@ -112,8 +131,7 @@ export function wiringProblems(sources: WiringSources): string[] {
     problems.push(`${module.path} does not post to ERROR_REPORT_PATH`)
   for (const entry of sources.entries) {
     if (entry.code === null) problems.push(`entry missing at ${entry.path}`)
-    else if (!new RegExp(`\\b${init}\\(`).test(entry.code))
-      problems.push(`${entry.path} never calls ${init}()`)
+    else if (!calls(entry.code, init)) problems.push(`${entry.path} never calls ${init}()`)
   }
   if (worker.code === null) problems.push(`no Worker routes at ${worker.path}`)
   else if (!/\bhandleErrorReport\(/.test(worker.code))

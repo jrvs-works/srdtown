@@ -3,7 +3,7 @@
  *
  * Cloudflare has no browser error tracking, so each app posts its errors to its
  * own Worker, at `ERROR_REPORT_PATH` under the app's base. The Worker
- * (`handleErrorReport` from `@srdtown/observability/server`) logs each one as an
+ * (`handleErrorReport` from `@srdtown/observability`) logs each one as an
  * `Error`, and Workers Issues groups it with the Worker's own.
  *
  * What this reports:
@@ -335,6 +335,15 @@ function readLastReloadAt(storage: Storage | undefined): number {
   }
 }
 
+/** `sessionStorage`, whose very read throws where storage is denied (a sandboxed frame). */
+function sessionStorageOrNone(): Storage | undefined {
+  try {
+    return globalThis.sessionStorage
+  } catch {
+    return undefined
+  }
+}
+
 function writeLastReloadAt(storage: Storage | undefined, at: number): void {
   if (!storage) return
   try {
@@ -422,7 +431,9 @@ export function createBrowserObservability(
         if (!violation.effectiveDirective.startsWith('require-trusted-types-for')) return
         if (isInlineViolation(violation)) return
         captureException(
-          `${violation.effectiveDirective} ${violation.sample} ${violation.sourceFile}:${violation.lineNumber}`,
+          // Never the violation's `sample`: it is the start of the string the sink was fed,
+          // which can be what a player wrote.
+          `${violation.effectiveDirective} ${violation.sourceFile}:${violation.lineNumber}`,
           undefined,
           { fingerprint: ['trusted-types-report'], tags: { handler: 'securitypolicyviolation' } }
         )
@@ -435,13 +446,14 @@ export function createBrowserObservability(
         target.removeEventListener('unhandledrejection', onRejection)
         target.removeEventListener('securitypolicyviolation', onViolation)
         endpoint = null
+        sent = 0
       }
     },
     captureException,
     installChunkRecovery(deps = {}) {
       // `globalThis` is `window` in a page.
       const target = deps.target ?? globalThis
-      const storage: Storage | undefined = deps.storage ?? globalThis.sessionStorage
+      const storage: Storage | undefined = deps.storage ?? sessionStorageOrNone()
       const reload = deps.reload ?? (() => globalThis.location.reload())
       const now = deps.now ?? Date.now
       // Per document (`reloadScheduled`, above): once a reload is on its way,

@@ -153,6 +153,48 @@ describe('handleErrorReport', () => {
     expect(logged).toEqual([])
   })
 
+  test('answers 413 to a chunked body past the limit, without reading it all', async () => {
+    const chunk = new TextEncoder().encode('x'.repeat(4096))
+    let pulled = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1
+        if (pulled > 100) controller.close()
+        else controller.enqueue(chunk)
+      }
+    })
+    const request = new Request('https://site.example/__errors', { method: 'POST', body })
+    const res = await handleErrorReport(request, { app: 'srd' })
+    expect(res.status).toBe(413)
+    expect(pulled).toBeLessThan(10)
+  })
+
+  test('counts the size in bytes, not characters', async () => {
+    const message = '\u{1F3B2}'.repeat(5_000) // 10 000 UTF-16 units, 20 000 bytes
+    const res = await handleErrorReport(post(JSON.stringify({ message })), { app: 'srd' })
+    expect(res.status).toBe(413)
+  })
+
+  test('a limiter that fails lets the report through rather than answering 5xx', async () => {
+    const limiter = {
+      limit: async () => {
+        throw new Error('binding down')
+      }
+    }
+    const res = await handleErrorReport(post('{"message":"x"}'), { app: 'srd', limiter })
+    expect(res.status).toBe(204)
+  })
+
+  test('a fingerprinted report keeps its stack alongside', async () => {
+    await handleErrorReport(
+      post(JSON.stringify({ message: 'm [req 1]', stack: 'Error: m\n  at f', fingerprint: ['f'] })),
+      { app: 'srd' }
+    )
+    const [error, context] = logged.at(-1) as [Error, Record<string, unknown>]
+    expect(error.message).toBe('f')
+    expect(context.stack).toBe('Error: m\n  at f')
+  })
+
   test('drops fields of the wrong type rather than refusing the report', async () => {
     const res = await handleErrorReport(
       post(

@@ -29,7 +29,25 @@ describe('cspProblems', () => {
     expect(
       cspDirective("default-src 'self'; connect-src 'self' https://a.test", 'connect-src')
     ).toEqual(["'self'", 'https://a.test'])
-    expect(cspDirective("default-src 'self'", 'connect-src')).toBeNull()
+    expect(cspDirective("img-src 'self'", 'connect-src')).toBeNull()
+  })
+
+  test('directive names are case-insensitive, and a fetch directive falls back to default-src', () => {
+    expect(cspDirective("Connect-Src 'self'", 'connect-src')).toEqual(["'self'"])
+    expect(cspDirective("default-src 'self'", 'connect-src')).toEqual(["'self'"])
+  })
+
+  test('a lower-case header with only default-src passes', () => {
+    const headers =
+      "content-security-policy: default-src 'self' https://static.cloudflareinsights.com https://cloudflareinsights.com"
+    expect(cspProblems('_headers', headers)).toEqual([])
+  })
+
+  test('every policy in the file is checked, not only the first', () => {
+    const headers = `${GOOD}\n/app/*\n  Content-Security-Policy: connect-src https://a.test`
+    expect(cspProblems('_headers', headers)).toContain(
+      "_headers: CSP connect-src does not allow 'self', so error reports are blocked"
+    )
   })
 
   test('a policy that admits reports and Web Analytics passes', () => {
@@ -44,9 +62,9 @@ describe('cspProblems', () => {
   })
 
   test('no connect-src at all is one problem', () => {
-    expect(
-      cspProblems('public/_headers', "Content-Security-Policy: default-src 'self'")
-    ).toHaveLength(1)
+    expect(cspProblems('public/_headers', "Content-Security-Policy: img-src 'self'")).toEqual([
+      'public/_headers: a Content-Security-Policy has no connect-src: error reports are unguarded'
+    ])
   })
 
   test('Web Analytics can be left out', () => {
@@ -83,6 +101,15 @@ describe('wiringProblems', () => {
       'src/main.ts never calls initBrowserObservability()',
       'src/worker.ts never calls handleErrorReport(), so browser errors reach nothing'
     ])
+  })
+
+  test('an init name is matched literally', () => {
+    const entries = [{ path: 'src/main.ts', code: 'observabilityXinit()' }]
+    expect(wiringProblems({ ...sources, entries, initCall: 'observability.init' })).toHaveLength(1)
+    const dotted = [{ path: 'src/main.ts', code: 'observability.init()' }]
+    expect(wiringProblems({ ...sources, entries: dotted, initCall: 'observability.init' })).toEqual(
+      []
+    )
   })
 
   test('a site can name its own init', () => {

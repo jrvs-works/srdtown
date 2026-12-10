@@ -226,10 +226,7 @@ describe('createBrowserObservability', () => {
     violation('report', 'script-src')
 
     expect(sent.map(s => [s.report.message, s.report.tags])).toEqual([
-      [
-        'require-trusted-types-for Element innerHTML|<p> /assets/kofi.js:3',
-        { handler: 'securitypolicyviolation' }
-      ]
+      ['require-trusted-types-for /assets/kofi.js:3', { handler: 'securitypolicyviolation' }]
     ])
   })
 
@@ -254,7 +251,7 @@ describe('createBrowserObservability', () => {
     violation('https://site.example/assets/TipJar.js', 'Element innerHTML|<style>')
 
     expect(sent.map(s => s.report.message)).toEqual([
-      'require-trusted-types-for Element innerHTML|<style> https://site.example/assets/TipJar.js:1'
+      'require-trusted-types-for https://site.example/assets/TipJar.js:1'
     ])
   })
 

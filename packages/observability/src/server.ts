@@ -123,6 +123,45 @@ function errorOfReport(report: ErrorReport): Error {
   return remoteError(report.name, report.message, report.stack)
 }
 
+/** Whether the limiter lets this address report. A limiter that fails lets it, never a `5xx`. */
+async function allowed(request: Request, limiter: RateLimiter): Promise<boolean> {
+  const key = request.headers.get('cf-connecting-ip') ?? 'unknown'
+  try {
+    return (await limiter.limit({ key })).success
+  } catch (error) {
+    reportError(error, { step: 'error-report-limit' })
+    return true
+  }
+}
+
+/**
+ * The body as text, or `null` once it passes `max` bytes. Counted as it
+ * arrives, so a chunked body with no `content-length` is never read in full.
+ */
+async function readBounded(request: Request, max: number): Promise<string | null> {
+  if (request.body === null) return ''
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, at)
+    at += chunk.byteLength
+  }
+  return new TextDecoder().decode(bytes)
+}
+
 export interface ErrorReportOptions {
   /** Which app sent it, logged with each report. */
   app: string
@@ -141,15 +180,11 @@ export async function handleErrorReport(
 ): Promise<Response> {
   if (request.method !== 'POST') return noStore(405, { allow: 'POST' })
 
-  if (options.limiter) {
-    const key = request.headers.get('cf-connecting-ip') ?? 'unknown'
-    const { success } = await options.limiter.limit({ key })
-    if (!success) return noStore(429)
-  }
+  if (options.limiter && !(await allowed(request, options.limiter))) return noStore(429)
 
   if (Number(request.headers.get('content-length') ?? 0) > MAX_REPORT_BYTES) return noStore(413)
-  const body = await request.text()
-  if (body.length > MAX_REPORT_BYTES) return noStore(413)
+  const body = await readBounded(request, MAX_REPORT_BYTES)
+  if (body === null) return noStore(413)
 
   let report: ErrorReport | null
   try {
@@ -167,7 +202,8 @@ export async function handleErrorReport(
     release: report.release,
     tags: report.tags,
     context: report.context,
-    ...(report.fingerprint ? { message: report.message } : {}),
+    // A fingerprinted error is logged under its fingerprint; its own message and stack ride along.
+    ...(report.fingerprint ? { message: report.message, stack: report.stack } : {}),
     userAgent: request.headers.get('user-agent') ?? undefined
   })
   return noStore(204)
