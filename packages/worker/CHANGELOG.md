@@ -1,5 +1,11 @@
 # @srdtown/worker
 
+## 0.6.1
+
+### Patch Changes
+
+- [#34](https://github.com/jrvs-works/srdtown/pull/34) [`d32cb4f`](https://github.com/jrvs-works/srdtown/commit/d32cb4f0b87d25c849ef5502542e88fe9310f6e1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `bareUrls` (and so `handleErrorReport` and the browser reporter) reads each character a bounded number of times. A report full of `scheme://` runs with no query no longer costs time that grows with the square of its length.
+
 ## 0.6.0
 
 No changes in this release.
