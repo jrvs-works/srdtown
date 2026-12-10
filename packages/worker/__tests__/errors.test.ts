@@ -246,6 +246,20 @@ describe('hostile posts', () => {
     expect(performance.now() - start).toBeLessThan(20)
   })
 
+  test('a long run of URLs with no query, or one long query, is cheap', () => {
+    // Linear, not quadratic: the old regex took seconds on the first.
+    const start = performance.now()
+    bareUrls('a://'.repeat(50_000))
+    bareUrls(`a://x?${':1'.repeat(100_000)}x`)
+    expect(performance.now() - start).toBeLessThan(500)
+  })
+
+  test('a query after a non-URL is left alone; the next URL is still bared', () => {
+    expect(bareUrls('https://x.test/a?t=1,why?https://y.test/b#c')).toBe(
+      'https://x.test/a,why?https://y.test/b'
+    )
+  })
+
   test('quotes and punctuation after a URL survive', () => {
     expect(bareUrls('Failed to fetch "https://x.test/a?t=1", retrying')).toBe(
       'Failed to fetch "https://x.test/a", retrying'
