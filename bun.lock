@@ -36,6 +36,13 @@
       "name": "@srdtown/core",
       "version": "0.1.0",
     },
+    "packages/gates": {
+      "name": "@srdtown/gates",
+      "version": "0.1.0",
+      "bin": {
+        "srdtown-gates": "./dist/bin.js",
+      },
+    },
     "packages/rules": {
       "name": "@srdtown/rules",
       "version": "0.1.0",
@@ -265,6 +272,8 @@
     "@srdtown/bot": ["@srdtown/bot@workspace:packages/bot"],
 
     "@srdtown/core": ["@srdtown/core@workspace:packages/core"],
+
+    "@srdtown/gates": ["@srdtown/gates@workspace:packages/gates"],
 
     "@srdtown/rules": ["@srdtown/rules@workspace:packages/rules"],
 
