@@ -4,7 +4,9 @@
 // the element narrows the `results` it already has by itself. Arrow keys move
 // through suggestions, Enter picks one: that fires `st-select` with
 // `{ result }` and, unless a listener cancels it, goes to the result's `href`.
-// `variant="hero"` is the big landing-page box.
+// `variant="hero"` is the big landing-page box. With `autoactive` the first
+// suggestion is highlighted as soon as there is one, so Enter goes there (a
+// command palette). Parts: input, results, result, kicker, none.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
@@ -118,6 +120,7 @@ export class StSearch extends StElement {
     // Every assignment counts, even of the same array: it answers the latest query.
     results: { type: Array, hasChanged: () => true },
     filter: { type: Boolean },
+    autoactive: { type: Boolean },
     variant: { type: String, reflect: true },
     emptyLabel: { type: String, attribute: 'empty-label' },
     active: { state: true },
@@ -137,6 +140,8 @@ export class StSearch extends StElement {
   declare variant: 'inline' | 'hero'
   /** Said when a query has no results. Defaults to "No matches". */
   declare emptyLabel: string
+  /** Highlight the first suggestion as soon as there is one, so Enter picks it. */
+  declare autoactive: boolean
   declare active: number
   declare expanded: boolean
 
@@ -146,6 +151,7 @@ export class StSearch extends StElement {
     this.query = ''
     this.results = []
     this.filter = false
+    this.autoactive = false
     this.variant = 'inline'
     this.emptyLabel = 'No matches'
     this.active = -1
@@ -167,9 +173,37 @@ export class StSearch extends StElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('results')) {
-      // A new list: nothing in it is highlighted yet.
+      // A new list: nothing in it is highlighted yet, or its first with `autoactive`.
       this.#stale = false
       this.active = -1
+    }
+    // A query set by the page, not typed, leaves the list for an older one.
+    if (changed.has('query') && !changed.has('results') && !this.filter) this.#stale = true
+    if (
+      this.autoactive &&
+      (changed.has('results') || changed.has('query') || changed.has('autoactive')) &&
+      !this.#stale &&
+      this.active < 0 &&
+      this.shown.length > 0
+    ) {
+      this.active = 0
+    }
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    // Arrowing past the fold brings the highlighted suggestion with it, inside
+    // the list only: the page never moves under the reader's typing.
+    if (changed.has('active') && this.active >= 0) {
+      const list = this.renderRoot.querySelector<HTMLElement>('[role="listbox"]')
+      const row = this.renderRoot.querySelector<HTMLElement>(`#result-${this.active}`)
+      if (list !== null && row !== null) {
+        const top = row.offsetTop
+        const bottom = top + row.offsetHeight
+        if (top < list.scrollTop) list.scrollTop = top
+        else if (bottom > list.scrollTop + list.clientHeight) {
+          list.scrollTop = bottom - list.clientHeight
+        }
+      }
     }
   }
 
@@ -198,6 +232,11 @@ export class StSearch extends StElement {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (shown.length === 0 || this.#stale || this.query.trim() === '') return
+      // Reopening a closed list shows the highlighted suggestion before moving on.
+      if (!this.expanded && this.active >= 0) {
+        this.expanded = true
+        return
+      }
       this.expanded = true
       const step = event.key === 'ArrowDown' ? 1 : -1
       this.active = (this.active + step + shown.length) % shown.length
@@ -244,7 +283,7 @@ export class StSearch extends StElement {
       <ul id="results" role="listbox" part="results" aria-label=${this.label} ?hidden=${!open}>
         ${
           shown.length === 0
-            ? html`<li class="none" role="presentation">${this.emptyLabel}</li>`
+            ? html`<li class="none" part="none" role="presentation">${this.emptyLabel}</li>`
             : shown.map(
                 (result, index) =>
                   html`<li
@@ -256,7 +295,9 @@ export class StSearch extends StElement {
                   @click=${() => this.pick(result)}
                 >
                   <span>${result.label}</span>${
-                    result.kicker ? html`<span class="kicker">${result.kicker}</span>` : nothing
+                    result.kicker
+                      ? html`<span class="kicker" part="kicker">${result.kicker}</span>`
+                      : nothing
                   }
                 </li>`
               )

@@ -146,6 +146,7 @@ declare module 'svelte/elements' {
       readonly query?: string
       readonly results?: readonly SearchResult[]
       readonly filter?: boolean
+      readonly autoactive?: boolean
       readonly variant?: 'inline' | 'hero'
       readonly 'empty-label'?: string
       readonly 'onst-search'?: (event: StSearchEvent) => void
