@@ -1,0 +1,6 @@
+node_modules/
+dist/
+coverage/
+.bunup-dts-*
+*.tsbuildinfo
+.DS_Store
