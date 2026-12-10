@@ -11,10 +11,11 @@ SrdTown holds code only: never game text, art or rules. Each site brings its own
 | [`@srdtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry, dataset checks, editions and errata | 0.1 |
 | [`@srdtown/bot`](packages/bot) | Discord bot plumbing on `@randsum/discord`: component ids, the /bot page's command list and sample replies, dice, term lookup | new |
 | [`@srdtown/rules`](packages/rules) | The private rules text: extract it, find a rule with its page, and check a site's data against it | new |
+| [`@srdtown/gates`](packages/gates) | The check runner: one registry for `check`, pre-push and CI, scan floors, rule sets, and the kit's hygiene gates | new |
 | [`@srdtown/api`](packages/api) | `/api/info.json` and the compat contract, the dataset API files, llms.txt | new |
 | [`@srdtown/worker`](packages/worker) | The server half of a site: Discord sign-in, D1 helpers and a test harness, backups and share links, error reporting | new |
 
-Planned, one folder each under `packages/`: site, gates, tables and ui (Lit web components with React, Vue and Svelte wrappers). Live tables (`/rooms`) arrive as an entry of `@srdtown/worker`.
+Planned, one folder each under `packages/`: site, tables and ui (Lit web components with React, Vue and Svelte wrappers). Live tables (`/rooms`) arrive as an entry of `@srdtown/worker`.
 
 Every package shares one version, so a site never mixes them.
 
