@@ -1,0 +1,65 @@
+# @srdtown/ui
+
+The SRD sites' shared UI as Lit web components. Every site keeps its own look:
+the elements read only the `--st-*` role tokens, and each site fills those from
+its own theme. Lit first; React, Vue and Astro get thin wrappers, Svelte gets
+types, and `@srdtown/ui/ssr` renders any of it on the server with Declarative
+Shadow DOM (in Node, Bun or Deno: an Astro build, or a Node server). No game text lives here: the game fills every field.
+
+## Use
+
+```ts
+import '@srdtown/ui/entity-card'           // defines <st-entity-card>
+import { EntityCard } from '@srdtown/ui/react/entity-card'
+import { EntityCard } from '@srdtown/ui/vue/entity-card'
+import EntityCard from '@srdtown/ui/astro/entity-card'
+import type {} from '@srdtown/ui/svelte'   // tag types for Svelte markup
+```
+
+One subpath per element (lodash style), no root entry, so a page bundles only
+what it imports. Lit is a dependency; React, Vue, Svelte, Astro and
+`@lit-labs/ssr` are optional peers.
+
+## Elements
+
+| Group | Elements |
+| --- | --- |
+| Layout | `st-page` (shell: header, main column, footer), `st-box`, `st-stack`, `st-cluster`, `st-grid` |
+| Controls | `st-button`, `st-field`, `st-switch`, `st-tabs` + `st-tab-panel`, `st-segmented`, `st-tooltip` |
+| Overlays | `st-dialog`, `st-confirm` (+ `confirmDialog()`), `st-popover`, `st-toaster` (+ `toast()`) |
+| States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable` |
+| Reference | `st-entity-card` (header-only row that expands), `st-stat-block`, `st-citation` ("SRD 2.0 p.12") |
+| Search | `st-search` (combobox; `variant="hero"` for the landing box) |
+| Prose | `st-prose` (light DOM; also `@srdtown/ui/prose.css`), `st-note` (errata, notes, warnings) |
+| Account | `st-account-menu` (sign-in link, or the signed-in player's menu) |
+| App | `st-install-prompt`, `st-offline-banner` |
+| Footer | `st-footer` with the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice |
+
+Events are `st-*` (`st-change`, `st-select`, `st-close`, …), bubbling and
+composed, except `st-toggle`, which stays on the element that opened or closed
+so a card never hears a nested card. Form controls also fire `change`, take
+part in the form around them under their `name`, and follow a disabled
+fieldset.
+
+## Theme
+
+Set the role tokens on `:root` (or any element, for a section). Every role has
+a neutral fallback, so an unthemed page still reads.
+
+| Role | What it colours |
+| --- | --- |
+| `--st-ground`, `--st-raised`, `--st-sunken`, `--st-overlay` | page, panels, wells, dialog backdrop |
+| `--st-line`, `--st-line-strong` | borders, input borders |
+| `--st-ink`, `--st-ink-muted`, `--st-ink-subtle` | text, secondary text, hints |
+| `--st-brand`, `--st-on-brand` | primary actions, links, selection |
+| `--st-accent` | marks (errata) |
+| `--st-danger`, `--st-on-danger`, `--st-success`, `--st-warning` | status |
+| `--st-focus` | focus rings |
+| `--st-font-body`, `--st-font-display`, `--st-font-mono` | type |
+| `--st-radius`, `--st-radius-lg`, `--st-shadow`, `--st-texture` | shape, depth, ground pattern |
+| `--st-text-*`, `--st-space-1`…`6`, `--st-tap`, `--st-motion` | scale (optional) |
+
+`@srdtown/ui/themes/sage.css` is srd.town's theme (Sage, light and dark), and
+an example of a full set.
+
+MIT. Part of [SrdTown](https://srd.town).

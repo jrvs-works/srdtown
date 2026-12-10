@@ -1,0 +1,104 @@
+/*
+ * @srdtown/ui prose: long-form text (rules, articles, notes) inside <st-prose>.
+ * The element adopts this sheet itself; link it too (`@srdtown/ui/prose.css`)
+ * so server-rendered pages are styled before any script runs. Every selector
+ * is wrapped in :where(), so a site's own rules win without a fight. Reads the
+ * same --st-* role tokens as the elements.
+ */
+:where(st-prose) {
+  display: block;
+  max-inline-size: var(--st-prose-width, 42rem);
+  color: var(--st-ink, #1b1f1a);
+  font: var(--st-text-md, 1rem) / 1.65 var(--st-font-body, system-ui, sans-serif);
+}
+:where(st-prose) :where(p, ul, ol, dl, blockquote, table, pre, figure) {
+  margin-block: 0;
+}
+:where(st-prose) > :where(* + *) {
+  margin-block-start: var(--st-space-4, 1rem);
+}
+:where(st-prose) :where(h1, h2, h3, h4) {
+  margin-block: var(--st-space-6, 2.5rem) 0;
+  font-family: var(--st-font-display, var(--st-font-body, system-ui, sans-serif));
+  line-height: 1.2;
+  color: var(--st-ink, #1b1f1a);
+  text-wrap: balance;
+}
+:where(st-prose) :where(h1) {
+  font-size: var(--st-text-xl, 1.75rem);
+}
+:where(st-prose) :where(h2) {
+  font-size: var(--st-text-lg, 1.25rem);
+}
+:where(st-prose) :where(h3, h4) {
+  font-size: var(--st-text-md, 1rem);
+}
+:where(st-prose) > :where(h1, h2, h3, h4):first-child {
+  margin-block-start: 0;
+}
+:where(st-prose) :where(h1, h2, h3, h4) + :where(*) {
+  margin-block-start: var(--st-space-2, 0.5rem);
+}
+:where(st-prose) :where(a) {
+  color: var(--st-brand, #2f5d46);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+:where(st-prose) :where(a:hover) {
+  text-decoration-thickness: 2px;
+}
+:where(st-prose) :where(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+:where(st-prose) :where(li + li) {
+  margin-block-start: var(--st-space-1, 0.25rem);
+}
+:where(st-prose) :where(strong, b) {
+  font-weight: 700;
+  color: var(--st-ink, #1b1f1a);
+}
+:where(st-prose) :where(blockquote) {
+  padding-inline-start: var(--st-space-4, 1rem);
+  border-inline-start: 3px solid var(--st-line-strong, #8d9486);
+  color: var(--st-ink-muted, #474e44);
+}
+:where(st-prose) :where(code) {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--st-sunken, #f0f1ec);
+  font: 0.9em var(--st-font-mono, ui-monospace, monospace);
+}
+:where(st-prose) :where(pre) {
+  padding: var(--st-space-3, 0.75rem) var(--st-space-4, 1rem);
+  overflow-x: auto;
+  border-radius: var(--st-radius, 6px);
+  background: var(--st-sunken, #f0f1ec);
+}
+:where(st-prose) :where(pre code) {
+  padding: 0;
+  background: none;
+}
+:where(st-prose) :where(table) {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--st-text-sm, 0.875rem);
+}
+:where(st-prose) :where(th, td) {
+  padding: var(--st-space-2, 0.5rem) var(--st-space-3, 0.75rem);
+  border-block-end: 1px solid var(--st-line, #c9cdc2);
+  text-align: start;
+  vertical-align: top;
+}
+:where(st-prose) :where(th) {
+  font-weight: 700;
+  border-block-end-color: var(--st-line-strong, #8d9486);
+}
+:where(st-prose) :where(hr) {
+  border: 0;
+  border-block-start: 1px solid var(--st-line, #c9cdc2);
+  margin-block: var(--st-space-6, 2.5rem);
+}
+:where(st-prose) :where(img) {
+  max-inline-size: 100%;
+  block-size: auto;
+}

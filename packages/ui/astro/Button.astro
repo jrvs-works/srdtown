@@ -1,0 +1,30 @@
+---
+// <st-button> for Astro, server-rendered with its shadow root filled in, then
+// upgraded in the browser by the element itself. Props are its properties.
+import { renderElement } from '../dist/ssr.js'
+import type { ButtonVariant } from '../dist/button.js'
+
+interface Props {
+  readonly variant?: ButtonVariant | undefined
+  readonly size?: 'md' | 'sm' | undefined
+  readonly type?: 'button' | 'submit' | 'reset' | undefined
+  readonly href?: string | undefined
+  readonly target?: string | undefined
+  readonly disabled?: boolean | undefined
+  readonly busy?: boolean | undefined
+  readonly label?: string | undefined
+  readonly class?: string | undefined
+  readonly id?: string | undefined
+  readonly slot?: string | undefined
+}
+
+const { class: className, ...properties } = Astro.props
+let inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
+const html = await renderElement('st-button', { ...properties, class: className }, inner)
+---
+
+<Fragment set:html={html} />
+
+<script>
+import '../dist/button.js'
+</script>

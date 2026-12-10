@@ -1,0 +1,169 @@
+// <st-button>: the kit's button. A real <button> (or an <a> when it has an
+// `href`) inside, so it is focusable, keyboard-operable and announced as what
+// it is. It joins the form around it: `type="submit"` submits it and
+// `type="reset"` resets it.
+import { css, html, nothing } from 'lit'
+import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
+import { StElement, define } from './internal/element'
+import { control, tokens } from './internal/styles'
+
+/** `secondary` (the default), `primary` (the page's one main action), `quiet` or `danger`. */
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger'
+
+export class StButton extends StElement {
+  static formAssociated = true
+  static override shadowRootOptions: ShadowRootInit = { mode: 'open', delegatesFocus: true }
+
+  static override styles: CSSResultGroup = [
+    tokens,
+    control,
+    css`
+      :host {
+        display: inline-flex;
+        vertical-align: middle;
+      }
+      .control {
+        inline-size: 100%;
+      }
+      :host([size='sm']) .control {
+        min-block-size: 2rem;
+        padding: 0 var(--_space-3);
+        font-size: var(--_text-sm);
+      }
+      :host([variant='primary']) .control {
+        background: var(--_brand);
+        border-color: var(--_brand);
+        color: var(--_on-brand);
+      }
+      :host([variant='primary']) .control:hover {
+        filter: brightness(1.08);
+      }
+      :host([variant='quiet']) .control {
+        background: transparent;
+        border-color: transparent;
+      }
+      :host([variant='quiet']) .control:hover {
+        background: var(--_sunken);
+      }
+      :host([variant='danger']) .control {
+        background: var(--_danger);
+        border-color: var(--_danger);
+        color: var(--_on-danger);
+      }
+      .spinner {
+        inline-size: 1em;
+        block-size: 1em;
+        border: 2px solid currentColor;
+        border-inline-end-color: transparent;
+        border-radius: 50%;
+        animation: spin 700ms linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner {
+          animation-duration: 2.4s;
+        }
+      }
+    `
+  ]
+
+  static override properties: PropertyDeclarations = {
+    variant: { type: String, reflect: true },
+    size: { type: String, reflect: true },
+    type: { type: String },
+    href: { type: String },
+    target: { type: String },
+    disabled: { type: Boolean, reflect: true },
+    formDisabled: { state: true },
+    busy: { type: Boolean, reflect: true },
+    label: { type: String },
+    expanded: { type: Boolean }
+  }
+
+  declare variant: ButtonVariant
+  /** `md` (the default, a 44px touch target) or `sm`. */
+  declare size: 'md' | 'sm'
+  /** `button` (the default), `submit` or `reset`. */
+  declare type: 'button' | 'submit' | 'reset'
+  /** Makes it a link that looks like a button. */
+  declare href: string | undefined
+  declare target: string | undefined
+  declare disabled: boolean
+  /** Set by a disabled fieldset around it. */
+  declare formDisabled: boolean
+  /** Shows a spinner and blocks presses while work is under way. */
+  declare busy: boolean
+  /** The accessible name, for a button whose content is only an icon. */
+  declare label: string | undefined
+  /** Whether what this button opens is open; an <st-popover> sets it on its trigger. */
+  declare expanded: boolean | undefined
+
+  readonly #internals: ElementInternals | undefined
+
+  constructor() {
+    super()
+    this.variant = 'secondary'
+    this.size = 'md'
+    this.type = 'button'
+    this.disabled = false
+    this.formDisabled = false
+    this.busy = false
+    this.#internals =
+      typeof this.attachInternals === 'function' ? this.attachInternals() : undefined
+  }
+
+  /** Called when a fieldset around it is disabled or enabled; the element's own `disabled` is left alone. */
+  formDisabledCallback(disabled: boolean): void {
+    this.formDisabled = disabled
+  }
+
+  /** Disabled by its own attribute or by a disabled fieldset around it. */
+  get #off(): boolean {
+    return this.disabled || this.formDisabled
+  }
+
+  #press(event: MouseEvent): void {
+    if (this.#off || this.busy) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      return
+    }
+    const form = this.#internals?.form
+    if (form === null || form === undefined) return
+    if (this.type === 'submit') form.requestSubmit()
+    else if (this.type === 'reset') form.reset()
+  }
+
+  protected override render(): TemplateResult {
+    const inner = html`${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}<slot></slot>`
+    // A busy or disabled link renders as a button, so a press cannot follow it.
+    if (this.href !== undefined && !this.#off && !this.busy) {
+      return html`<a
+        class="control"
+        part="control"
+        href=${this.href}
+        target=${this.target ?? nothing}
+        rel=${this.target === '_blank' ? 'noopener' : nothing}
+        aria-label=${this.label ?? nothing}
+        >${inner}</a
+      >`
+    }
+    return html`<button
+      class="control"
+      part="control"
+      type="button"
+      ?disabled=${this.#off}
+      aria-disabled=${this.busy ? 'true' : nothing}
+      aria-busy=${this.busy ? 'true' : nothing}
+      aria-label=${this.label ?? nothing}
+      aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
+      @click=${this.#press}
+    >${inner}</button>`
+  }
+}
+
+define('st-button', StButton)

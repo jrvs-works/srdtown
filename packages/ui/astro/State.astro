@@ -1,0 +1,28 @@
+---
+// <st-state> for Astro, server-rendered with its shadow root filled in, then
+// upgraded in the browser by the element itself. Props are its properties.
+import { renderElement } from '../dist/ssr.js'
+import type { StateKind } from '../dist/state.js'
+
+interface Props {
+  readonly kind?: StateKind | undefined
+  readonly heading?: string | undefined
+  readonly message?: string | undefined
+  readonly compact?: boolean | undefined
+  readonly class?: string | undefined
+  readonly id?: string | undefined
+  readonly slot?: string | undefined
+}
+
+const { class: className, ...properties } = Astro.props
+let inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
+if (Astro.slots.has('actions'))
+  inner += `<div slot="actions" style="display: contents">${await Astro.slots.render('actions')}</div>`
+const html = await renderElement('st-state', { ...properties, class: className }, inner)
+---
+
+<Fragment set:html={html} />
+
+<script>
+import '../dist/state.js'
+</script>
