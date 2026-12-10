@@ -151,6 +151,22 @@ describe('controls', () => {
     expect(panels[1]?.hasAttribute('selected')).toBe(true)
   })
 
+  test('st-tab-panel upgrades inside an st-tabs that has not upgraded yet', async () => {
+    // An Astro page loads each element's script on its own, so a panel can
+    // upgrade first. Its parent is then a plain element with no requestUpdate.
+    const tabs = await mount<StTabs>('<st-tabs><st-tab-panel label="One"></st-tab-panel></st-tabs>')
+    const panel = tabs.querySelector('st-tab-panel') as LitElement & { label: string }
+    await panel.updateComplete
+    Object.defineProperty(tabs, 'requestUpdate', { value: undefined, configurable: true })
+    try {
+      panel.label = 'Two'
+      await panel.updateComplete
+      expect(panel.getAttribute('aria-label')).toBe('Two')
+    } finally {
+      Reflect.deleteProperty(tabs, 'requestUpdate')
+    }
+  })
+
   test('st-segmented picks with a press and with the arrow keys', async () => {
     const segmented = await mount<StSegmented>(
       `<st-segmented label="View" options='[{"value":"list","label":"List"},{"value":"cards","label":"Cards"}]'></st-segmented>`

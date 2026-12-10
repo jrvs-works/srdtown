@@ -47,10 +47,16 @@ export class StTabPanel extends StElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     this.setAttribute('aria-label', this.label)
-    // The tab that shows this label is drawn by the <st-tabs> around it.
-    if (changed.has('label') && this.parentElement?.localName === 'st-tabs') {
-      ;(this.parentElement as LitElement).requestUpdate()
-    }
+    // The tab that shows this label is drawn by the <st-tabs> around it. A tabs
+    // element not upgraded yet (its script loads after this one) reads every
+    // label when it first renders, so it needs no nudge.
+    const tabs = this.parentElement as Partial<LitElement> | null
+    if (
+      changed.has('label') &&
+      tabs?.localName === 'st-tabs' &&
+      typeof tabs.requestUpdate === 'function'
+    )
+      tabs.requestUpdate()
   }
 
   protected override render(): TemplateResult {

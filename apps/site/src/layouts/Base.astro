@@ -1,0 +1,75 @@
+---
+// Every srd.town page: the Sage theme, its fonts, an st-page shell, and the
+// st-footer with both stamps (JrvsWorks always; Rolls by RANDSUM because
+// SrdTown rolls with RANDSUM).
+import '@fontsource/familjen-grotesk/400.css'
+import '@fontsource/familjen-grotesk/700.css'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/600.css'
+import '@srdtown/ui/themes/sage.css'
+import '../styles/site.css'
+import Footer from '@srdtown/ui/astro/footer'
+import Page from '@srdtown/ui/astro/page'
+import RollsByRandsum from '../components/RollsByRandsum.astro'
+import { repo } from '../data/packages'
+
+interface Props {
+  readonly title?: string | undefined
+  readonly description?: string | undefined
+}
+
+const SITE_DESCRIPTION =
+  'SrdTown is the kit behind the SRD sites: game-neutral packages for rules sites, their servers, bots and UI.'
+const { title, description = SITE_DESCRIPTION } = Astro.props
+const pageTitle = title === undefined ? 'SrdTown · srd.town' : `${title} · SrdTown`
+const path = Astro.url.pathname
+const nav = [
+  { href: '/', label: 'Packages' },
+  { href: '/ui/', label: 'UI gallery' },
+  { href: repo, label: 'GitHub' }
+]
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={new URL(path, Astro.site)} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <Page>
+      <header slot="header" class="masthead">
+        <a class="wordmark" href="/" aria-label="SrdTown home">SrdTown<span class="dot">.</span></a>
+        <nav aria-label="Site">
+          <ul class="nav">
+            {nav.map(item => (
+              <li>
+                <a href={item.href} aria-current={item.href === path ? 'page' : undefined}>
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </header>
+      <div id="main">
+        <slot />
+      </div>
+      <Footer slot="footer" label="Site links">
+        <a href="/">Packages</a>
+        <a href="/ui/">UI gallery</a>
+        <a href={repo}>Source (MIT)</a>
+        <a href="https://www.npmjs.com/org/srdtown">npm</a>
+        <span slot="note">SrdTown is game-neutral: no rules text ships in it.</span>
+        <RollsByRandsum slot="stamps" />
+      </Footer>
+    </Page>
+  </body>
+</html>
