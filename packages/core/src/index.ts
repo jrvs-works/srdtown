@@ -1,0 +1,8 @@
+export type { Book, Edition, GameConfig, LicenceManifest, RulesRepo } from './config'
+export { currentEdition, defineGame, GameConfigError, gameConfigProblems } from './config'
+export type { EntityBase } from './entity'
+export type { GameEntry, GameRegistry } from './registry'
+export { createRegistry } from './registry'
+export { entityPath, isSlug, SLUG_PATTERN, slugify } from './slug'
+export type { Source } from './source'
+export { formatCitation, isSource } from './source'

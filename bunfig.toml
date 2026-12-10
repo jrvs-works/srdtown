@@ -1,0 +1,5 @@
+[install]
+# Each package may import only what its own package.json declares.
+linker = 'isolated'
+# Supply-chain cooldown: skip versions published less than 7 days ago.
+minimumReleaseAge = 604800

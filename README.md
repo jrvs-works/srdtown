@@ -1,0 +1,29 @@
+# SrdTown
+
+The game-neutral kit behind the JRVS.works SRD sites ([SalvageUnion.io](https://salvageunion.io), [Duality.town](https://duality.town)), published as `@srdtown/*` packages on npm. Showcase and docs: [srd.town](https://srd.town).
+
+SrdTown holds code only: never game text, art or rules. Each site brings its own game config, schemas, pages and theme, and installs only the packages it uses.
+
+## Packages
+
+| Package | What it is | Status |
+| --- | --- | --- |
+| [`@srdtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry | 0.1 |
+
+Planned, one folder each under `packages/`: validate, rules-text, fidelity, api, site, gates, worker, rooms, backup, observability, bot (on `@randsum/discord`), editions, tables and ui (Lit web components with React, Vue and Svelte wrappers).
+
+Every package shares one version, so a site never mixes them.
+
+## Develop
+
+```bash
+bun install
+bun run check      # Biome, build, typecheck, tests
+bun run changeset  # describe a change to a published package
+```
+
+Releases are automatic: merging a changeset opens a version PR, and merging that publishes to npm through trusted publishing.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

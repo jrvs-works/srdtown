@@ -1,0 +1,165 @@
+name: Release
+
+# SECURITY — workflow_run safe-usage invariant (audit L7 / security F3).
+# `workflow_run` runs in the PRIVILEGED base-repo context, and the publish job
+# below holds the OIDC id-token used for npm Trusted Publishing. To avoid a
+# "pwn-request" exposure every job here MUST:
+#   - only ever check out trusted DEFAULT-BRANCH code (the bare `actions/checkout`
+#     below resolves to the default branch in workflow_run context — never pass a
+#     PR ref/sha to checkout here), and
+#   - NEVER download or execute artifacts uploaded by the triggering CI run
+#     (fork PRs can populate those). No `actions/download-artifact` belongs here.
+# The trigger is gated on `branches: [main]`, conclusion == 'success', a push
+# or manual run (never a pull_request run, whose fork head may be called `main`)
+# and this repository as the head; keep it that way. Any change that consumes PR-controlled input converts this
+# into a credential-leak vector — re-review against this invariant first.
+#
+# Three jobs, so only the one that publishes can mint an npm OIDC token (audit
+# rel-oidc-scope). `select-mode` reads the changesets and the registry with
+# read-only rights. `version` opens the version PR with GITHUB_TOKEN. The
+# pull_request runs of a PR made with GITHUB_TOKEN wait in "action_required" for
+# someone with write access, so on its own the version PR would never get the
+# required "CI Success" check (audit rel-token-starvation). It only approves
+# runs on the version PR's own head commit, which it just wrote from main.
+# `version` approves them itself, so no GitHub App or PAT secret is needed.
+# `publish` alone holds id-token: write, and runs only when select-mode finds a
+# version npm does not have yet.
+on:
+  # zizmor: ignore[dangerous-triggers] — workflow_run is used deliberately and
+  # safely here per the invariant documented above (default-branch checkout only,
+  # no PR-controlled input or artifacts consumed). See the security note.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions: {}
+
+jobs:
+  select-mode:
+    name: Select mode
+    runs-on: ubuntu-latest
+    # Only a CI run of this repository's own main: workflow_run's `branches`
+    # matches a fork PR's head branch called `main` too (deploy and sync guard
+    # the same way). A manual CI run on main counts.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'push' ||
+      github.event.workflow_run.event == 'workflow_dispatch') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.select-mode.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bun-setup
+        with:
+          # changesets/action runs the Changesets CLI with `node`; CLI 3 needs node >= 22.11.
+          node-version: "24"
+      # 'version' when changesets are pending, 'publish' when a package's version is
+      # not on npm yet, otherwise 'none'.
+      - name: Select mode
+        id: select-mode
+        uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+
+  version:
+    name: Version
+    needs: select-mode
+    if: needs.select-mode.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the version branch
+      pull-requests: write # open or update the version PR
+      actions: write # approve the PR's waiting CI runs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bun-setup
+        with:
+          node-version: "24"
+      - name: Create or update the version PR
+        id: version
+        uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          # The input defaults to github.token; it is also handed to the script
+          # as GITHUB_TOKEN, which changelog-github needs.
+          # changesets/action runs this without a shell, so the two steps
+          # (version, then the Discord template's pins) are one root script.
+          script: bun run version:packages
+          pr-title: "chore: version packages"
+          commit-message: "chore: version packages"
+      - name: Start CI on the version PR
+        # A PR opened or pushed with GITHUB_TOKEN gets its pull_request runs in
+        # an approval-required state ("action_required"); until someone with
+        # write access approves them, the ruleset's required "CI Success" stays
+        # expected and the PR cannot merge. A dispatched run does not satisfy
+        # it (seen on #1443 and #1446). So approve the waiting runs here.
+        if: steps.version.outputs.pr-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.version.outputs.pr-number }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+          # The runs appear a few seconds after the push.
+          for _ in $(seq 1 24); do
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=pull_request&status=action_required" \
+              --jq '.workflow_runs[].id')
+            [ -n "$ids" ] && break
+            sleep 5
+          done
+          if [ -z "$ids" ]; then
+            echo "::notice::No pull_request run is waiting for approval on $sha."
+            exit 0
+          fi
+          for id in $ids; do
+            if ! gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/approve" >/dev/null; then
+              echo "::error::Could not approve run $id. Approve it on PR #$PR (Approve workflows to run), or run: gh api -X POST repos/$GITHUB_REPOSITORY/actions/runs/$id/approve"
+              exit 1
+            fi
+            echo "Approved run $id."
+          done
+
+  publish:
+    name: Publish
+    needs: select-mode
+    if: needs.select-mode.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    environment: npm
+    timeout-minutes: 20
+    permissions:
+      # Tags and GitHub releases for what was published. GITHUB_TOKEN suffices:
+      # nothing needs to run on a tag push.
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/bun-setup
+        with:
+          # No registry-url: that makes setup-node write an .npmrc _authToken line
+          # (with a placeholder token) which shadows OIDC Trusted Publishing. The
+          # committed root .npmrc already sets registry=registry.npmjs.org, so npm
+          # targets the right registry and authenticates purely via OIDC.
+          # Node 24 bundles npm >= 11.5.1 (the Trusted Publishing minimum).
+          node-version: "24"
+      - name: Publish
+        uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          # No NPM_TOKEN/NODE_AUTH_TOKEN: npm authenticates via OIDC Trusted
+          # Publishing (id-token: write above). A token here would override OIDC.
+          # publish.ts writes each package it publishes to CHANGESETS_OUTPUT, which
+          # is how the action knows which tags and releases to create.
+          # Build, then publish. No check or size step here: this workflow runs
+          # only after CI passed on this commit, and CI is where those gates live,
+          # so the full check chain never reruns with an id-token in reach.
+          script: bun run publish:packages

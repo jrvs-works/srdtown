@@ -1,0 +1,30 @@
+{
+  "name": "srdtown-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@changesets/changelog-github": "2.0.0",
+    "@changesets/cli": "3.1.0",
+    "@types/bun": "1.4.5",
+    "bunup": "0.16.32",
+    "typescript": "7.1.0-dev.20261130.1"
+  },
+  "engines": {
+    "node": ">=22.14",
+    "bun": ">=1.4.4"
+  },
+  "scripts": {
+    "build": "bun run --filter '@srdtown/*' build",
+    "test": "bun run --filter '@srdtown/*' test",
+    "typecheck": "bun run --filter '@srdtown/*' typecheck && tsc --noEmit -p scripts",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome ci . && bun run build && bun run typecheck && bun run test",
+    "changeset": "changeset",
+    "version:packages": "changeset version",
+    "publish:packages": "bun scripts/publish.ts"
+  }
+}
