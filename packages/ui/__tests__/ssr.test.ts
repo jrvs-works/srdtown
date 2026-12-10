@@ -57,7 +57,7 @@ describe('server rendering', () => {
       { stats: [{ label: 'HP', value: 6 }] },
       '<p>More</p>'
     )
-    expect(out).toContain('<dt><!--lit-part-->HP<!--/lit-part--></dt>')
+    expect(out).toContain('<dt part="stat-label"><!--lit-part-->HP<!--/lit-part--></dt>')
     expect(out).toContain('<p>More</p>')
   })
 })

@@ -1,6 +1,7 @@
 // <st-stat-block>: a row of labelled numbers or short values (a <dl>), the
 // strip both SRD sites draw under an entity's name. The game decides which
-// stats; the kit draws them. Extra content goes in the default slot.
+// stats; the kit draws them. Extra content goes in the default slot. A site
+// restyles it through its parts: label, stats, stat, stat-label, stat-value.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -90,7 +91,8 @@ export class StStatBlock extends StElement {
     return html`${this.label ? html`<h3 part="label">${this.label}</h3>` : nothing}
       <dl part="stats">
         ${(this.stats ?? []).map(
-          stat => html`<div part="stat"><dt>${stat.label}</dt><dd>${stat.value}</dd></div>`
+          stat =>
+            html`<div part="stat"><dt part="stat-label">${stat.label}</dt><dd part="stat-value">${stat.value}</dd></div>`
         )}
       </dl>
       <slot></slot>`
