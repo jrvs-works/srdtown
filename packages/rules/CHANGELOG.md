@@ -1,5 +1,11 @@
 # @srdtown/rules
 
+## 0.4.0
+
+### Patch Changes
+
+- [#22](https://github.com/jrvs-works/srdtown/pull/22) [`964b92a`](https://github.com/jrvs-works/srdtown/commit/964b92a00a952ad73f6099a9ef420927740c6c47) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `srdtown-gates` and `srdtown-rules` stop quietly when their output is piped into a reader that closes early (`| head`), instead of crashing with EPIPE; the exit code is still the run's own.
+
 ## 0.3.0
 
 No changes in this release.

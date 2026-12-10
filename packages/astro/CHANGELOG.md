@@ -1,0 +1,13 @@
+# @srdtown/astro
+
+## 0.4.0
+
+### Minor Changes
+
+- [#23](https://github.com/jrvs-works/srdtown/pull/23) [`367a7e1`](https://github.com/jrvs-works/srdtown/commit/367a7e1ba220a7953bc36c629aa44ea63732b0bd) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Add `@srdtown/astro`, the Astro integration for SRD sites: `srdtown({ game })` serves `/api/info.json`, `llms.txt` and the site's own files (its dataset API), draws link previews, writes the sitemap, checks and sets redirects, and refuses a broken build (no styled home page, dead same-site links, UUID links, pages without a title). `@srdtown/astro/Head.astro` and `@srdtown/astro/head` write a page's head tags.
+
+### Patch Changes
+
+- Updated dependencies [[`964b92a`](https://github.com/jrvs-works/srdtown/commit/964b92a00a952ad73f6099a9ef420927740c6c47)]:
+  - @srdtown/core@0.4.0
+  - @srdtown/api@0.4.0

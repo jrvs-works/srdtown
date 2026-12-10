@@ -1,5 +1,11 @@
 # @srdtown/core
 
+## 0.4.0
+
+### Patch Changes
+
+- [#22](https://github.com/jrvs-works/srdtown/pull/22) [`964b92a`](https://github.com/jrvs-works/srdtown/commit/964b92a00a952ad73f6099a9ef420927740c6c47) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `wordDiff` reads a changed phrase as one removal and one addition: a space kept between two changes no longer splits them into separate runs.
+
 ## 0.3.0
 
 No changes in this release.

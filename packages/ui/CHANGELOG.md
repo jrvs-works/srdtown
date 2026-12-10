@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.4.0
+
+### Minor Changes
+
+- [#24](https://github.com/jrvs-works/srdtown/pull/24) [`74bdb3c`](https://github.com/jrvs-works/srdtown/commit/74bdb3ca389f49408f271a5875be42919841d5b6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-button` gains `toggle` and `pressed` (a toggle button, announced and lit in the brand) and `rel` (with `noopener` kept for a new tab); `st-jrvs-works-stamp` gains `target`, and `st-footer` passes its `stamp-target` to it. Under `exactOptionalPropertyTypes`, the React wrappers' base props, and every prop of `Button`, `Footer` and `JrvsWorksStamp`, accept `undefined`. The README says an Astro site installs `@lit-labs/ssr`, and how to keep Enter submitting a form whose submit button is the kit's.
+
+### Patch Changes
+
+- Updated dependencies [[`964b92a`](https://github.com/jrvs-works/srdtown/commit/964b92a00a952ad73f6099a9ef420927740c6c47)]:
+  - @srdtown/core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
