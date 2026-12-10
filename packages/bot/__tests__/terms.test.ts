@@ -46,13 +46,54 @@ describe('createTermFinder', () => {
     expect(values("the Ox's horns")).toEqual([])
   })
 
-  test('a name never spans punctuation', () => {
+  test('a name never spans punctuation it does not have, or a line', () => {
     expect(values('Check the reactor. Overload it')).toEqual([])
     expect(values('grab the Grav\nHook')).toEqual([])
     expect(values('Check the Reactor, Overload Table next')).toEqual([
       'systems::reactor',
       'tables::overload'
     ])
+  })
+
+  test("a name's own punctuation is part of it, and dashes are one", () => {
+    const names: Term<string>[] = [
+      { name: 'Ash', value: 'domains::ash' },
+      { name: 'Ash\u2011marked', value: 'cards::ash-marked' },
+      { name: 'Lantern & Ash', value: 'items::lantern-and-ash' },
+      { name: 'Warden: Ember-Born', value: 'foes::warden-ember-born' },
+      { name: 'Will-O’-Wisp', value: 'foes::wisp' }
+    ]
+    const strict = createTermFinder(() => names, { matchCase: 'always' })
+    const found = (text: string): string[] => strict(text).map(t => t.value)
+    expect(found('the Ash-marked rogue')).toEqual(['cards::ash-marked'])
+    expect(found('the Ash\u2011marked rogue')).toEqual(['cards::ash-marked'])
+    expect(found('a Lantern & Ash, then a Warden:  Ember-Born')).toEqual([
+      'items::lantern-and-ash',
+      'foes::warden-ember-born'
+    ])
+    expect(found("a Will-O'-Wisp")).toEqual(['foes::wisp'])
+    expect(found('Lantern, Ash')).toEqual(['domains::ash'])
+    expect(found('the Warden:Ember-Born and the Warden Ember-Born')).toEqual([
+      'foes::warden-ember-born'
+    ])
+    expect(found('the Ash—then run')).toEqual(['domains::ash'])
+    expect(found('a Lantern&Ash')).toEqual(['items::lantern-and-ash'])
+    expect(found('the Ash - marked it')).toEqual(['domains::ash'])
+    expect(strict('a Warden:\u00a0Ember-Born')[0]?.matched).toBe('Warden:\u00a0Ember-Born')
+  })
+
+  test('a name as written outranks another name without its punctuation', () => {
+    const names: Term<string>[] = [
+      { name: 'Warden: Ember', value: 'a' },
+      { name: 'Warden Ember', value: 'b' },
+      { name: 'Grav\nAnchor', value: 'c' }
+    ]
+    const find = createTermFinder(() => names)
+    expect(find('the Warden Ember').map(t => t.value)).toEqual(['b'])
+    expect(find('the Warden: Ember').map(t => t.value)).toEqual(['a'])
+    expect(find('drop the grav anchor').map(t => t.value)).toEqual(['c'])
+    expect(find('warden: ember').map(t => t.value)).toEqual(['a'])
+    expect(createTermFinder(() => names.slice(0, 1))('the warden ember')[0]?.value).toBe('a')
   })
 
   test('straight and curly apostrophes are the same', () => {
