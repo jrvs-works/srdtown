@@ -72,6 +72,28 @@ describe('controls', () => {
     expect(shadow(link).querySelector('a')?.getAttribute('href')).toBe('/callings/')
   })
 
+  test('st-button is a toggle only when toggle is set, and announces pressed', async () => {
+    const plain = await mount('<st-button pressed>Save</st-button>')
+    expect(shadow(plain).querySelector('button')?.hasAttribute('aria-pressed')).toBe(false)
+    const off = await mount<LitElement & { pressed: boolean }>('<st-button toggle>Mine</st-button>')
+    expect(shadow(off).querySelector('button')?.getAttribute('aria-pressed')).toBe('false')
+    off.pressed = true
+    await off.updateComplete
+    expect(off.hasAttribute('pressed')).toBe(true)
+    expect(shadow(off).querySelector('button')?.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  test('a link-style st-button takes its own rel, or noopener for a new tab', async () => {
+    const blank = await mount('<st-button href="/a/" target="_blank">A</st-button>')
+    expect(shadow(blank).querySelector('a')?.getAttribute('rel')).toBe('noopener')
+    const own = await mount(
+      '<st-button href="/a/" target="_blank" rel="noopener noreferrer">A</st-button>'
+    )
+    expect(shadow(own).querySelector('a')?.getAttribute('rel')).toBe('noopener noreferrer')
+    const added = await mount('<st-button href="/a/" target="_blank" rel="external">A</st-button>')
+    expect(shadow(added).querySelector('a')?.getAttribute('rel')).toBe('external noopener')
+  })
+
   test('a busy st-button stops presses from reaching listeners', async () => {
     const button = await mount('<st-button busy>Save</st-button>')
     let pressed = 0
@@ -399,6 +421,19 @@ describe('search', () => {
 })
 
 describe('account, app and footer', () => {
+  test('st-jrvs-works-stamp opens where its target says', async () => {
+    const same = await mount('<st-jrvs-works-stamp></st-jrvs-works-stamp>')
+    expect(shadow(same).querySelector('a')?.hasAttribute('target')).toBe(false)
+    const away = await mount('<st-jrvs-works-stamp target="_blank"></st-jrvs-works-stamp>')
+    const link = shadow(away).querySelector('a')
+    expect(link?.getAttribute('target')).toBe('_blank')
+    expect(link?.getAttribute('rel')).toBe('noopener')
+    const footer = await mount('<st-footer stamp-target="_blank"></st-footer>')
+    const stamp = shadow(footer).querySelector('st-jrvs-works-stamp') as LitElement
+    await stamp.updateComplete
+    expect(shadow(stamp).querySelector('a')?.getAttribute('target')).toBe('_blank')
+  })
+
   test('st-account-menu offers sign-in when signed out, and a menu when signed in', async () => {
     const out = await mount('<st-account-menu sign-in-href="/auth/discord"></st-account-menu>')
     expect(shadow(out).querySelector('a')?.getAttribute('href')).toBe('/auth/discord')

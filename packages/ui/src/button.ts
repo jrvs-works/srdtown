@@ -5,6 +5,7 @@
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
+import { relFor } from './internal/rel'
 import { control, tokens } from './internal/styles'
 
 /** `secondary` (the default), `primary` (the page's one main action), `quiet` or `danger`. */
@@ -50,6 +51,12 @@ export class StButton extends StElement {
         border-color: var(--_danger);
         color: var(--_on-danger);
       }
+      /* After the variants, so a pressed toggle is lit whatever its variant. */
+      :host([toggle][pressed]:not([href])) .control {
+        background: var(--_brand);
+        border-color: var(--_brand);
+        color: var(--_on-brand);
+      }
       .spinner {
         inline-size: 1em;
         block-size: 1em;
@@ -75,8 +82,11 @@ export class StButton extends StElement {
     variant: { type: String, reflect: true },
     size: { type: String, reflect: true },
     type: { type: String },
-    href: { type: String },
+    href: { type: String, reflect: true },
     target: { type: String },
+    rel: { type: String },
+    toggle: { type: Boolean, reflect: true },
+    pressed: { type: Boolean, reflect: true },
     disabled: { type: Boolean, reflect: true },
     formDisabled: { state: true },
     busy: { type: Boolean, reflect: true },
@@ -92,6 +102,16 @@ export class StButton extends StElement {
   /** Makes it a link that looks like a button. */
   declare href: string | undefined
   declare target: string | undefined
+  /** The link's `rel`; `noopener` is added when it opens a new tab. */
+  declare rel: string | undefined
+  /**
+   * Makes it a toggle button (not a link): it announces whether it is
+   * `pressed`. It is controlled: the page sets `pressed` when it is clicked.
+   * Not for a popover's trigger, which announces `expanded` instead.
+   */
+  declare toggle: boolean
+  /** A toggle's state: a pressed toggle wears the brand. */
+  declare pressed: boolean
   declare disabled: boolean
   /** Set by a disabled fieldset around it. */
   declare formDisabled: boolean
@@ -112,6 +132,8 @@ export class StButton extends StElement {
     this.disabled = false
     this.formDisabled = false
     this.busy = false
+    this.toggle = false
+    this.pressed = false
     this.#internals =
       typeof this.attachInternals === 'function' ? this.attachInternals() : undefined
   }
@@ -147,7 +169,7 @@ export class StButton extends StElement {
         part="control"
         href=${this.href}
         target=${this.target ?? nothing}
-        rel=${this.target === '_blank' ? 'noopener' : nothing}
+        rel=${relFor(this.rel, this.target) ?? nothing}
         aria-label=${this.label ?? nothing}
         >${inner}</a
       >`
@@ -161,6 +183,11 @@ export class StButton extends StElement {
       aria-busy=${this.busy ? 'true' : nothing}
       aria-label=${this.label ?? nothing}
       aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
+      aria-pressed=${
+        this.toggle && this.href === undefined && this.expanded === undefined
+          ? String(this.pressed)
+          : nothing
+      }
       @click=${this.#press}
     >${inner}</button>`
   }

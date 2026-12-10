@@ -9,7 +9,7 @@
 //     <p slot="note">…licence line…</p>
 //     <randsum-rolls-by slot="stamps"></randsum-rolls-by>
 //   </st-footer>
-import { css, html } from 'lit'
+import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, hasDefaultContent, hasSlotted, watchChildren } from './internal/element'
 import { tokens } from './internal/styles'
@@ -98,6 +98,7 @@ export class StFooter extends StElement {
   static override properties: PropertyDeclarations = {
     label: { type: String },
     stamp: { type: String },
+    stampTarget: { type: String, attribute: 'stamp-target' },
     hasLinks: { state: true },
     hasNote: { state: true }
   }
@@ -106,6 +107,8 @@ export class StFooter extends StElement {
   declare label: string
   /** The JRVS.works stamp's finish: `framed` (the default) or `open`. */
   declare stamp: StampVariant
+  /** Where the JRVS.works stamp opens, such as `_blank` on a screen a click must not leave. */
+  declare stampTarget: string | undefined
   declare hasLinks: boolean
   declare hasNote: boolean
 
@@ -140,7 +143,10 @@ export class StFooter extends StElement {
       </nav>
       <div class="note" part="note" ?hidden=${!this.hasNote}><slot name="note"></slot></div>
       <div class="stamps" part="stamps">
-        <st-jrvs-works-stamp variant=${this.stamp}></st-jrvs-works-stamp><slot name="stamps"></slot>
+        <st-jrvs-works-stamp
+          variant=${this.stamp}
+          target=${this.stampTarget ?? nothing}
+        ></st-jrvs-works-stamp><slot name="stamps"></slot>
       </div>
     </footer>`
   }

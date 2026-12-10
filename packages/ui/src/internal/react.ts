@@ -21,11 +21,11 @@ const useLayoutEffectSafe: typeof useLayoutEffect =
 
 /** What every wrapper takes besides the element's own properties. */
 export interface BaseProps {
-  readonly id?: string
-  readonly className?: string
-  readonly style?: CSSProperties
+  readonly id?: string | undefined
+  readonly className?: string | undefined
+  readonly style?: CSSProperties | undefined
   /** The parent element's slot this one goes in. */
-  readonly slot?: string
+  readonly slot?: string | undefined
   readonly children?: ReactNode
 }
 

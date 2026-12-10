@@ -7,15 +7,18 @@ import '../button'
 export type { ButtonVariant } from '../button'
 
 export interface ButtonProps {
-  readonly variant?: ButtonVariant
-  readonly size?: 'md' | 'sm'
-  readonly type?: 'button' | 'submit' | 'reset'
-  readonly href?: string
-  readonly target?: string
-  readonly disabled?: boolean
-  readonly busy?: boolean
-  readonly label?: string
-  readonly onClick?: (event: MouseEvent) => void
+  readonly variant?: ButtonVariant | undefined
+  readonly size?: 'md' | 'sm' | undefined
+  readonly type?: 'button' | 'submit' | 'reset' | undefined
+  readonly href?: string | undefined
+  readonly target?: string | undefined
+  readonly rel?: string | undefined
+  readonly toggle?: boolean | undefined
+  readonly pressed?: boolean | undefined
+  readonly disabled?: boolean | undefined
+  readonly busy?: boolean | undefined
+  readonly label?: string | undefined
+  readonly onClick?: ((event: MouseEvent) => void) | undefined
 }
 
 export const Button: Wrapper<ButtonProps> = wrap<ButtonProps>('st-button', { onClick: 'click' })

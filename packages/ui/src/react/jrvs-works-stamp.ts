@@ -7,8 +7,9 @@ import '../jrvs-works-stamp'
 export type { StampVariant } from '../jrvs-works-stamp'
 
 export interface JrvsWorksStampProps {
-  readonly href?: string
-  readonly variant?: StampVariant
+  readonly href?: string | undefined
+  readonly target?: string | undefined
+  readonly variant?: StampVariant | undefined
 }
 
 export const JrvsWorksStamp: Wrapper<JrvsWorksStampProps> =

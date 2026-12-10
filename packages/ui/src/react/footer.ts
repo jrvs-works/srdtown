@@ -7,8 +7,9 @@ import '../footer'
 export type { StampVariant } from '../jrvs-works-stamp'
 
 export interface FooterProps {
-  readonly label?: string
-  readonly stamp?: StampVariant
+  readonly label?: string | undefined
+  readonly stamp?: StampVariant | undefined
+  readonly stampTarget?: string | undefined
 }
 
 export const Footer: Wrapper<FooterProps> = wrap<FooterProps>('st-footer')

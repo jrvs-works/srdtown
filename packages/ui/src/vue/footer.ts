@@ -7,9 +7,11 @@ import '../footer'
 export type FooterProps = {
   readonly label?: string
   readonly stamp?: StampVariant
+  readonly stampTarget?: string
 }
 
 export const Footer: VueWrapper<FooterProps> = wrapVue<FooterProps>('StFooter', 'st-footer', [
   'label',
-  'stamp'
+  'stamp',
+  'stampTarget'
 ])

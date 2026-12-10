@@ -10,6 +10,9 @@ export type ButtonProps = {
   readonly type?: 'button' | 'submit' | 'reset'
   readonly href?: string
   readonly target?: string
+  readonly rel?: string
+  readonly toggle?: boolean
+  readonly pressed?: boolean
   readonly disabled?: boolean
   readonly busy?: boolean
   readonly label?: string
@@ -21,6 +24,9 @@ export const Button: VueWrapper<ButtonProps> = wrapVue<ButtonProps>('StButton', 
   'type',
   'href',
   'target',
+  'rel',
+  'toggle',
+  'pressed',
   'disabled',
   'busy',
   'label'
