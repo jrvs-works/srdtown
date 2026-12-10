@@ -43,10 +43,12 @@ describe('createTermFinder', () => {
   test('a possessive finds its term', () => {
     expect(values("the Reactor's core")).toEqual(['systems::reactor'])
     expect(values("my grav hook's reach")).toEqual(['systems::grav-hook'])
+    expect(values("the Ox's horns")).toEqual([])
   })
 
   test('a name never spans punctuation', () => {
     expect(values('Check the reactor. Overload it')).toEqual([])
+    expect(values('grab the Grav\nHook')).toEqual([])
     expect(values('Check the Reactor, Overload Table next')).toEqual([
       'systems::reactor',
       'tables::overload'

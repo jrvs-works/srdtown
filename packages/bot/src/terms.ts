@@ -95,11 +95,13 @@ export function createTermFinder<T>(
         const first = span[0]
         const last = span[span.length - 1]
         if (!first || !last) continue
-        // A name never spans punctuation: "the reactor. Overload it" names neither.
-        if (span.some((w, k) => k > 0 && !/^\s+$/.test(text.slice(span[k - 1]?.end, w.start)))) {
+        // A name never spans punctuation or a line: "the reactor. Overload it" names neither.
+        if (
+          span.some((w, k) => k > 0 && !/^[^\S\n]+$/.test(text.slice(span[k - 1]?.end, w.start)))
+        ) {
           continue
         }
-        if (length === 1 && first.word.length < minLength) continue
+        if (length === 1 && first.word.replace(/'s$/i, '').length < minLength) continue
         const named = span.map(w => w.word)
         // A possessive names its term: "the Mech's chassis" finds "Mech".
         const hit =

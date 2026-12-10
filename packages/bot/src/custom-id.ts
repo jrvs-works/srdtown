@@ -107,6 +107,9 @@ export function joinFields(fields: readonly Field[], separator = '|'): string {
     .map(field => {
       if (field === null) return '-'
       if (typeof field === 'boolean') return field ? '1' : '0'
+      if (typeof field === 'number' && !Number.isSafeInteger(field)) {
+        throw new CustomIdError(`Number field ${field} is not a whole number readInt can read back`)
+      }
       const text = String(field)
       if (text === '-' || text === '') {
         throw new CustomIdError(`A string field of "${text}" would not read back as written`)

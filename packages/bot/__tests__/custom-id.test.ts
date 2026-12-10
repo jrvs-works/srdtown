@@ -65,6 +65,8 @@ describe('fields', () => {
     expect(splitFields(joinFields([]))).toEqual([])
     expect(() => joinFields(['-'])).toThrow(CustomIdError)
     expect(() => joinFields([''])).toThrow(CustomIdError)
+    expect(() => joinFields([1.5])).toThrow(CustomIdError)
+    expect(() => joinFields([Number.NaN])).toThrow(CustomIdError)
   })
 
   test('a field holding the separator is refused', () => {

@@ -2,6 +2,10 @@
  * Committed modules a site's pages import as data (the command list, the
  * sample replies), written by a bot-side script. A test in the bot compares
  * the committed file with a fresh render, so the page cannot fall behind.
+ *
+ * The output is JSON-shaped, not formatted for any one style: run the site's
+ * formatter on it after writing and on the fresh render before comparing, or
+ * leave the generated file out of the formatter.
  */
 
 export interface GeneratedModuleOptions {

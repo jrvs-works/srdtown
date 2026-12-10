@@ -101,13 +101,17 @@ export function rollNotation(
   const limits = options.limits ?? DICE_LIMITS
   const problem = notationProblem(notation, limits)
   if (problem) return { problem }
+  // Always true after notationProblem; it narrows the string for roll().
   if (!isDiceNotation(notation)) return { problem: REFUSED }
   let result: ReturnType<typeof roll>
   try {
     result = options.randomFn ? roll(notation, { randomFn: options.randomFn }) : roll(notation)
   } catch {
     // The roller's own words are for developers; a player gets the plain refusal.
-    return { problem: REFUSED }
+    return {
+      problem:
+        'Those dice can’t be rolled that way: `5d3U` asks for more unique faces than a d3 has.'
+    }
   }
   if (!Number.isSafeInteger(result.total)) return { problem: 'That total is too big to show.' }
   const rolled = result.rolls.reduce(
@@ -126,7 +130,10 @@ export function rollNotation(
   }
 }
 
-/** One die with this many sides. */
+/** One die with this many sides. Throws a RangeError for anything but a whole number of 1 or more. */
 export function rollDie(sides: number, randomFn?: RandomFn): number {
+  if (!Number.isSafeInteger(sides) || sides < 1) {
+    throw new RangeError(`A die needs a whole number of sides, not ${sides}`)
+  }
   return (randomFn ? roll({ sides }, { randomFn }) : roll({ sides })).total
 }

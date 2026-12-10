@@ -10,6 +10,8 @@ The Discord plumbing every SRD site's bot repeats, built on [`@randsum/discord`]
 | `sampleReply(command, view)` | A reply as the /bot page pictures it: component ids and menu options dropped. `renderSampleRepliesModule` writes the samples as a committed module. |
 | `createTermFinder(() => terms, options)` | The terms a chat message names, longest first, for a "Look up" message menu. One-word names need their capital unless `matchCase` says otherwise. |
 
+The generated modules are JSON-shaped: format them after writing (and format the fresh render before a drift test compares it), or leave them out of the formatter.
+
 The site brings everything game-specific: its commands, its game's `@randsum/games` spec, its entries and its cards.
 
 ```ts

@@ -78,7 +78,7 @@ describe('rollNotation', () => {
   test('says why when it refuses', () => {
     expect(rollNotation('101d6')).toEqual({ problem: notationProblem('101d6') ?? '' })
     expect(rollNotation('fireball')).toHaveProperty('problem')
-    expect(rollNotation('5d3U')).toHaveProperty('problem')
+    expect(rollNotation('5d3U')).toEqual({ problem: expect.stringContaining('can’t be rolled') })
   })
 
   test('refuses a roll that grows past the pool, or a total too big to show', () => {
@@ -88,6 +88,11 @@ describe('rollNotation', () => {
     })
     expect(rollNotation('2d6*99999999*99999999', { randomFn: high })).toHaveProperty('problem')
   })
+})
+
+test('rollDie refuses a die with no whole sides', () => {
+  expect(() => rollDie(0)).toThrow(RangeError)
+  expect(() => rollDie(1.5)).toThrow(RangeError)
 })
 
 test('rollDie stays on the die', () => {
