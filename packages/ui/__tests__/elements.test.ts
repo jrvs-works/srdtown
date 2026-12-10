@@ -75,6 +75,32 @@ describe('controls', () => {
     expect(shadow(link).querySelector('a')?.getAttribute('href')).toBe('/callings/')
   })
 
+  test("a native st-button keeps the site's own button in the page and draws no second", async () => {
+    const host = await mount(
+      '<st-button native size="sm"><button type="submit">Save</button></st-button>'
+    )
+    expect(shadow(host).querySelector('button, a')).toBeNull()
+    expect(shadow(host).querySelector('slot')).not.toBeNull()
+    expect(host.querySelector('button')?.textContent).toBe('Save')
+    expect(host.hasAttribute('native')).toBe(true)
+  })
+
+  test('button.css styles native buttons at zero specificity', async () => {
+    const sheet = await Bun.file(new URL('../css/button.css', import.meta.url)).text()
+    const selectors = sheet
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .map(rule => rule.split('{')[0]?.trim() ?? '')
+      .filter(Boolean)
+      .flatMap(list => list.split(/,(?![^()]*\))/).map(selector => selector.trim()))
+    expect(selectors.length).toBeGreaterThan(5)
+    for (const selector of selectors) {
+      expect(selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, '').replace(/[\s>]/g, '')).toBe(
+        ''
+      )
+    }
+  })
+
   test('st-button is a toggle only when toggle is set, and announces pressed', async () => {
     const plain = await mount('<st-button pressed>Save</st-button>')
     expect(shadow(plain).querySelector('button')?.hasAttribute('aria-pressed')).toBe(false)

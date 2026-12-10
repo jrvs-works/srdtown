@@ -2,6 +2,13 @@
 // `href`) inside, so it is focusable, keyboard-operable and announced as what
 // it is. It joins the form around it: `type="submit"` submits it and
 // `type="reset"` resets it.
+//
+// With `native`, the site's own <button> or <a> goes in the slot and stays
+// in the page: its semantics, form behaviour and event handlers are the
+// browser's, tests find it by role, and it works before script. Its look is
+// the site's own rules, or the kit's from `@srdtown/ui/button.css` (by
+// `variant` and `size`, at zero specificity, so the site's rules win). A
+// native toggle says `aria-pressed` itself.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -57,6 +64,11 @@ export class StButton extends StElement {
         border-color: var(--_brand);
         color: var(--_on-brand);
       }
+      /* Native: the site's element is the control, laid out as if it stood
+         in the page itself (button.css gives it the kit's look). */
+      :host([native]) {
+        display: contents;
+      }
       .spinner {
         inline-size: 1em;
         block-size: 1em;
@@ -91,7 +103,8 @@ export class StButton extends StElement {
     formDisabled: { state: true },
     busy: { type: Boolean, reflect: true },
     label: { type: String },
-    expanded: { type: Boolean }
+    expanded: { type: Boolean },
+    native: { type: Boolean, reflect: true }
   }
 
   declare variant: ButtonVariant
@@ -122,6 +135,13 @@ export class StButton extends StElement {
   /** Whether what this button opens is open; an <st-popover> sets it on its trigger. */
   declare expanded: boolean | undefined
 
+  /**
+   * The control is the site's own <button> or <a> in the slot; the kit gives
+   * it layout and look only. The other properties but `variant` and `size`
+   * are the native element's to say.
+   */
+  declare native: boolean
+
   readonly #internals: ElementInternals | undefined
 
   constructor() {
@@ -134,6 +154,7 @@ export class StButton extends StElement {
     this.busy = false
     this.toggle = false
     this.pressed = false
+    this.native = false
     this.#internals =
       typeof this.attachInternals === 'function' ? this.attachInternals() : undefined
   }
@@ -161,6 +182,7 @@ export class StButton extends StElement {
   }
 
   protected override render(): TemplateResult {
+    if (this.native) return html`<slot></slot>`
     const inner = html`${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}<slot></slot>`
     // A busy or disabled link renders as a button, so a press cannot follow it.
     if (this.href !== undefined && !this.#off && !this.busy) {
