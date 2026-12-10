@@ -10,9 +10,11 @@
  * give a themed element its own transitions. The order is stated here too,
  * since Astro may link this file before site.css.
  *
- * Registering a role means a value that is not a colour falls back to the
- * initial value (Sage day) instead of inheriting: every theme here sets plain
- * colours, so that trade buys the cross-fade.
+ * The registration is site-wide (on every page that loads this file): a role
+ * whose value is not a colour falls back to the initial value (Sage day)
+ * instead of inheriting, and the kits' var() fallbacks never apply. Sage and
+ * every theme here set plain colours, and neither @srdtown/ui nor
+ * @randsum/ui sets a --st-* role itself, so that trade buys the cross-fade.
  */
 @layer base, themes, site;
 

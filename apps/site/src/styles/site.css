@@ -200,9 +200,13 @@
     }
   }
 
-  /* Not clipped: the roller's result and keys open below it. */
+  /* Not clipped: the roller's result and keys open below it. Script sets its
+     height to the tallest theme's; until then (or without script) a floor. */
+  .specimen-stage:not([data-fitted]) .specimen {
+    min-block-size: 26rem;
+  }
+
   .specimen {
-    min-block-size: 30rem;
     background: var(--st-ground);
     color: var(--st-ink);
     font-family: var(--st-font-body);

@@ -238,7 +238,10 @@ const map = layers.map(layer => ({
 
     const controls = document.getElementById('theme-controls')
     if (controls) controls.hidden = false
-    walk.addEventListener('click', () => play(!walk.pressed))
+    walk.addEventListener('click', () => {
+      state.picking = false
+      play(!walk.pressed)
+    })
     picker.addEventListener('change', () => {
       play(false)
       show(picker.value)
@@ -284,6 +287,7 @@ const map = layers.map(layer => ({
         probe.dataset.theme = theme
         probe.inert = true
         probe.setAttribute('aria-hidden', 'true')
+        probe.dataset.fitted = ''
         probe.querySelector<HTMLElement>('.specimen')?.style.removeProperty('min-block-size')
         Object.assign(probe.style, {
           position: 'absolute',
@@ -306,21 +310,29 @@ const map = layers.map(layer => ({
       )
       for (const probe of probes) probe.remove()
       if (run !== runs.latest) return
+      specimen.dataset.fitted = ''
       sheet.style.minBlockSize = `${Math.ceil(tallest)}px`
     }
-    void fit()
-    document.fonts.addEventListener('loadingdone', () => void fit())
     const resized = { width: specimen.offsetWidth, timer: 0 }
+    const refit = (): void => {
+      window.clearTimeout(resized.timer)
+      resized.timer = window.setTimeout(() => void fit(), 200)
+    }
+    void fit()
+    document.fonts.addEventListener('loadingdone', refit)
     new ResizeObserver(() => {
       if (specimen.offsetWidth === resized.width) return
       resized.width = specimen.offsetWidth
-      window.clearTimeout(resized.timer)
-      resized.timer = window.setTimeout(() => void fit(), 200)
+      refit()
     }).observe(specimen)
     new IntersectionObserver(entries => {
       state.seen = entries.some(entry => entry.isIntersecting)
     }).observe(specimen)
-    play(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+    still.addEventListener('change', () => {
+      if (still.matches) play(false)
+    })
+    play(!still.matches)
   }
 
   // A package's card opens when the address names it: from a tile on the
