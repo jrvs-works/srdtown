@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import { bareUrls, handleErrorReport, reportError } from '../src/server'
+import { bareUrls, handleErrorReport, reportError } from '../src/errors/server'
 
 /**
  * Workers Issues records what a Worker logs with `console.error`, so what these

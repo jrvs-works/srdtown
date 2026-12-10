@@ -48,7 +48,7 @@ export const ERROR_REPORT_PATH = '/__errors'
 /** The largest report the endpoint reads; the browser clips well under it. */
 export const MAX_REPORT_BYTES: number = 16 * 1024
 
-/** What the browser posts (`@srdtown/observability/browser`). */
+/** What the browser posts (`@srdtown/worker/errors/browser`). */
 export interface ErrorReport {
   name: string
   message: string
