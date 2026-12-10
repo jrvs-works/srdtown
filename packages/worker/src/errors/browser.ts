@@ -3,7 +3,7 @@
  *
  * Cloudflare has no browser error tracking, so each app posts its errors to its
  * own Worker, at `ERROR_REPORT_PATH` under the app's base. The Worker
- * (`handleErrorReport` from `@srdtown/observability`) logs each one as an
+ * (`handleErrorReport` from `@srdtown/worker/errors`) logs each one as an
  * `Error`, and Workers Issues groups it with the Worker's own.
  *
  * What this reports:

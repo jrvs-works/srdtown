@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import type { ErrorReport } from '../src/browser'
-import { createBrowserObservability, ERROR_REPORT_PATH, MAX_REPORTS_PER_PAGE } from '../src/browser'
+import type { ErrorReport } from '../src/errors/browser'
+import {
+  createBrowserObservability,
+  ERROR_REPORT_PATH,
+  MAX_REPORTS_PER_PAGE
+} from '../src/errors/browser'
 
 /** A recording transport: every report that would leave the page. */
 function recorder() {
