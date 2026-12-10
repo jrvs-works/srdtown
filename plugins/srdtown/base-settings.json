@@ -65,7 +65,15 @@
       "Bash(bun run publish*)",
       "Bash(bun scripts/publish*)",
       "Bash(bun run *deploy*)",
-      "Bash(*deploy-commands*)"
+      "Bash(*deploy-commands*)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout * -- *)",
+      "Bash(git restore *)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git push * main)",
+      "Bash(git push * main:*)",
+      "Bash(git push * HEAD:main*)"
     ],
     "deny": [
       "Bash(npm *)",

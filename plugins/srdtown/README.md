@@ -14,7 +14,7 @@ The shared Claude Code layer for JRVS.works repos (SalvageUnion.io, Duality Town
 | Skill | `site-ops` | Worker secrets through 1Password on stdin, Discord sign-in, service bindings, and probes that verify a site without signing in |
 | Hook | `session-start` | Installs dependencies with a frozen lockfile when `node_modules` is missing or `bun.lock` changed; notes a Bun version mismatch |
 | Hook | `guard-generated` | Blocks hand edits to lockfiles, `node_modules`, `dist`, `*.generated.*` and other generated files |
-| Hook | `typecheck` | Runs the repo's `bun run typecheck` after a TypeScript edit and reports failures |
+| Hook | `typecheck` | Runs the repo's `bun run typecheck` after a TypeScript edit and reports failures (turn it off where typecheck needs a build first) |
 
 ## Enable it in a repo
 
@@ -37,7 +37,7 @@ For everyone working in a repo, add to the repo's `.claude/settings.json`:
 }
 ```
 
-[`base-settings.json`](base-settings.json) is the full baseline: those two keys plus the shared permissions (allow Bun, git and gh; ask before deploys, secrets, deletes, force-with-lease, repo settings and PATCH or PUT calls; deny npm, yarn, pnpm, `bun publish` and force pushes). Copy what the repo lacks.
+[`base-settings.json`](base-settings.json) is the full baseline: those two keys plus the shared permissions (allow Bun, git and gh; ask before deploys, publish scripts, secrets, deletes, discarding changes, pushing to main, force-with-lease, repo settings and PATCH or PUT calls; deny npm, yarn, pnpm, `bun publish` and force pushes). Copy what the repo lacks.
 
 ## Tune it per repo
 

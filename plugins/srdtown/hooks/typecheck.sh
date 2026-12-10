@@ -6,7 +6,9 @@
 # failure the tail goes to stderr with exit 2, which Claude Code feeds back to
 # the model; PostToolUse cannot undo the edit, so a mid-refactor state is
 # reported, not rejected. A repo whose typecheck is too slow for every edit
-# turns it off with SRDTOWN_HOOKS_OFF=typecheck in its settings.json `env`.
+# turns it off with SRDTOWN_HOOKS_OFF=typecheck in its settings.json `env`,
+# and so does one whose typecheck needs a build first (a workspace whose
+# packages resolve to dist/), or every edit in a fresh tree reports errors.
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -23,7 +25,8 @@ esac
 # A GIT_DIR inherited from a git hook would name the wrong repo.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 DIR=$(cd "$(dirname "$FILE_PATH")" 2>/dev/null && pwd -P) || exit 0
-ROOT=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) || exit 0
+ROOT=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) || ROOT="${CLAUDE_PROJECT_DIR:-}"
+[ -n "$ROOT" ] || exit 0
 cd "$ROOT" || exit 0
 
 [ -f package.json ] || exit 0

@@ -29,8 +29,10 @@ FILE_PATH="$(srdtown_file_path)"
 case "$FILE_PATH" in
   /*)
     ROOT="$(srdtown_root "$FILE_PATH")"
-    # Not in any checkout: a scratch file is nobody's generated output.
-    [ -n "$ROOT" ] || exit 0
+    # No checkout (or no git): fall back to the project itself.
+    [ -n "$ROOT" ] || ROOT="$(srdtown_real "${CLAUDE_PROJECT_DIR:-/nonexistent}")"
+    # Outside the project and any checkout: nobody's generated output.
+    [ -n "$ROOT" ] && [ "$ROOT" != "/" ] || exit 0
     REAL="$(srdtown_real "$FILE_PATH")"
     case "$REAL" in
       "$ROOT"/*) P="${REAL#"$ROOT"}" ;;

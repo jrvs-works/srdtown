@@ -9,3 +9,4 @@ The Claude Code plugins this repo publishes. The root `.claude-plugin/marketplac
 - `srdtown/base-settings.json` is the baseline each repo's `.claude/settings.json` carries. A change to it is a change to every repo: open the matching PRs.
 - `bun run test:plugin` (in `bun run check`) runs `scripts/plugin.test.ts`: the manifests, every agent's and skill's front matter, and the hooks against throwaway repos. `claude plugin validate plugins/srdtown` checks the plugin as Claude Code loads it; run it locally when you change a manifest or `hooks.json`.
 - Try the working tree without installing: `claude --plugin-dir plugins/srdtown`.
+- This repo enables its own plugin in `.claude/settings.json` (the baseline, with the typecheck hook off: the packages' typecheck reads `dist/`, so it needs `bun run build` first).

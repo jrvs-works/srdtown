@@ -10,10 +10,9 @@ under UI), waiting for review between them advances one round-trip at a time.
 Cut the whole slice as a **stack** instead: each PR based on the one before it,
 every one open and reviewable now, landing bottom-first.
 
-The repo's own tooling wins: SalvageUnion.io lands dependent PRs only with
-`gh stack`, and Kith keeps its chains with `bun run stack`. Use what its
-`AGENTS.md` names; what follows is the convention under both, and the manual
-path for a repo with neither.
+The repo's own tooling wins: when its `AGENTS.md` names a stack tool (`gh
+stack`, a `stack` script), use that. What follows is the convention under any
+of them, and the manual path for a repo with none.
 
 ## The convention
 

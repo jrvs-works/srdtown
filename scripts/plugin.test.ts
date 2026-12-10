@@ -158,6 +158,13 @@ describe('guard-generated', () => {
     expect(hook('guard-generated', nested, edit(join(nested, 'dist/index.js'))).status).toBe(2)
   })
 
+  test('guards a project that is not a git checkout', () => {
+    const plain = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    temps.push(plain)
+    expect(hook('guard-generated', plain, edit(join(plain, 'bun.lock'))).status).toBe(2)
+    expect(hook('guard-generated', plain, edit(join(plain, 'src/a.ts'))).status).toBe(0)
+  })
+
   test('matches through a symlinked path to the repo', () => {
     const links = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
     temps.push(links)
