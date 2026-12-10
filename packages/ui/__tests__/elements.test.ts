@@ -456,6 +456,45 @@ describe('search', () => {
     expect(filterResults(results, '  ')).toEqual([])
   })
 
+  test('st-search with autoactive highlights the first suggestion, so Enter picks it', async () => {
+    const search = await mount<StSearch>('<st-search autoactive></st-search>')
+    const input = shadow(search).querySelector('input') as HTMLInputElement
+    input.value = 'wiz'
+    input.dispatchEvent(new Event('input'))
+    await search.updateComplete
+    expect(search.active).toBe(-1)
+    search.results = [
+      { id: 'a', label: 'Wizard', kicker: 'Class', href: '/classes/wizard/' },
+      { id: 'b', label: 'Wizened', href: '/w/' }
+    ]
+    await search.updateComplete
+    expect(search.active).toBe(0)
+    expect(shadow(search).querySelector('[part="kicker"]')?.textContent).toBe('Class')
+    const picked = nextEvent<CustomEvent<{ result: { id: string } }>>(search, 'st-select')
+    search.addEventListener('st-select', event => event.preventDefault())
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect((await picked).detail.result.id).toBe('a')
+  })
+
+  test('st-search with autoactive and filter highlights as it narrows, and says none', async () => {
+    const search = await mount<StSearch>('<st-search autoactive filter></st-search>')
+    search.results = [
+      { id: 'a', label: 'Wizard', href: '/a/' },
+      { id: 'b', label: 'Ranger', href: '/b/' }
+    ]
+    await search.updateComplete
+    const input = shadow(search).querySelector('input') as HTMLInputElement
+    input.value = 'rang'
+    input.dispatchEvent(new Event('input'))
+    await search.updateComplete
+    expect(search.active).toBe(0)
+    expect(search.shown.map(result => result.id)).toEqual(['b'])
+    input.value = 'zzz'
+    input.dispatchEvent(new Event('input'))
+    await search.updateComplete
+    expect(shadow(search).querySelector('[part="none"]')).not.toBeNull()
+  })
+
   test('typing fires st-search; arrows and Enter pick; cancelling stays put', async () => {
     const search = await mount<StSearch>('<st-search filter></st-search>')
     search.results = results

@@ -12,6 +12,7 @@ export interface SearchProps {
   readonly query?: string
   readonly results?: readonly SearchResult[]
   readonly filter?: boolean
+  readonly autoactive?: boolean
   readonly variant?: 'inline' | 'hero'
   readonly emptyLabel?: string
   readonly onStSearch?: (event: StSearchEvent) => void
