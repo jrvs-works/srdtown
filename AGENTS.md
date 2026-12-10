@@ -13,6 +13,10 @@ A Bun workspace that publishes the SrdTown kit as `@srdtown/*` npm packages, one
 - Never import another package's `src/` or `dist/`; import its published entry (`@srdtown/core`). Biome enforces this.
 - `@randsum/ui` extends `@srdtown/ui` and depends on it, so `@srdtown/ui` (and `@srdtown/core` under it) never imports `@randsum/*`: dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`. No other RANDSUM package depends on SrdTown. The other SrdTown packages may depend on `@randsum/*`; sites reach Discord through `@srdtown/bot`, never `@randsum/discord` directly.
 
+## The agent plugin
+
+`plugins/srdtown` is a Claude Code plugin, not a package: no changeset, and every change under it bumps its `plugin.json` version. `plugins/AGENTS.md` has the rules.
+
 ## Build & validation
 
 ```bash

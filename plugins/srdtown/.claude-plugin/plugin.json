@@ -1,0 +1,14 @@
+{
+  "name": "srdtown",
+  "displayName": "SrdTown",
+  "version": "0.1.0",
+  "description": "Shared subagents, skills and hooks for JRVS.works repos: rules lookup, gate fixing, design review, opening and stacking PRs, site operations, and session install, generated-file and typecheck hooks",
+  "author": {
+    "name": "JRVS.works",
+    "url": "https://jrvs.works"
+  },
+  "homepage": "https://srd.town",
+  "repository": "https://github.com/jrvs-works/srdtown",
+  "license": "MIT",
+  "keywords": ["srdtown", "jrvs-works", "agents", "hooks", "bun"]
+}
