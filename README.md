@@ -9,8 +9,9 @@ SrdTown holds code only: never game text, art or rules. Each site brings its own
 | Package | What it is | Status |
 | --- | --- | --- |
 | [`@srdtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry | 0.1 |
+| [`@srdtown/observability`](packages/observability) | Worker and browser error reporting on Workers Issues, and the wiring checks | new |
 
-Planned, one folder each under `packages/`: validate, rules-text, fidelity, api, site, gates, worker, rooms, backup, observability, bot (on `@randsum/discord`), editions, tables and ui (Lit web components with React, Vue and Svelte wrappers).
+Planned, one folder each under `packages/`: validate, rules-text, fidelity, api, site, gates, worker, rooms, backup, bot (on `@randsum/discord`), editions, tables and ui (Lit web components with React, Vue and Svelte wrappers).
 
 Every package shares one version, so a site never mixes them.
 
