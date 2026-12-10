@@ -198,15 +198,14 @@ const map = layers.map(layer => ({
 
 <script>
   // The specimen walks through the family's themes while it is on screen.
-  // The Cycle button pauses and resumes it; picking a theme, or any tap or key
-  // inside, pauses it; hovering it or focusing inside it holds it. Under reduced motion it
+  // The Cycle button pauses and resumes it; picking a theme pauses it;
+  // hovering it or focusing inside it holds it while there. Under reduced motion it
   // starts paused. Without script it stays in Sage and the button stays hidden.
   const picker = document.querySelector<HTMLElement & { value: string }>('#theme-picker')
   const walk = document.querySelector<HTMLElement & { pressed: boolean }>('#theme-walk')
   const specimen = document.querySelector<HTMLElement>('#specimen')
-  const dress = document.querySelector<HTMLElement>('.dress')
 
-  if (picker && walk && specimen && dress) {
+  if (picker && walk && specimen) {
     const themes = (specimen.dataset.themes ?? 'sage').split(' ')
     const state = { hovered: false, focused: false, seen: false, timer: 0 }
 
@@ -234,14 +233,12 @@ const map = layers.map(layer => ({
       play(false)
       show(picker.value)
     })
-    specimen.addEventListener('pointerdown', () => play(false))
-    specimen.addEventListener('keydown', () => play(false))
-    // Hover anywhere on the figure holds it; focus holds it only inside the
-    // specimen, so a keyboard reader on the Cycle button still sees it walk.
-    dress.addEventListener('pointerenter', () => {
+    // Hover or focus on the specimen itself holds it, not on the controls
+    // above, so pressing Cycle visibly resumes the walk.
+    specimen.addEventListener('pointerenter', () => {
       state.hovered = true
     })
-    dress.addEventListener('pointerleave', () => {
+    specimen.addEventListener('pointerleave', () => {
       state.hovered = false
     })
     specimen.addEventListener('focusin', () => {
