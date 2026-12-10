@@ -1,0 +1,51 @@
+# @srdtown/astro
+
+The Astro integration for an SRD site. One line in `astro.config` wires what every SRD site otherwise writes by hand, from the site's own game config, data and drawer. No game text lives here.
+
+```ts
+// astro.config.ts
+import srdtown from '@srdtown/astro'
+import { defineConfig } from 'astro/config'
+import { game } from './src/game' // defineGame() from @srdtown/core
+
+export default defineConfig({
+  integrations: [
+    srdtown({
+      game,
+      info: { api: { version: 1, path: '/api/v1' } },
+      llms: { title: 'Lantern Hollow', summary: 'An invented game.', sections: [] },
+      files: () => apiFiles(), // [path, body] pairs: the dataset API, say
+      previews: { list: () => previews(), render: preview => drawPng(preview) },
+      redirects: { '/old-spells/': '/spells/' },
+      sitemap: { exclude: ['/search', '/embed/*'] },
+      refuse: { head: { require: ['title', 'description', 'canonical', 'og:image'] } }
+    })
+  ]
+})
+```
+
+What it does:
+
+- **Files beside the pages.** `/api/info.json` (from the game config, through `@srdtown/api`), `/llms.txt`, and every `[path, body]` that `files` yields are written into the build and answered by the dev server. A path listed twice, one that would replace a page or a `public/` file, or one that would hide an exact server route refuses the build. `/api/info.json` is meant to be read from other origins: the dev server sends it CORS-open, and in production the host adds the header (a `_headers` line on Cloudflare: `/api/info.json` then `  Access-Control-Allow-Origin: *`).
+- **Link previews.** `previews.list()` names each image's path and what it shows; `previews.render()` draws it (Satori and resvg, say). The build draws them a few at a time (`concurrency`, default 8); the dev server draws one on request.
+- **Sitemap.** Astro's own (`@astrojs/sitemap`, so don't add it again), keeping out `/404`, `/500`, `/offline`, the routes in `exclude` (exact, or a prefix ending `/*`), and anything with a file extension. `lastmod` and `customSitemaps` pass through. `sitemap: false` writes none.
+- **Redirects.** Merged into Astro's `redirects`, after a check: a source is a path, a destination is a path or an http(s) URL, none goes to itself or to another redirect (a chain), and, after the build, each one on the site lands on a page it serves. Redirects already in `astro.config` are checked with them.
+- **Build refusals.** After the build, over the HTML that would deploy: the home page exists and is styled (`home: { script: true }` also wants a module script), every page has the head fields in `head.require` (default a title; `head.ignore` skips route prefixes), every same-site `href`, `src`, `srcset` and `poster` URL reaches a built file, a redirect, an on-demand route or a prefix in `deadLinks.allow`, and no link names a UUID where a slug belongs. Each is on by default; turn one off with `false`, or all with `refuse: false`. A refused build throws `BuildRefusal` with every problem found.
+- **Site.** Astro's `site` defaults to the game config's `site`; a different one logs a warning.
+
+## Page heads
+
+`path` and `image` are paths as the browser asks for them, Astro's `base` included. `@srdtown/astro/Head.astro` writes a page's title, description, canonical address, Open Graph and Twitter tags; `@srdtown/astro/head` gives the same tags as data (`headTags`) and HTML (`renderHead`) for a React or other renderer.
+
+```astro
+---
+import Head from '@srdtown/astro/Head.astro'
+---
+<head>
+  <Head title="Lantern light" description="A spell." site={Astro.site!.origin} path={Astro.url.pathname} image="/og/spells/lantern-light.png" />
+</head>
+```
+
+The checks are exported on their own too (`refusals`, `deadLinks`, `uuidLinks`, `homeProblems`, `headProblems`, `readBuild`, `sitemapFilter`, `redirectProblems`), for a site that runs them from its own gates.
+
+MIT. Part of [SrdTown](https://srd.town).
