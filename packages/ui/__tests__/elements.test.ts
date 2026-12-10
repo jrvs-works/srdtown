@@ -29,6 +29,7 @@ import '../src/state'
 import type { StSwitch } from '../src/switch'
 import '../src/switch'
 import type { StTabs } from '../src/tabs'
+import '../src/tab-list'
 import '../src/tabs'
 import { toast } from '../src/toaster'
 
@@ -213,6 +214,41 @@ describe('controls', () => {
     const panels = tabs.querySelectorAll('st-tab-panel')
     expect(panels[0]?.hasAttribute('selected')).toBe(false)
     expect(panels[1]?.hasAttribute('selected')).toBe(true)
+  })
+
+  test('st-tab-list draws the tab row where it sits, for panels anywhere inside', async () => {
+    const tabs = await mount<StTabs>(
+      '<st-tabs><header><st-tab-list label="View"></st-tab-list></header><section><st-tab-panel label="One" selected>1</st-tab-panel><st-tab-panel label="Two">2</st-tab-panel></section></st-tabs>'
+    )
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tabs.updateComplete
+    const list = tabs.querySelector('st-tab-list') as LitElement
+    await list.updateComplete
+    expect(shadow(tabs).querySelector('[role="tablist"]')).toBeNull()
+    const row = shadow(list).querySelector('[role="tablist"]')
+    expect(row?.getAttribute('aria-label')).toBe('View')
+    const buttons = shadow(list).querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    expect([...buttons].map(button => button.textContent)).toEqual(['One', 'Two'])
+    const changed = nextEvent<CustomEvent<{ index: number }>>(tabs, 'st-change')
+    buttons[1]?.click()
+    expect((await changed).detail.index).toBe(1)
+    await tabs.updateComplete
+    await list.updateComplete
+    const panels = tabs.querySelectorAll('st-tab-panel')
+    expect(panels[1]?.hasAttribute('selected')).toBe(true)
+    expect(shadow(list).querySelectorAll('[role="tab"]')[1]?.getAttribute('aria-selected')).toBe(
+      'true'
+    )
+  })
+
+  test('an st-tabs inside a panel keeps its panels out of the outer row', async () => {
+    const tabs = await mount<StTabs>(
+      '<st-tabs><st-tab-panel label="Outer" selected><st-tabs><st-tab-panel label="Inner A" selected>a</st-tab-panel><st-tab-panel label="Inner B">b</st-tab-panel></st-tabs></st-tab-panel><st-tab-panel label="Other">o</st-tab-panel></st-tabs>'
+    )
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tabs.updateComplete
+    const labels = [...shadow(tabs).querySelectorAll('[role="tab"]')].map(tab => tab.textContent)
+    expect(labels).toEqual(['Outer', 'Other'])
   })
 
   test('st-tab-panel upgrades inside an st-tabs that has not upgraded yet', async () => {

@@ -50,7 +50,7 @@ export class StTabPanel extends StElement {
     // The tab that shows this label is drawn by the <st-tabs> around it. A tabs
     // element not upgraded yet (its script loads after this one) reads every
     // label when it first renders, so it needs no nudge.
-    const tabs = this.parentElement as Partial<LitElement> | null
+    const tabs = this.closest('st-tabs') as Partial<LitElement> | null
     if (
       changed.has('label') &&
       tabs?.localName === 'st-tabs' &&
