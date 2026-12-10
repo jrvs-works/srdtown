@@ -75,7 +75,7 @@ const map = layers.map(layer => ({
         checks a dataset passes, the server on Cloudflare Workers, the Discord bot, and one UI kit
         that each site dresses in its own theme. No game ships in it.
       </p>
-      <StatBlock class="glance" inline label="SrdTown at a glance" stats={glance} />
+      <StatBlock class="glance" inline stats={glance} />
       <Cluster gap={3} align="center">
         <pre class="install"><code>bun add @srdtown/core @srdtown/ui</code></pre>
         <Button variant="primary" href={repo}>Source on GitHub</Button>
@@ -100,7 +100,7 @@ const map = layers.map(layer => ({
             <EntityCard name="Lantern Keeper" kicker="Calling" open>
               <Citation slot="meta" book="Lanternfall SRD" page={12} />
               <Stack gap={3}>
-                <StatBlock label="Lantern Keeper" stats={keeper} />
+                <StatBlock stats={keeper} />
                 <Prose>
                   <p>Keepers carry the last light. Once a scene, spend one Oil to push the dark back a step.</p>
                 </Prose>
@@ -207,6 +207,7 @@ const map = layers.map(layer => ({
     const themes = (specimen.dataset.themes ?? 'sage').split(' ')
     const still = window.matchMedia('(prefers-reduced-motion: reduce)')
     const state = { picked: false, held: false, seen: false }
+    const timer = window.setInterval(() => tick(), 3200)
 
     const show = (theme: string): void => {
       specimen.dataset.theme = theme
@@ -219,10 +220,17 @@ const map = layers.map(layer => ({
       if (next) show(next)
     }
 
-    picker.addEventListener('change', () => {
+    const stop = (): void => {
       state.picked = true
+      window.clearInterval(timer)
+    }
+    picker.addEventListener('change', () => {
+      stop()
       show(picker.value)
     })
+    // A tap, a key or a click inside stops the walk for good.
+    dress.addEventListener('pointerdown', stop)
+    dress.addEventListener('keydown', stop)
     dress.addEventListener('pointerenter', () => {
       state.held = true
     })
@@ -238,7 +246,7 @@ const map = layers.map(layer => ({
     new IntersectionObserver(entries => {
       state.seen = entries.some(entry => entry.isIntersecting)
     }).observe(specimen)
-    window.setInterval(tick, 3200)
+
   }
 
   // A package's card opens when the address names it: from a tile on the
@@ -250,7 +258,13 @@ const map = layers.map(layer => ({
       | null
     card?.toggle?.(true)
   }
-  const openFromHash = (): void => openCard(decodeURIComponent(location.hash.slice(1)))
+  const openFromHash = (): void => {
+    try {
+      openCard(decodeURIComponent(location.hash.slice(1)))
+    } catch {
+      // A malformed hash names no card.
+    }
+  }
   window.addEventListener('hashchange', openFromHash)
   void customElements.whenDefined('st-entity-card').then(openFromHash)
   // The same tile twice changes no hash, so a tile opens its card itself too.

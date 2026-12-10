@@ -24,9 +24,9 @@ const { title, description = SITE_DESCRIPTION } = Astro.props
 const pageTitle = title === undefined ? 'SrdTown · srd.town' : `${title} · SrdTown`
 const path = Astro.url.pathname
 const nav = [
-  { href: '#map', label: 'Packages' },
-  { href: '#family', label: 'Built on it' },
-  { href: '#ui', label: 'UI' },
+  { href: '/#map', label: 'Packages' },
+  { href: '/#family', label: 'Built on it' },
+  { href: '/#ui', label: 'UI' },
   { href: repo, label: 'GitHub' }
 ]
 ---
@@ -62,9 +62,9 @@ const nav = [
         <slot />
       </div>
       <Footer slot="footer" label="Site links">
-        <a href="#map">Packages</a>
-        <a href="#family">Built on it</a>
-        <a href="#ui">UI</a>
+        <a href="/#map">Packages</a>
+        <a href="/#family">Built on it</a>
+        <a href="/#ui">UI</a>
         <a href={repo}>Source (MIT)</a>
         <a href="https://www.npmjs.com/org/srdtown">npm</a>
         <RollsBy slot="stamps" />

@@ -7,8 +7,15 @@
  * The colour roles are registered so a change of theme cross-fades instead of
  * snapping. Registered properties still inherit into each element's shadow root.
  * The rules sit in the `themes` layer, under `site`, so site.css can still
- * give a themed element its own transitions.
+ * give a themed element its own transitions. The order is stated here too,
+ * since Astro may link this file before site.css.
+ *
+ * Registering a role means a value that is not a colour falls back to the
+ * initial value (Sage day) instead of inheriting: every theme here sets plain
+ * colours, so that trade buys the cross-fade.
  */
+@layer base, themes, site;
+
 @property --st-ground {
   syntax: "<color>";
   inherits: true;
