@@ -1,5 +1,13 @@
 # @srdtown/ui
 
+## 0.7.1
+
+### Patch Changes
+
+- [#39](https://github.com/jrvs-works/srdtown/pull/39) [`705ec6c`](https://github.com/jrvs-works/srdtown/commit/705ec6c7c91956e7f7d04ffa3afb9910d9a70f01) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-stat-block` names each label and value as parts (`stat-label`, `stat-value`), so a site keeps its own stat tiles (Duality Town's uppercase labels and display-face values) through `::part`.
+- Updated dependencies []:
+  - @srdtown/core@0.7.1
+
 ## 0.7.0
 
 ### Patch Changes
