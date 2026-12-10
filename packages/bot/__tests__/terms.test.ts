@@ -49,6 +49,15 @@ describe('createTermFinder', () => {
     expect(two('Reactor, Cover, Grav Hook')).toHaveLength(2)
   })
 
+  test('a lower-case one-word name matches as written', () => {
+    const dice = [{ name: 'd6', value: 'dice::d6' }]
+    expect(createTermFinder(() => dice, { minLength: 2 })('roll a d6').map(t => t.value)).toEqual([
+      'dice::d6'
+    ])
+    const strict = createTermFinder(() => dice, { minLength: 2, matchCase: 'always' })
+    expect(strict('roll a d6').map(t => t.value)).toEqual(['dice::d6'])
+  })
+
   test('matchCase always holds every name to its capitals', () => {
     const strict = createTermFinder(() => glossary, { matchCase: 'always' })
     expect(strict('grab the grav hook').map(t => t.value)).toEqual([])

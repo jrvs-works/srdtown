@@ -58,6 +58,11 @@ describe('fields', () => {
     expect(readInt(none)).toBeNull()
   })
 
+  test('an empty payload has no fields, and a "-" string is refused', () => {
+    expect(splitFields(joinFields([]))).toEqual([])
+    expect(() => joinFields(['-'])).toThrow(CustomIdError)
+  })
+
   test('a field holding the separator is refused', () => {
     expect(() => joinFields(['a|b'])).toThrow(CustomIdError)
     expect(joinFields(['a|b'], ':')).toBe('a|b')

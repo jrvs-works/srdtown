@@ -99,6 +99,7 @@ export function joinFields(fields: readonly Field[], separator = '|'): string {
       if (field === null) return '-'
       if (typeof field === 'boolean') return field ? '1' : '0'
       const text = String(field)
+      if (text === '-') throw new CustomIdError('A string field of "-" would read back as null')
       if (text.includes(separator)) {
         throw new CustomIdError(`Field "${text}" contains the separator "${separator}"`)
       }
@@ -109,7 +110,7 @@ export function joinFields(fields: readonly Field[], separator = '|'): string {
 
 /** The inverse of {@link joinFields}: the payload's fields as written. */
 export function splitFields(payload: string, separator = '|'): string[] {
-  return payload.split(separator)
+  return payload === '' ? [] : payload.split(separator)
 }
 
 /** A whole number read from a field, or null when the field is `-`, missing, malformed or out of range. */

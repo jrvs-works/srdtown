@@ -19,11 +19,15 @@ export interface CommandOptionJson {
 
 export interface CommandJson {
   readonly name: string
+  readonly description?: string
   readonly options?: readonly CommandOptionJson[]
 }
 
 export interface CommandListEntry {
-  /** The subcommand's path under the command: `roll`, or `<group> <leaf>` in a group. */
+  /**
+   * The subcommand's path under the command: `roll`, or `<group> <leaf>` in a
+   * group; `''` for a command with no subcommands.
+   */
   readonly name: string
   readonly description: string
   readonly options: readonly { readonly name: string; readonly required: boolean }[]
@@ -54,7 +58,8 @@ function entry(
 
 /**
  * Every leaf subcommand, in registration order; a group's leaves under its
- * name. Takes the command's JSON or a builder (`toJSON()`).
+ * name. A command without subcommands is one entry, named `''`. Takes the
+ * command's JSON or a builder (`toJSON()`).
  */
 export function commandList(
   command: CommandJson | { toJSON(): CommandJson },
@@ -62,6 +67,18 @@ export function commandList(
 ): CommandListEntry[] {
   const json = 'toJSON' in command ? command.toJSON() : command
   const needsAccount = options.needsAccount ?? (() => false)
+  const subcommands = (json.options ?? []).filter(
+    option => option.type === SUBCOMMAND || option.type === SUBCOMMAND_GROUP
+  )
+  if (subcommands.length === 0) {
+    const own = {
+      type: SUBCOMMAND,
+      name: json.name,
+      description: json.description ?? '',
+      options: json.options ?? []
+    }
+    return [entry('', own, needsAccount)]
+  }
   return (json.options ?? []).flatMap(option => {
     if (option.type === SUBCOMMAND) return [entry(option.name, option, needsAccount)]
     if (option.type === SUBCOMMAND_GROUP) {

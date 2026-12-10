@@ -16,7 +16,19 @@ describe('notationProblem', () => {
     expect(notationProblem(`${'1d6+'.repeat(10)}1`)).toContain('characters')
     expect(notationProblem('101d6')).toContain(`${DICE_LIMITS.dice} dice`)
     expect(notationProblem('1d1001')).toContain(`${DICE_LIMITS.sides} sides`)
-    expect(notationProblem('1d6x11')).toContain('Repeat')
+    expect(notationProblem('1d6x11')).toContain('groups')
+  })
+
+  test('holds every die form to the caps', () => {
+    for (const notation of ['101d%', '101dF', '101g6', '101DD6', '9999999d%']) {
+      expect(notationProblem(notation)).toContain('dice in a group')
+    }
+    expect(notationProblem('2DD1001')).toContain('sides')
+  })
+
+  test('refuses a one-sided die that explodes forever', () => {
+    expect(notationProblem('100d1!')).toContain('explode')
+    expect(notationProblem('3d6!')).toBeNull()
   })
 
   test('takes its own limits', () => {
@@ -35,6 +47,11 @@ describe('rollNotation', () => {
 
   test('adds a flat modifier into the total', () => {
     expect(rollNotation('2d8+3', { randomFn: high })?.total).toBe(19)
+  })
+
+  test('lists only dice a drop or keep threw away, not rerolled ones', () => {
+    const rolled = rollNotation('4d6R{<3}')
+    expect(rolled?.dropped).toEqual([[]])
   })
 
   test('is null for notation it refuses', () => {

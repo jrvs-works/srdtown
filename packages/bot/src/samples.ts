@@ -65,8 +65,8 @@ export function renderSampleRepliesModule(options: SampleRepliesModuleOptions): 
     exports: [
       {
         name: 'DISCORD_SAMPLES',
-        type: `{ readonly ${Object.keys(options.samples)
-          .map(key => `${JSON.stringify(key)}: SampleReply`)
+        type: `{ ${Object.keys(options.samples)
+          .map(key => `readonly ${JSON.stringify(key)}: SampleReply`)
           .join('; ')} }`,
         value: options.samples
       }

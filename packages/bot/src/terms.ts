@@ -3,8 +3,9 @@
  *
  * Names match whole words, longest first, so "Reactor Overload" wins over
  * "Reactor". Chat is full of ordinary words that are also game terms
- * ("cover", "close"), so by default a one-word name must be capitalised as the
- * book capitalises it, while a name of two words or more matches in any case.
+ * ("cover", "close"), so by default a capitalised one-word name matches only
+ * where the message capitalises it too, while a name of two words or more
+ * matches in any case.
  * `matchCase: 'always'` holds every name to its own capitals.
  */
 
@@ -66,14 +67,17 @@ export function createTermFinder<T>(
     const key = words.join(' ')
     return matchCase === 'always' ? key : key.toLowerCase()
   }
-  let index: Map<string, T> | null = null
-  const build = (): Map<string, T> => {
-    const built = new Map<string, T>()
+  /** Each key's value, and whether its name begins with a capital. */
+  let index: Map<string, { value: T; capital: boolean }> | null = null
+  const build = (): Map<string, { value: T; capital: boolean }> => {
+    const built = new Map<string, { value: T; capital: boolean }>()
     for (const term of terms()) {
       const words = wordsOf(term.name).map(w => w.word)
       if (words.length === 0 || words.length > maxWords) continue
       const key = keyOf(words)
-      if (!built.has(key)) built.set(key, term.value)
+      if (!built.has(key)) {
+        built.set(key, { value: term.value, capital: capitalised(words[0] ?? '') })
+      }
     }
     return built
   }
@@ -91,9 +95,12 @@ export function createTermFinder<T>(
         const first = span[0]
         const last = span[span.length - 1]
         if (!first || !last) continue
-        if (length === 1 && (first.word.length < minLength || !capitalised(first.word))) continue
-        const value = index.get(keyOf(span.map(w => w.word)))
-        if (value === undefined) continue
+        if (length === 1 && first.word.length < minLength) continue
+        const hit = index.get(keyOf(span.map(w => w.word)))
+        if (hit === undefined) continue
+        // A capitalised one-word name is the book's term only where the message capitalises it too.
+        if (length === 1 && hit.capital && !capitalised(first.word)) continue
+        const { value } = hit
         if (!seen.has(value)) {
           seen.add(value)
           found.push({ value, matched: text.slice(first.start, last.end) })

@@ -55,6 +55,22 @@ describe('commandList', () => {
     ])
   })
 
+  test('a command without subcommands is one entry', () => {
+    const flat: CommandJson = {
+      name: 'roll',
+      description: 'Roll dice',
+      options: [{ type: 3, name: 'notation', description: 'Dice', required: true }]
+    }
+    expect(commandList(flat)).toEqual([
+      {
+        name: '',
+        description: 'Roll dice',
+        options: [{ name: 'notation', required: true }],
+        needsAccount: false
+      }
+    ])
+  })
+
   test('renders a typed module with its constants', () => {
     const text = renderCommandListModule({
       entries: commandList(command),

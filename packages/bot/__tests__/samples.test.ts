@@ -72,4 +72,13 @@ test('renders the samples as a typed module', () => {
   expect(text).toContain('export type SampleReply = {')
   expect(text).toContain('export const DISCORD_SAMPLES: { readonly "roll": SampleReply } = {')
   expect(text).not.toContain('custom_id')
+  const two = renderSampleRepliesModule({
+    samples: { roll: sampleReply('/gx roll', view), lookup: sampleReply('/gx lookup', view) },
+    generator: 'g',
+    regenerate: 'r'
+  })
+  expect(two).toContain('{ readonly "roll": SampleReply; readonly "lookup": SampleReply }')
+  expect(renderSampleRepliesModule({ samples: {}, generator: 'g', regenerate: 'r' })).toContain(
+    'export const DISCORD_SAMPLES: {  } = {}'
+  )
 })
