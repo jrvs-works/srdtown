@@ -1,5 +1,12 @@
 # @srdtown/api
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [[`964b92a`](https://github.com/jrvs-works/srdtown/commit/964b92a00a952ad73f6099a9ef420927740c6c47)]:
+  - @srdtown/core@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes
