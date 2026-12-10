@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.6.0
+
+### Minor Changes
+
+- [#32](https://github.com/jrvs-works/srdtown/pull/32) [`1236791`](https://github.com/jrvs-works/srdtown/commit/12367917706869e542964c86476de9247abad281) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-footer` puts the `stamps` slot before the JRVS.works stamp, so a site that rolls dice shows Rolls by RANDSUM first, then JRVS.works.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes
