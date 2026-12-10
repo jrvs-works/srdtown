@@ -238,3 +238,46 @@ describe('bareUrls', () => {
     expect(error.stack).toBe('f@https://site.example/p:1:2')
   })
 })
+
+describe('hostile posts', () => {
+  test('a long run of letters is cheap', () => {
+    const start = performance.now()
+    bareUrls('a'.repeat(16_000))
+    expect(performance.now() - start).toBeLessThan(20)
+  })
+
+  test('quotes and punctuation after a URL survive', () => {
+    expect(bareUrls('Failed to fetch "https://x.test/a?t=1", retrying')).toBe(
+      'Failed to fetch "https://x.test/a", retrying'
+    )
+    expect(bareUrls('see https://x.test/a?t=1. Then')).toBe('see https://x.test/a. Then')
+  })
+
+  test('a body cut off mid-upload answers 400, never 5xx', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('connection reset'))
+      }
+    })
+    const res = await handleErrorReport(
+      new Request('https://site.example/__errors', { method: 'POST', body }),
+      { app: 'srd' }
+    )
+    expect(res.status).toBe(400)
+  })
+
+  test('a posted context is bounded and its URLs bare', async () => {
+    await handleErrorReport(
+      post(JSON.stringify({ message: 'm', context: { href: 'https://site.example/p?invite=1' } })),
+      { app: 'srd' }
+    )
+    const [, context] = logged.at(-1) as [Error, Record<string, unknown>]
+    expect(context.context).toEqual({ href: 'https://site.example/p' })
+    await handleErrorReport(
+      post(JSON.stringify({ message: 'm', context: { big: 'x'.repeat(5_000) } })),
+      { app: 'srd' }
+    )
+    const [, big] = logged.at(-1) as [Error, Record<string, Record<string, string>>]
+    expect(Object.keys(big.context ?? {})).toEqual(['truncated'])
+  })
+})

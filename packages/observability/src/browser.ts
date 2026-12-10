@@ -85,7 +85,8 @@ export interface BrowserObservability {
   ): void
   /**
    * Install the deploy-skew reload guard (see {@link ChunkRecoveryDeps}). Call
-   * it once, from the app's client entry, before anything lazy is imported.
+   * it once, from the app's client entry, after `init` (a failure before `init` reloads unreported)
+   * and before anything lazy is imported.
    *
    * @returns a teardown that removes the listener (used by tests).
    */
@@ -189,7 +190,7 @@ const EXTENSION_SCHEMES = [
  */
 function isExtensionStack(stack: string | undefined): boolean {
   if (!stack) return false
-  const urls = stack.match(/[a-z-]+:\/\/[^\s)]+/g) ?? []
+  const urls = stack.match(/(?<![a-z-])[a-z-]{1,30}:\/\/[^\s)]+/g) ?? []
   return (
     urls.some(url => EXTENSION_SCHEMES.some(scheme => url.startsWith(scheme))) &&
     urls.every(url => EXTENSION_SCHEMES.some(scheme => url.startsWith(scheme)))
@@ -389,7 +390,7 @@ export function createBrowserObservability(
   // replaces the page, so none of it is worth a report.
   let reloadScheduled = false
   // An error seen by two handlers (a chunk failure, then its boundary) is one report.
-  const reported = new WeakSet<object>()
+  let reported = new WeakSet<object>()
 
   function captureException(
     error: unknown,
@@ -464,6 +465,7 @@ export function createBrowserObservability(
         endpoint = null
         sent = 0
         reloadScheduled = false
+        reported = new WeakSet<object>()
       }
     },
     captureException,
@@ -507,6 +509,10 @@ export function createBrowserObservability(
         if (!willReload) return
 
         reloadScheduled = true
+        // A reload the page survived (a "Stay on page" prompt) must not silence it for good.
+        setTimeout(() => {
+          reloadScheduled = false
+        }, RELOAD_COOLDOWN_MS)
         // Suppress Vite's rethrow — this is being handled by reloading.
         event.preventDefault()
         reload()

@@ -15,6 +15,7 @@ if (url.pathname === ERROR_REPORT_PATH) return handleErrorReport(request, { app:
 import { createBrowserObservability, ERROR_REPORT_PATH } from '@srdtown/observability/browser'
 const observability = createBrowserObservability()
 observability.init({ endpoint: ERROR_REPORT_PATH, release: import.meta.env.VITE_COMMIT_REF })
+observability.installChunkRecovery() // after init, before anything lazy loads
 ```
 
 Never logged: a page's query or hash, what a player wrote, an address (the rate limiter's key only).

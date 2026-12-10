@@ -93,7 +93,8 @@ function optionalString(value: unknown): string | undefined {
  */
 export function bareUrls(text: string): string {
   return text.replace(
-    /([a-z][a-z0-9+.-]*:\/\/[^\s)?#]*)[?#][^\s)]*?((?::\d+){1,2})?(?=[\s)]|$)/gi,
+    // The scheme is bounded and must start a word, so a long run of letters costs linear time.
+    /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,30}:\/\/[^\s)'"?#]*)[?#][^\s)'"]*?((?::\d+){1,2})?(?=[\s)'",;]|[.](?:\s|$)|$)/gi,
     (_, url: string, position: string | undefined) => `${url}${position ?? ''}`
   )
 }
@@ -101,6 +102,28 @@ export function bareUrls(text: string): string {
 /** The page without its query or hash, whatever the browser sent. */
 function bareUrl(value: unknown): string | undefined {
   return optionalString(value)?.replace(/[?#].*$/, '')
+}
+
+/** As the browser clips them; the server clips again, so a hand-made post is bounded too. */
+const MAX_MESSAGE_CHARS = 1_000
+const MAX_STACK_CHARS = 8_000
+const MAX_CONTEXT_CHARS = 2_000
+
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+function stackOf(value: unknown): string | undefined {
+  const stack = optionalString(value)
+  return stack === undefined ? undefined : bareUrls(clip(stack, MAX_STACK_CHARS))
+}
+
+/** The context within its budget, its URLs bare; otherwise a clipped copy. */
+function boundedContext(value: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(value)) return undefined
+  const json = bareUrls(JSON.stringify(value))
+  if (json.length > MAX_CONTEXT_CHARS) return { truncated: clip(json, MAX_CONTEXT_CHARS) }
+  return JSON.parse(json) as Record<string, unknown>
 }
 
 /** A posted body as an {@link ErrorReport}, or `null` when it is not one. */
@@ -111,11 +134,11 @@ export function parseErrorReport(value: unknown): ErrorReport | null {
     : []
   return {
     name: optionalString(value.name) ?? 'Error',
-    message: bareUrls(value.message),
-    stack: optionalString(value.stack) && bareUrls(optionalString(value.stack) ?? ''),
+    message: bareUrls(clip(value.message, MAX_MESSAGE_CHARS)),
+    stack: stackOf(value.stack),
     url: bareUrl(value.url),
     release: optionalString(value.release),
-    context: isRecord(value.context) ? value.context : undefined,
+    context: boundedContext(value.context),
     tags: stringRecord(value.tags),
     fingerprint: fingerprint.length > 0 ? fingerprint : undefined
   }
@@ -194,7 +217,13 @@ export async function handleErrorReport(
   if (options.limiter && !(await allowed(request, options.limiter))) return noStore(429)
 
   if (Number(request.headers.get('content-length') ?? 0) > MAX_REPORT_BYTES) return noStore(413)
-  const body = await readBounded(request, MAX_REPORT_BYTES)
+  let body: string | null
+  try {
+    body = await readBounded(request, MAX_REPORT_BYTES)
+  } catch {
+    // The upload was cut off (a tab closing mid-beacon): not a report.
+    return noStore(400)
+  }
   if (body === null) return noStore(413)
 
   let report: ErrorReport | null
