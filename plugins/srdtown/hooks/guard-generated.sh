@@ -11,7 +11,8 @@
 # A repo adds its own in .claude/generated-paths, one shell pattern per line
 # matched against "/<path in the repo>" (`*` crosses `/`, so `*/schemas/*`
 # matches at any depth and `/schemas/*` only at the root), and exempts a path
-# with a leading `!`. `#` starts a comment.
+# with a leading `!`. `#` starts a comment at the start of a line or after
+# a space.
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -23,9 +24,13 @@ FILE_PATH="$(srdtown_file_path)"
 # The path inside the project, with one leading slash, so every pattern
 # anchors on a segment of the repo and never on a directory above it (a
 # checkout under ~/dist/ is not generated). Claude Code sends absolute paths;
-# a path outside the project keeps its absolute form.
+# the root is the checkout that owns the file (a nested worktree is its own),
+# and a path in no checkout keeps its absolute form.
 P="$FILE_PATH"
-ROOT="${CLAUDE_PROJECT_DIR:-}"
+case "$P" in
+  /*) ROOT="$(srdtown_root "$P")" ;;
+  *) ROOT="" ;;
+esac
 ROOT="${ROOT%/}"
 if [ -n "$ROOT" ]; then
   case "$P" in
@@ -34,11 +39,14 @@ if [ -n "$ROOT" ]; then
 fi
 P="/${P#/}"
 
-EXTRA="${CLAUDE_PROJECT_DIR:-.}/.claude/generated-paths"
+EXTRA="${ROOT:-${CLAUDE_PROJECT_DIR:-.}}/.claude/generated-paths"
 BLOCK=()
 if [ -f "$EXTRA" ]; then
   while IFS= read -r line || [ -n "$line" ]; do
-    line="${line%%#*}"
+    case "$line" in
+      "#"*) continue ;;
+    esac
+    line="${line%%[[:space:]]#*}"
     line="${line#"${line%%[![:space:]]*}"}"
     line="${line%"${line##*[![:space:]]}"}"
     [ -n "$line" ] || continue

@@ -30,7 +30,12 @@ cd "$ROOT" || exit 0
 command -v bun >/dev/null 2>&1 || exit 0
 grep -q '"typecheck"[[:space:]]*:' package.json || exit 0
 
-srdtown_install || exit 2
+srdtown_install
+case $? in
+  0) : ;;
+  1) exit 0 ;;
+  *) exit 2 ;;
+esac
 
 OUTPUT=$(bun run typecheck 2>&1)
 STATUS=$?

@@ -156,6 +156,18 @@ describe('guard-generated', () => {
     expect(hook('guard-generated', nested, edit(join(nested, 'dist/index.js'))).status).toBe(2)
   })
 
+  test('anchors at a worktree nested in the project, and reads its own list', () => {
+    const worktree = join(project, '.claude/worktrees/feat')
+    mkdirSync(join(worktree, '.claude'), { recursive: true })
+    spawnSync('git', ['init', '-q'], { cwd: worktree })
+    writeFileSync(join(worktree, '.claude/generated-paths'), '/gen/*\n/src/#generated/*\n')
+    expect(hook('guard-generated', project, edit(join(worktree, 'gen/a.ts'))).status).toBe(2)
+    expect(
+      hook('guard-generated', project, edit(join(worktree, 'src/#generated/a.ts'))).status
+    ).toBe(2)
+    expect(hook('guard-generated', project, edit(join(worktree, 'src/a.ts'))).status).toBe(0)
+  })
+
   test('reads the path with Bun when jq is missing', () => {
     const bin = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
     temps.push(bin)
@@ -210,6 +222,23 @@ describe('typecheck', () => {
     expect(hook('typecheck', failing, edit(join(failing, 'README.md'))).status).toBe(0)
     const none = repo({ 'package.json': '{"name":"x"}' })
     expect(hook('typecheck', none, edit(join(none, 'a.ts'))).status).toBe(0)
+  })
+
+  test('reports a failed install once, then stands aside', () => {
+    const project = repo({
+      'package.json': JSON.stringify({
+        name: 'x',
+        scripts: { typecheck: 'exit 1' },
+        dependencies: { y: 'file:./missing' }
+      }),
+      'src/a.ts': ''
+    })
+    const env = { TMPDIR: mkdtempSync(join(tmpdir(), 'srdtown-plugin-')) }
+    temps.push(env.TMPDIR)
+    const first = hook('typecheck', project, edit(join(project, 'src/a.ts')), env)
+    expect(first.status).toBe(2)
+    expect(first.stderr).toContain('bun install --frozen-lockfile failed')
+    expect(hook('typecheck', project, edit(join(project, 'src/a.ts')), env).status).toBe(0)
   })
 
   test('stands aside when turned off', () => {
