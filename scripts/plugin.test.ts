@@ -116,7 +116,8 @@ describe('agents and skills', () => {
 
 describe('guard-generated', () => {
   const project = repo({
-    '.claude/generated-paths': '# extra\n*/schemas/*.json\n!*/dist/keep.js # hand-written\n'
+    '.claude/generated-paths':
+      '# extra\n*/schemas/*.json\n/gen/*\n!/lib/dist/keep.js # hand-written\n'
   })
 
   test.each([
@@ -133,14 +134,39 @@ describe('guard-generated', () => {
     expect(run.stderr).toContain(path)
   })
 
-  test('blocks a repo pattern from .claude/generated-paths', () => {
-    const run = hook('guard-generated', project, edit('packages/ref/schemas/chassis.json'))
-    expect(run.status).toBe(2)
-    expect(run.stderr).toContain('generated-paths')
+  test('blocks repo patterns from .claude/generated-paths, anchored at the repo root', () => {
+    for (const path of ['packages/ref/schemas/chassis.json', 'gen/a.ts']) {
+      const run = hook('guard-generated', project, edit(join(project, path)))
+      expect(run.status).toBe(2)
+      expect(run.stderr).toContain('generated-paths')
+    }
+    expect(hook('guard-generated', project, edit(join(project, 'src/gen/a.ts'))).status).toBe(0)
   })
 
   test('lets an exempted path through', () => {
-    expect(hook('guard-generated', project, edit('lib/dist/keep.js')).status).toBe(0)
+    expect(hook('guard-generated', project, edit(join(project, 'lib/dist/keep.js'))).status).toBe(0)
+  })
+
+  test('never matches a directory above the repo', () => {
+    const parent = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    temps.push(parent)
+    const nested = join(parent, 'dist', 'node_modules', 'checkout')
+    mkdirSync(nested, { recursive: true })
+    expect(hook('guard-generated', nested, edit(join(nested, 'src/index.ts'))).status).toBe(0)
+    expect(hook('guard-generated', nested, edit(join(nested, 'dist/index.js'))).status).toBe(2)
+  })
+
+  test('reads the path with Bun when jq is missing', () => {
+    const bin = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    temps.push(bin)
+    for (const tool of ['bun', 'bash', 'dirname', 'cat']) {
+      const where = spawnSync('bash', ['-c', `command -v ${tool}`], {
+        encoding: 'utf8'
+      }).stdout.trim()
+      spawnSync('ln', ['-s', where, join(bin, tool)])
+    }
+    const run = hook('guard-generated', project, edit(join(project, 'bun.lock')), { PATH: bin })
+    expect(run.status).toBe(2)
   })
 
   test('lets source through', () => {
@@ -196,10 +222,10 @@ describe('typecheck', () => {
 describe('session-start', () => {
   test('never fails, with or without a package.json', () => {
     expect(hook('session-start', repo()).status).toBe(0)
-    const project = repo({ 'package.json': '{"name":"x","packageManager":"bun@0.0.1"}' })
+    const project = repo({ 'package.json': '{"name":"x","packageManager":"bun@0.0.1+sha512.ab"}' })
     const run = hook('session-start', project)
     expect(run.status).toBe(0)
-    expect(run.stdout).toContain('pins 0.0.1')
+    expect(run.stdout).toContain('pins 0.0.1.')
   })
 
   test('installs when bun.lock changed, and stamps the lockfile hash', () => {

@@ -24,6 +24,8 @@ For yourself, in any repo:
 /plugin install srdtown --marketplace jrvs-works/srdtown
 ```
 
+On a Claude Code older than 2.1.275: `/plugin marketplace add jrvs-works/srdtown`, then `/plugin install srdtown@srdtown`.
+
 For everyone working in a repo, add to the repo's `.claude/settings.json`:
 
 ```json
@@ -35,16 +37,16 @@ For everyone working in a repo, add to the repo's `.claude/settings.json`:
 }
 ```
 
-[`base-settings.json`](base-settings.json) is the full baseline: those two keys plus the shared permissions (allow Bun, git and gh; ask before deploys, secrets and deletes; deny npm, yarn, pnpm and force pushes). Copy what the repo lacks.
+[`base-settings.json`](base-settings.json) is the full baseline: those two keys plus the shared permissions (allow Bun, git and gh; ask before deploys, secrets, deletes, force-with-lease, repo settings and PATCH or PUT calls; deny npm, yarn, pnpm, `bun publish` and force pushes). Copy what the repo lacks.
 
 ## Tune it per repo
 
 - **A repo's own hook wins.** Each hook stands aside when the repo has `.claude/hooks/<same-name>.sh`.
 - **Turn hooks off** with `SRDTOWN_HOOKS_OFF` in the repo's settings `env` (`"typecheck"`, `"typecheck guard-generated"` or `"all"`).
-- **More generated files:** list shell patterns in `.claude/generated-paths`, one per line, matched against `/<path>`; a leading `!` exempts a path the defaults would block.
+- **More generated files:** list shell patterns in `.claude/generated-paths`, one per line, matched against `/<path in the repo>` (`*` crosses `/`); a leading `!` exempts a path the defaults would block.
 
 ## What it runs and sends
 
-The hooks run `bun`, `git`, `jq` and `sha256sum` on your machine, in the repo. Nothing in the plugin makes a network call of its own; `bun install` fetches packages from the registry the repo configures.
+The hooks run `bun`, `git`, `jq` (or Bun when jq is missing) and `sha256sum` on your machine, in the repo. Nothing in the plugin makes a network call of its own; `bun install` fetches packages from the registry the repo configures.
 
 MIT.

@@ -9,8 +9,9 @@
 # Blocked everywhere: bun.lock, node_modules/, dist/, *.tsbuildinfo,
 # *.generated.*, *.gen.ts and wrangler's worker-configuration.d.ts.
 # A repo adds its own in .claude/generated-paths, one shell pattern per line
-# matched against "/<path>" (`*` crosses `/`), and exempts a path with a
-# leading `!`. `#` starts a comment.
+# matched against "/<path in the repo>" (`*` crosses `/`, so `*/schemas/*`
+# matches at any depth and `/schemas/*` only at the root), and exempts a path
+# with a leading `!`. `#` starts a comment.
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -19,9 +20,19 @@ srdtown_off guard-generated && exit 0
 FILE_PATH="$(srdtown_file_path)"
 [ -n "$FILE_PATH" ] || exit 0
 
-# One leading slash, absolute or repo-relative alike, so every pattern can
-# anchor on a path segment.
-P="/${FILE_PATH#/}"
+# The path inside the project, with one leading slash, so every pattern
+# anchors on a segment of the repo and never on a directory above it (a
+# checkout under ~/dist/ is not generated). Claude Code sends absolute paths;
+# a path outside the project keeps its absolute form.
+P="$FILE_PATH"
+ROOT="${CLAUDE_PROJECT_DIR:-}"
+ROOT="${ROOT%/}"
+if [ -n "$ROOT" ]; then
+  case "$P" in
+    "$ROOT"/*) P="${P#"$ROOT"}" ;;
+  esac
+fi
+P="/${P#/}"
 
 EXTRA="${CLAUDE_PROJECT_DIR:-.}/.claude/generated-paths"
 BLOCK=()

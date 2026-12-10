@@ -23,7 +23,7 @@ if ! command -v bun >/dev/null 2>&1; then
   exit 0
 fi
 
-WANT="$(sed -n 's/.*"packageManager": *"bun@\([^"]*\)".*/\1/p' package.json 2>/dev/null | head -1)"
+WANT="$(sed -n 's/.*"packageManager": *"bun@\([^"+]*\)[^"]*".*/\1/p' package.json 2>/dev/null | head -1)"
 [ -n "$WANT" ] || WANT="$(tr -d '[:space:]v' 2>/dev/null <.bun-version)"
 HAVE="$(bun --version 2>/dev/null)"
 if [ -n "$WANT" ] && [ "$HAVE" != "$WANT" ]; then
@@ -40,7 +40,7 @@ if [ ! -d node_modules ] || [ -z "$(ls -A node_modules 2>/dev/null | head -1)" ]
   note "installing dependencies (frozen lockfile)..."
   LOG="$(mktemp)"
   if bun install --frozen-lockfile >"$LOG" 2>&1; then
-    echo "$LOCKHASH" >"$STAMP"
+    mkdir -p node_modules && echo "$LOCKHASH" >"$STAMP"
     note "dependencies installed."
   else
     note "bun install --frozen-lockfile FAILED. Last lines:"

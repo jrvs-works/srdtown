@@ -19,10 +19,17 @@ srdtown_off() {
 }
 
 # srdtown_file_path: the file a tool call names, read from the hook's JSON on
-# stdin. Prints nothing when there is none or jq is missing.
+# stdin. Prints nothing when there is none.
+# Without jq it falls back to Bun, and says so on stderr when it has neither,
+# so a guard that cannot read its input is never off in silence.
 srdtown_file_path() {
-  command -v jq >/dev/null 2>&1 || return 0
-  jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null
+  if command -v jq >/dev/null 2>&1; then
+    jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null
+  elif command -v bun >/dev/null 2>&1; then
+    bun -e 'const i = JSON.parse(await Bun.stdin.text()).tool_input ?? {}; process.stdout.write(i.file_path ?? i.notebook_path ?? "")' 2>/dev/null
+  else
+    echo "[srdtown] neither jq nor bun is on PATH, so this hook cannot read the edit and lets it through." >&2
+  fi
 }
 
 # srdtown_install: `bun install --frozen-lockfile` in the current directory
