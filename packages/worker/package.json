@@ -31,6 +31,12 @@
         "default": "./dist/auth/index.js"
       }
     },
+    "./backup": {
+      "import": {
+        "types": "./dist/backup/index.d.ts",
+        "default": "./dist/backup/index.js"
+      }
+    },
     "./d1": {
       "import": {
         "types": "./dist/d1/index.d.ts",

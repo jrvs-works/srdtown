@@ -6,6 +6,7 @@ The server half of an SRD site on Cloudflare Workers, one package with an entry 
 | --- | --- |
 | `@srdtown/worker` | `json`, `errorJson`, `redirect`, `readCookie`, `setCookie`, `sameOrigin`, `sitePath`: answers every route gives the same way |
 | `@srdtown/worker/auth` | `createAuth`: Discord sign-in (OAuth with PKCE, through arctic), accounts and sessions in D1, the session in an HttpOnly cookie. `identityOf(request)` tells every other route who is calling (`Identity`) |
+| `@srdtown/worker/backup` | Backup files (`backupFormat`: an envelope per site and kind, refused in words when it is the wrong kind or newer), `planImport` (merges without duplicates, renaming a taken id), and read-only share links in D1 (`createShares`, `sharesSql`) |
 | `@srdtown/worker/d1` | `Sql`, `d1Sql`, `D1Like`, `parseJson`, and `SIGN_IN_SQL`, the `accounts` and `sessions` tables for a site's migrations |
 | `@srdtown/worker/d1/testing` | `testDatabase()`: a site's database in memory on `bun:sqlite` with its migrations applied, behind both `Sql` and D1's statement API (`batch` is all or none). Bun only |
 | `@srdtown/worker/errors` | `reportError`, and `handleErrorReport` for `/__errors`, where the browser posts. Workers Issues is the tracker, with no SDK |
