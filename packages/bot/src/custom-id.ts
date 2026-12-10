@@ -132,8 +132,9 @@ export function readInt(
   field: string | undefined,
   range: { readonly min?: number; readonly max?: number } = {}
 ): number | null {
-  if (field === undefined || !/^-?\d{1,9}$/.test(field)) return null
+  if (field === undefined || !/^-?\d{1,16}$/.test(field)) return null
   const n = Number(field)
+  if (!Number.isSafeInteger(n)) return null
   if (range.min !== undefined && n < range.min) return null
   if (range.max !== undefined && n > range.max) return null
   return n

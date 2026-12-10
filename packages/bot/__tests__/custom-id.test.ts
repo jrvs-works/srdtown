@@ -76,6 +76,8 @@ describe('fields', () => {
 
   test('readInt rejects malformed and out-of-range values', () => {
     expect(readInt('-3')).toBe(-3)
+    expect(readInt(joinFields([1765400000000]))).toBe(1765400000000)
+    expect(readInt('99999999999999999')).toBeNull()
     expect(readInt('3.5')).toBeNull()
     expect(readInt('1e3')).toBeNull()
     expect(readInt(undefined)).toBeNull()
