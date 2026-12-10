@@ -24,8 +24,8 @@ const { title, description = SITE_DESCRIPTION } = Astro.props
 const pageTitle = title === undefined ? 'SrdTown · srd.town' : `${title} · SrdTown`
 const path = Astro.url.pathname
 const nav = [
-  { href: '/', label: 'Packages' },
-  { href: '/ui/', label: 'UI gallery' },
+  { href: '#packages', label: 'Packages' },
+  { href: '#ui', label: 'UI' },
   { href: repo, label: 'GitHub' }
 ]
 ---
@@ -51,9 +51,7 @@ const nav = [
           <ul class="nav">
             {nav.map(item => (
               <li>
-                <a href={item.href} aria-current={item.href === path ? 'page' : undefined}>
-                  {item.label}
-                </a>
+                <a href={item.href}>{item.label}</a>
               </li>
             ))}
           </ul>
@@ -63,11 +61,10 @@ const nav = [
         <slot />
       </div>
       <Footer slot="footer" label="Site links">
-        <a href="/">Packages</a>
-        <a href="/ui/">UI gallery</a>
+        <a href="#packages">Packages</a>
+        <a href="#ui">UI</a>
         <a href={repo}>Source (MIT)</a>
         <a href="https://www.npmjs.com/org/srdtown">npm</a>
-        <span slot="note">SrdTown is game-neutral: no rules text ships in it.</span>
         <RollsByRandsum slot="stamps" />
       </Footer>
     </Page>

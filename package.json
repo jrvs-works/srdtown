@@ -29,6 +29,7 @@
     "version:packages": "changeset version",
     "publish:packages": "bun scripts/publish.ts",
     "site:build": "bun run --filter srd.town build",
-    "site:dev": "bun run --filter srd.town dev"
+    "site:dev": "bun run --filter srd.town dev",
+    "storybook": "bun run --filter srd.town-storybook dev"
   }
 }
