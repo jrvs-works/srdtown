@@ -17,6 +17,10 @@ A Bun workspace that publishes the SrdTown kit as `@srdtown/*` npm packages, one
 
 `plugins/srdtown` is a Claude Code plugin, not a package: no changeset, and every change under it bumps its `plugin.json` version. `plugins/AGENTS.md` has the rules.
 
+## Layout
+
+- No needless scrolling (Jrvs): on every site a page scrolls only when its content demands it. A short page fits one screen with the footer at its foot, in the flow, never fixed. `<st-page>` is that shell (a screen-tall column whose main takes the spare height); a site that lays out its own page does the same.
+
 ## Build & validation
 
 ```bash
