@@ -1,0 +1,61 @@
+// <st-tab-panel>: one panel of an <st-tabs>. Its `label` names its tab. Only
+// the selected panel shows; mark the first one to show `selected` in the
+// markup, so a server-rendered page shows it before any script runs.
+import { css, html } from 'lit'
+import type {
+  CSSResultGroup,
+  LitElement,
+  PropertyDeclarations,
+  PropertyValues,
+  TemplateResult
+} from 'lit'
+import { StElement, define } from './internal/element'
+import { tokens } from './internal/styles'
+
+export class StTabPanel extends StElement {
+  static override styles: CSSResultGroup = [
+    tokens,
+    css`
+      :host {
+        display: block;
+      }
+      :host(:not([selected])) {
+        display: none;
+      }
+    `
+  ]
+
+  static override properties: PropertyDeclarations = {
+    label: { type: String, reflect: true },
+    selected: { type: Boolean, reflect: true }
+  }
+
+  declare label: string
+  declare selected: boolean
+
+  constructor() {
+    super()
+    this.label = ''
+    this.selected = false
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    this.setAttribute('role', 'tabpanel')
+    if (!this.hasAttribute('tabindex')) this.tabIndex = 0
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    this.setAttribute('aria-label', this.label)
+    // The tab that shows this label is drawn by the <st-tabs> around it.
+    if (changed.has('label') && this.parentElement?.localName === 'st-tabs') {
+      ;(this.parentElement as LitElement).requestUpdate()
+    }
+  }
+
+  protected override render(): TemplateResult {
+    return html`<slot></slot>`
+  }
+}
+
+define('st-tab-panel', StTabPanel)

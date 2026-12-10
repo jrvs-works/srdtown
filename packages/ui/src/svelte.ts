@@ -1,0 +1,164 @@
+// Svelte needs no wrapper: Svelte 5 sets a custom element's properties and
+// listens for its events directly. This entry adds the elements' types to
+// Svelte's markup. Import it once for types, and each element for its tag:
+//
+//   <script>
+//     import '@srdtown/ui/search'
+//     import type {} from '@srdtown/ui/svelte'
+//   </script>
+//   <st-search filter results={items} onst-select={e => go(e.detail.result)} />
+import type { HTMLAttributes } from 'svelte/elements'
+import type { Space } from './internal/element'
+import type { BoxTone } from './box'
+import type { PageWidth } from './page'
+import type { ButtonVariant } from './button'
+import type { FieldType } from './field'
+import type { StTabsChangeEvent } from './tabs'
+import type { SegmentedOption } from './segmented'
+import type { StCloseEvent } from './dialog'
+import type { StToggleEvent } from './popover'
+import type { StateKind } from './state'
+import type { Stat } from './stat-block'
+import type { SearchResult, StSearchEvent, StSelectEvent } from './search'
+import type { NoteTone } from './note'
+import type { StInstallEvent } from './install-prompt'
+import type { StampVariant } from './jrvs-works-stamp'
+
+/** What every element takes: the attributes any HTML element does. */
+type Base = HTMLAttributes<HTMLElement>
+
+declare module 'svelte/elements' {
+  interface SvelteHTMLElements {
+    'st-box': Base & {
+      readonly label?: string
+      readonly tone?: BoxTone
+      readonly pad?: Space
+      readonly flush?: boolean
+    }
+    'st-stack': Base & { readonly gap?: Space; readonly align?: 'start' | 'center' | 'end' }
+    'st-cluster': Base & {
+      readonly gap?: Space
+      readonly justify?: 'start' | 'center' | 'end' | 'between'
+      readonly align?: 'center' | 'start' | 'baseline'
+      readonly nowrap?: boolean
+    }
+    'st-grid': Base & { readonly gap?: Space; readonly min?: 'narrow' | 'wide' }
+    'st-page': Base & { readonly width?: PageWidth }
+    'st-button': Base & {
+      readonly variant?: ButtonVariant
+      readonly size?: 'md' | 'sm'
+      readonly type?: 'button' | 'submit' | 'reset'
+      readonly href?: string
+      readonly target?: string
+      readonly disabled?: boolean
+      readonly busy?: boolean
+      readonly label?: string
+    }
+    'st-field': Base & {
+      readonly label?: string
+      readonly name?: string
+      readonly value?: string
+      readonly type?: FieldType
+      readonly placeholder?: string
+      readonly hint?: string
+      readonly error?: string
+      readonly required?: boolean
+      readonly disabled?: boolean
+      readonly multiline?: boolean
+      readonly autocomplete?: string
+    }
+    'st-switch': Base & {
+      readonly checked?: boolean
+      readonly disabled?: boolean
+      readonly name?: string
+      readonly value?: string
+    }
+    'st-tabs': Base & {
+      readonly selected?: number
+      readonly label?: string
+      readonly 'onst-change'?: (event: StTabsChangeEvent) => void
+    }
+    'st-tab-panel': Base & { readonly label?: string; readonly selected?: boolean }
+    'st-segmented': Base & {
+      readonly options?: readonly SegmentedOption[]
+      readonly value?: string
+      readonly label?: string
+      readonly name?: string
+      readonly disabled?: boolean
+    }
+    'st-tooltip': Base & { readonly text?: string; readonly placement?: 'top' | 'bottom' }
+    'st-dialog': Base & {
+      readonly open?: boolean
+      readonly heading?: string
+      readonly size?: 'default' | 'wide'
+      readonly 'close-label'?: string
+      readonly 'onst-close'?: (event: StCloseEvent) => void
+    }
+    'st-confirm': Base & {
+      readonly open?: boolean
+      readonly heading?: string
+      readonly message?: string
+      readonly 'confirm-label'?: string
+      readonly 'cancel-label'?: string
+      readonly danger?: boolean
+      readonly 'onst-confirm'?: (event: CustomEvent<null>) => void
+      readonly 'onst-cancel'?: (event: CustomEvent<null>) => void
+    }
+    'st-popover': Base & {
+      readonly open?: boolean
+      readonly align?: 'start' | 'end'
+      readonly label?: string
+      readonly 'onst-toggle'?: (event: StToggleEvent) => void
+    }
+    'st-toaster': Base & { readonly 'close-label'?: string }
+    'st-state': Base & {
+      readonly kind?: StateKind
+      readonly heading?: string
+      readonly message?: string
+      readonly compact?: boolean
+    }
+    'st-entity-card': Base & {
+      readonly name?: string
+      readonly kicker?: string
+      readonly href?: string
+      readonly open?: boolean
+      readonly 'link-label'?: string
+      readonly expandable?: boolean
+      readonly 'onst-toggle'?: (event: CustomEvent<{ readonly open: boolean }>) => void
+    }
+    'st-stat-block': Base & {
+      readonly stats?: readonly Stat[]
+      readonly label?: string
+      readonly inline?: boolean
+    }
+    'st-citation': Base & { readonly book?: string; readonly page?: number; readonly href?: string }
+    'st-search': Base & {
+      readonly label?: string
+      readonly placeholder?: string
+      readonly query?: string
+      readonly results?: readonly SearchResult[]
+      readonly filter?: boolean
+      readonly variant?: 'inline' | 'hero'
+      readonly 'empty-label'?: string
+      readonly 'onst-search'?: (event: StSearchEvent) => void
+      readonly 'onst-select'?: (event: StSelectEvent) => void
+    }
+    'st-prose': Base
+    'st-note': Base & { readonly tone?: NoteTone; readonly heading?: string }
+    'st-account-menu': Base & {
+      readonly name?: string
+      readonly avatar?: string
+      readonly 'sign-in-href'?: string
+      readonly 'sign-in-label'?: string
+      readonly 'sign-out-href'?: string
+      readonly 'sign-out-label'?: string
+      readonly unavailable?: boolean
+      readonly 'unavailable-label'?: string
+      readonly open?: boolean
+    }
+    'st-install-prompt': Base & { readonly 'onst-install'?: (event: StInstallEvent) => void }
+    'st-offline-banner': Base
+    'st-footer': Base & { readonly label?: string; readonly stamp?: StampVariant }
+    'st-jrvs-works-stamp': Base & { readonly href?: string; readonly variant?: StampVariant }
+  }
+}
