@@ -44,9 +44,10 @@ form's default button: a browser presses only a native button on Enter, so a
 form with more than one field keeps a hidden native `<button type="submit">`
 (disabled with it) beside the kit's. `<st-button native>` wraps the site's own `<button>` or `<a>` instead of
 drawing one: it stays in the page, so it is the form's default button, tests
-find it by role and it works before script. The kit gives it the kit's look by
-`variant` and `size`, and the site's own rules for that element win, so a site
-keeps its current button styles by keeping its classes. `st-jrvs-works-stamp` takes `target` (and
+find it by role and it works before script. Its look is the site's own rules,
+or the kit's from `@srdtown/ui/button.css` (by `variant` and `size`, every
+selector in `:where()`), so a site keeps its current button styles by keeping
+its classes. `st-jrvs-works-stamp` takes `target` (and
 `st-footer` passes its `stamp-target` on), for a screen a click must not leave.
 
 Events are `st-*` (`st-change`, `st-select`, `st-close`, …), bubbling and

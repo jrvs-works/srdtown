@@ -5,10 +5,10 @@
 //
 // With `native`, the site's own <button> or <a> goes in the slot and stays
 // in the page: its semantics, form behaviour and event handlers are the
-// browser's, tests find it by role, and it works before script. The kit
-// lays it out and gives it the kit's look by variant and size; the site's own
-// rules for that element win over the kit's, so a site keeps its current look
-// by keeping its classes. A native toggle says `aria-pressed` itself.
+// browser's, tests find it by role, and it works before script. Its look is
+// the site's own rules, or the kit's from `@srdtown/ui/button.css` (by
+// `variant` and `size`, at zero specificity, so the site's rules win). A
+// native toggle says `aria-pressed` itself.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -64,63 +64,10 @@ export class StButton extends StElement {
         border-color: var(--_brand);
         color: var(--_on-brand);
       }
-      /* Native: the site's element is the control. Laid out as if it stood
-         in the page itself, so the page's flex and grid rules still reach it. */
+      /* Native: the site's element is the control, laid out as if it stood
+         in the page itself (button.css gives it the kit's look). */
       :host([native]) {
         display: contents;
-      }
-      ::slotted(:is(button, a)) {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: var(--_space-2);
-        min-block-size: var(--_tap);
-        padding: 0 var(--_space-4);
-        border: var(--_border) solid var(--_line-strong);
-        border-radius: var(--_radius);
-        background: var(--_raised);
-        color: var(--_ink);
-        font: 600 var(--_text-md) / 1.2 var(--_font-body);
-        text-decoration: none;
-        cursor: pointer;
-        transition:
-          background var(--_motion),
-          border-color var(--_motion),
-          color var(--_motion);
-      }
-      ::slotted(:is(button, a):hover) {
-        border-color: var(--_ink-muted);
-      }
-      :host([size='sm']) ::slotted(:is(button, a)) {
-        min-block-size: 2rem;
-        padding: 0 var(--_space-3);
-        font-size: var(--_text-sm);
-      }
-      :host([variant='primary']) ::slotted(:is(button, a)) {
-        background: var(--_brand);
-        border-color: var(--_brand);
-        color: var(--_on-brand);
-      }
-      :host([variant='quiet']) ::slotted(:is(button, a)) {
-        background: transparent;
-        border-color: transparent;
-      }
-      :host([variant='quiet']) ::slotted(:is(button, a):hover) {
-        background: var(--_sunken);
-      }
-      :host([variant='danger']) ::slotted(:is(button, a)) {
-        background: var(--_danger);
-        border-color: var(--_danger);
-        color: var(--_on-danger);
-      }
-      ::slotted(button[aria-pressed='true']) {
-        background: var(--_brand);
-        border-color: var(--_brand);
-        color: var(--_on-brand);
-      }
-      ::slotted(:is(button:disabled, [aria-disabled='true'])) {
-        cursor: not-allowed;
-        opacity: 0.55;
       }
       .spinner {
         inline-size: 1em;

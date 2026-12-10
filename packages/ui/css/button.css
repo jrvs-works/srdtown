@@ -1,0 +1,62 @@
+/*
+ * @srdtown/ui native buttons: the kit's look for a site's own <button> or <a>
+ * inside <st-button native>. It is a page stylesheet, not the element's, so a
+ * server-rendered page is styled before any script runs and nothing moves
+ * when the element upgrades. Every selector is wrapped in :where(), so a
+ * site's own rules win without a fight: a site that keeps its own button
+ * classes keeps its look. Reads the same --st-* role tokens as the elements.
+ */
+:where(st-button[native]) {
+  display: contents;
+}
+:where(st-button[native]) > :where(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--st-space-2, 0.5rem);
+  min-block-size: var(--st-tap, 44px);
+  padding: 0 var(--st-space-4, 1rem);
+  border: var(--st-border-width, 1px) solid var(--st-line-strong, #8d9486);
+  border-radius: var(--st-radius, 6px);
+  background: var(--st-raised, #ffffff);
+  color: var(--st-ink, #1b1f1a);
+  font: 600 var(--st-text-md, 1rem) / 1.2 var(--st-font-body, system-ui, sans-serif);
+  text-decoration: none;
+  cursor: pointer;
+}
+:where(st-button[native]) > :where(button, a):where(:hover) {
+  border-color: var(--st-ink-muted, #474e44);
+}
+:where(st-button[native][size="sm"]) > :where(button, a) {
+  min-block-size: 2rem;
+  padding: 0 var(--st-space-3, 0.75rem);
+  font-size: var(--st-text-sm, 0.875rem);
+}
+:where(st-button[native][variant="primary"]) > :where(button, a),
+:where(st-button[native]) > :where(button[aria-pressed="true"]) {
+  border-color: var(--st-brand, #2f5d46);
+  background: var(--st-brand, #2f5d46);
+  color: var(--st-on-brand, #ffffff);
+}
+:where(st-button[native][variant="quiet"]) > :where(button, a) {
+  border-color: transparent;
+  background: transparent;
+}
+:where(st-button[native][variant="quiet"]) > :where(button, a):where(:hover) {
+  background: var(--st-sunken, #f0f1ec);
+}
+:where(st-button[native][variant="danger"]) > :where(button, a) {
+  border-color: var(--st-danger, #b3261e);
+  background: var(--st-danger, #b3261e);
+  color: var(--st-on-danger, #ffffff);
+}
+/* After the variants, so a pressed toggle is lit whatever its variant. */
+:where(st-button[native]) > :where(button[aria-pressed="true"]) {
+  border-color: var(--st-brand, #2f5d46);
+  background: var(--st-brand, #2f5d46);
+  color: var(--st-on-brand, #ffffff);
+}
+:where(st-button[native]) > :where(button:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

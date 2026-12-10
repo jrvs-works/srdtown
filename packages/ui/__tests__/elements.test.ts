@@ -85,6 +85,22 @@ describe('controls', () => {
     expect(host.hasAttribute('native')).toBe(true)
   })
 
+  test('button.css styles native buttons at zero specificity', async () => {
+    const sheet = await Bun.file(new URL('../css/button.css', import.meta.url)).text()
+    const selectors = sheet
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .map(rule => rule.split('{')[0]?.trim() ?? '')
+      .filter(Boolean)
+      .flatMap(list => list.split(/,(?![^()]*\))/).map(selector => selector.trim()))
+    expect(selectors.length).toBeGreaterThan(5)
+    for (const selector of selectors) {
+      expect(selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, '').replace(/[\s>]/g, '')).toBe(
+        ''
+      )
+    }
+  })
+
   test('st-button is a toggle only when toggle is set, and announces pressed', async () => {
     const plain = await mount('<st-button pressed>Save</st-button>')
     expect(shadow(plain).querySelector('button')?.hasAttribute('aria-pressed')).toBe(false)

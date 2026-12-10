@@ -584,6 +584,7 @@
     "./astro/jrvs-works-stamp": "./astro/JrvsWorksStamp.astro",
     "./themes/sage.css": "./themes/sage.css",
     "./prose.css": "./css/prose.css",
+    "./button.css": "./css/button.css",
     "./package.json": "./package.json"
   },
   "scripts": {
