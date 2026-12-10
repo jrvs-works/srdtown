@@ -25,19 +25,23 @@ FILE_PATH="$(srdtown_file_path)"
 # anchors on a segment of the repo and never on a directory above it (a
 # checkout under ~/dist/ is not generated). Claude Code sends absolute paths;
 # the root is the checkout that owns the file (a nested worktree is its own),
-# and a path in no checkout keeps its absolute form.
-P="$FILE_PATH"
-case "$P" in
-  /*) ROOT="$(srdtown_root "$P")" ;;
-  *) ROOT="" ;;
+# both sides with symlinks resolved, and a path in no checkout is let through.
+case "$FILE_PATH" in
+  /*)
+    ROOT="$(srdtown_root "$FILE_PATH")"
+    # Not in any checkout: a scratch file is nobody's generated output.
+    [ -n "$ROOT" ] || exit 0
+    REAL="$(srdtown_real "$FILE_PATH")"
+    case "$REAL" in
+      "$ROOT"/*) P="${REAL#"$ROOT"}" ;;
+      *) exit 0 ;;
+    esac
+    ;;
+  *)
+    ROOT="${CLAUDE_PROJECT_DIR:-}"
+    P="/$FILE_PATH"
+    ;;
 esac
-ROOT="${ROOT%/}"
-if [ -n "$ROOT" ]; then
-  case "$P" in
-    "$ROOT"/*) P="${P#"$ROOT"}" ;;
-  esac
-fi
-P="/${P#/}"
 
 EXTRA="${ROOT:-${CLAUDE_PROJECT_DIR:-.}}/.claude/generated-paths"
 BLOCK=()

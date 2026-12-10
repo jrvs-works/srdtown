@@ -34,8 +34,8 @@ fi
 LOCK=bun.lock
 [ -f "$LOCK" ] || LOCK=bun.lockb
 STAMP=node_modules/.srdtown-lockhash
-LOCKHASH="$({ sha256sum "$LOCK" 2>/dev/null || shasum -a 256 "$LOCK" 2>/dev/null; } | cut -d' ' -f1)"
-if [ ! -d node_modules ] || [ -z "$(ls -A node_modules 2>/dev/null | head -1)" ] ||
+LOCKHASH="$(srdtown_hash "$LOCK")"
+if [ -z "$LOCKHASH" ] || [ ! -d node_modules ] || [ -z "$(ls -A node_modules 2>/dev/null | head -1)" ] ||
   [ "$(cat "$STAMP" 2>/dev/null)" != "$LOCKHASH" ]; then
   note "installing dependencies (frozen lockfile)..."
   LOG="$(mktemp)"

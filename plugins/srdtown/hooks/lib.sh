@@ -35,8 +35,8 @@ srdtown_file_path() {
 }
 
 # srdtown_root <path>: the git checkout that owns <path> (its nearest existing
-# directory, since a Write may create the file and its folders), else
-# $CLAUDE_PROJECT_DIR. A worktree nested in the project is its own root.
+# directory, since a Write may create the file and its folders). Prints
+# nothing outside a checkout. A worktree nested in the project is its own root.
 srdtown_root() {
   local dir
   dir="$(dirname "$1")"
@@ -46,20 +46,40 @@ srdtown_root() {
   (
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
     git -C "$dir" rev-parse --show-toplevel 2>/dev/null
-  ) || echo "${CLAUDE_PROJECT_DIR:-}"
+  )
+}
+
+# srdtown_real <path>: <path> with its existing directories resolved
+# (symlinks, /tmp -> /private/tmp), so it compares with git's toplevel.
+srdtown_real() {
+  local dir="$1" rest=""
+  while [ ! -d "$dir" ] && [ "$dir" != "/" ] && [ "$dir" != "." ]; do
+    rest="/$(basename "$dir")$rest"
+    dir="$(dirname "$dir")"
+  done
+  echo "$(cd "$dir" 2>/dev/null && pwd -P)$rest"
+}
+
+# srdtown_hash <file>: a hash of the file with whichever tool is present.
+srdtown_hash() {
+  { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1" 2>/dev/null || cksum "$1" 2>/dev/null; } | cut -d' ' -f1
 }
 
 # srdtown_install: `bun install --frozen-lockfile` in the current directory
 # when it has no node_modules (a worktree made mid-session has none). Prints
 # the tail of a failure to stderr and returns 2.
 #
-# A failed install is reported once per checkout: later calls return 1 without
-# retrying (the caller skips its work) until node_modules appears.
+# A failed install is reported once per checkout and lockfile: later calls
+# return 1 without retrying (the caller skips its work) until bun.lock changes
+# or node_modules appears.
 srdtown_install() {
-  [ -d node_modules ] && return 0
   [ -f package.json ] || return 0
   local marker output
-  marker="${TMPDIR:-/tmp}/srdtown-install-failed-$(pwd -P | cksum | cut -d' ' -f1)"
+  marker="${TMPDIR:-/tmp}/srdtown-install-failed-$(pwd -P | cksum | cut -d' ' -f1)-$(srdtown_hash bun.lock)"
+  if [ -d node_modules ]; then
+    rm -f "$marker"
+    return 0
+  fi
   [ -e "$marker" ] && return 1
   if ! output=$(bun install --frozen-lockfile 2>&1); then
     touch "$marker"

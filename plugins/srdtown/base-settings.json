@@ -61,7 +61,11 @@
       "Bash(gh api * --input*)",
       "Bash(git push -d *)",
       "Bash(git push * -d *)",
-      "Bash(git push * :*)"
+      "Bash(git push * :*)",
+      "Bash(bun run publish*)",
+      "Bash(bun scripts/publish*)",
+      "Bash(bun run *deploy*)",
+      "Bash(*deploy-commands*)"
     ],
     "deny": [
       "Bash(npm *)",

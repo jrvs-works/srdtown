@@ -147,13 +147,25 @@ describe('guard-generated', () => {
     expect(hook('guard-generated', project, edit(join(project, 'lib/dist/keep.js'))).status).toBe(0)
   })
 
-  test('never matches a directory above the repo', () => {
+  test('never matches a directory above the repo, and lets files outside any repo through', () => {
     const parent = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
     temps.push(parent)
     const nested = join(parent, 'dist', 'node_modules', 'checkout')
     mkdirSync(nested, { recursive: true })
+    expect(hook('guard-generated', nested, edit(join(parent, 'dist/scratch.ts'))).status).toBe(0)
+    spawnSync('git', ['init', '-q'], { cwd: nested })
     expect(hook('guard-generated', nested, edit(join(nested, 'src/index.ts'))).status).toBe(0)
     expect(hook('guard-generated', nested, edit(join(nested, 'dist/index.js'))).status).toBe(2)
+  })
+
+  test('matches through a symlinked path to the repo', () => {
+    const links = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    temps.push(links)
+    spawnSync('ln', ['-s', project, join(links, 'via')])
+    expect(hook('guard-generated', project, edit(join(links, 'via/gen/a.ts'))).status).toBe(2)
+    expect(hook('guard-generated', project, edit(join(links, 'via/lib/dist/keep.js'))).status).toBe(
+      0
+    )
   })
 
   test('anchors at a worktree nested in the project, and reads its own list', () => {
@@ -171,7 +183,7 @@ describe('guard-generated', () => {
   test('reads the path with Bun when jq is missing', () => {
     const bin = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
     temps.push(bin)
-    for (const tool of ['bun', 'bash', 'dirname', 'cat']) {
+    for (const tool of ['bun', 'bash', 'dirname', 'basename', 'cat', 'git']) {
       const where = spawnSync('bash', ['-c', `command -v ${tool}`], {
         encoding: 'utf8'
       }).stdout.trim()
