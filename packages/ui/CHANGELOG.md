@@ -1,5 +1,18 @@
 # @srdtown/ui
 
+## 0.9.0
+
+### Minor Changes
+
+- [#47](https://github.com/jrvs-works/srdtown/pull/47) [`9eb5979`](https://github.com/jrvs-works/srdtown/commit/9eb59793a32bd1e1a339711592a1a24327ee1786) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-tabs` finds its `st-tab-panel`s anywhere inside it, not only as children, and a new `st-tab-list` (`@srdtown/ui/tab-list`, with React, Vue and Astro `TabList`) draws the tab row wherever it sits inside the tabs, such as a page's header bar beside other controls.
+
+- [#45](https://github.com/jrvs-works/srdtown/pull/45) [`037a66e`](https://github.com/jrvs-works/srdtown/commit/037a66e0bf35bb876100f6874c267642127c684a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-tooltip` opens its bubble in the top layer (a manual popover) beside its content, so a card with `overflow: hidden` no longer clips it. It flips below when there is no room above, stays inside the viewport, opens after `delay` ms of hover (default 200) and at once on keyboard focus, and draws an arrow (`::part(arrow)`). It follows its content through scrolls while open. Before script runs (server-rendered) it still shows in place on hover and focus. `delay` is a property on every wrapper.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes
