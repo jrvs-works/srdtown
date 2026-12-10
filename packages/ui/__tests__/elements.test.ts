@@ -469,6 +469,7 @@ describe('search', () => {
     ]
     await search.updateComplete
     expect(search.active).toBe(0)
+    expect(shadow(search).querySelector('[part~="active"]')?.id).toBe('result-0')
     expect(shadow(search).querySelector('[part="kicker"]')?.textContent).toBe('Class')
     const picked = nextEvent<CustomEvent<{ result: { id: string } }>>(search, 'st-select')
     search.addEventListener('st-select', event => event.preventDefault())
