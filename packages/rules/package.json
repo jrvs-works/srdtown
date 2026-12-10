@@ -1,0 +1,41 @@
+{
+  "name": "@srdtown/rules",
+  "description": "The CLI and library for a game's private rules text: extract the PDFs, find a rule with its page, and (next) check a site's data against the books",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jrvs-works/srdtown.git",
+    "directory": "packages/rules"
+  },
+  "homepage": "https://srd.town",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "README.md"
+  ],
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "srdtown-rules": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "bunup",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
