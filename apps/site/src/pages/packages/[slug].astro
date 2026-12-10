@@ -1,0 +1,47 @@
+---
+// A page per package: what it is, its entry points, and its README.
+import Cluster from '@srdtown/ui/astro/cluster'
+import Prose from '@srdtown/ui/astro/prose'
+import { marked } from 'marked'
+import Base from '../../layouts/Base.astro'
+import { type KitPackage, packages } from '../../data/packages'
+
+export function getStaticPaths(): { params: { slug: string }; props: { pkg: KitPackage } }[] {
+  return packages.map(pkg => ({ params: { slug: pkg.slug }, props: { pkg } }))
+}
+
+const { pkg } = Astro.props as { pkg: KitPackage }
+// The README's own title is the page heading, so it starts at its first paragraph.
+const body = await marked.parse(pkg.readme.replace(/^# .*\n/, ''), { gfm: true })
+---
+
+<Base title={pkg.name} description={pkg.description}>
+  <div class="hero">
+    <p class="kicker">v{pkg.version}{pkg.slug === 'ui' ? ' · live demos in the gallery' : ''}</p>
+    <h1>{pkg.name}</h1>
+    <p class="lede">{pkg.description}</p>
+    <pre class="install"><code>bun add {pkg.name}</code></pre>
+  </div>
+
+  {pkg.entries.length > 1 && (
+    <section aria-labelledby="entries">
+      <h2 id="entries">Entry points</h2>
+      <ul class="entries">
+        {pkg.entries.map(entry => <li><code>{entry}</code></li>)}
+      </ul>
+    </section>
+  )}
+
+  <section aria-labelledby="readme">
+    <h2 id="readme" class="skip">README</h2>
+    <Prose>
+      <Fragment set:html={body} />
+    </Prose>
+  </section>
+
+  <Cluster gap={4}>
+    {pkg.slug === 'ui' && <a href="/ui/">Open the UI gallery</a>}
+    <a href={pkg.source}>Source on GitHub</a>
+    <a href={`https://www.npmjs.com/package/${pkg.name}`}>{pkg.name} on npm</a>
+  </Cluster>
+</Base>

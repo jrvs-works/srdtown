@@ -20,11 +20,15 @@ Planned, one folder each under `packages/`: site and tables.
 
 Every package shares one version, so a site never mixes them.
 
+## srd.town
+
+[`apps/site`](apps/site) is srd.town, built on the kit itself: an Astro site whose every element is `@srdtown/ui` in the Sage theme, with a page per package (from its README) and a live gallery of the UI. It is private and never published. `bun run site:dev` serves it; `bun run check` builds it.
+
 ## Develop
 
 ```bash
 bun install
-bun run check      # Biome, build, typecheck, tests
+bun run check      # Biome, build, typecheck, tests, the srd.town build
 bun run changeset  # describe a change to a published package
 ```
 

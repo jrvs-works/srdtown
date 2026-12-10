@@ -1,0 +1,10 @@
+// srd.town as a script-less Worker serving the static build. No route or
+// custom domain yet: the owner attaches srd.town when the site goes live.
+{
+  "name": "srd-town",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}
