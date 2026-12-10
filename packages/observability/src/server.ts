@@ -121,9 +121,18 @@ function stackOf(value: unknown): string | undefined {
 /** The context within its budget, its URLs bare; otherwise a clipped copy. */
 function boundedContext(value: unknown): Record<string, unknown> | undefined {
   if (!isRecord(value)) return undefined
-  const json = bareUrls(JSON.stringify(value))
+  const json = JSON.stringify(bareValues(value))
   if (json.length > MAX_CONTEXT_CHARS) return { truncated: clip(json, MAX_CONTEXT_CHARS) }
   return JSON.parse(json) as Record<string, unknown>
+}
+
+/** Every string inside `value`, at any depth, with its URLs bare. */
+function bareValues(value: unknown): unknown {
+  if (typeof value === 'string') return bareUrls(value)
+  if (Array.isArray(value)) return value.map(bareValues)
+  if (isRecord(value))
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, bareValues(inner)]))
+  return value
 }
 
 /** A posted body as an {@link ErrorReport}, or `null` when it is not one. */

@@ -281,3 +281,11 @@ describe('hostile posts', () => {
     expect(Object.keys(big.context ?? {})).toEqual(['truncated'])
   })
 })
+
+test('a context string with a quoted query still parses', async () => {
+  const res = await handleErrorReport(
+    post(JSON.stringify({ message: 'm', context: { href: 'http://x.test/?a="b"' } })),
+    { app: 'srd' }
+  )
+  expect(res.status).toBe(204)
+})
