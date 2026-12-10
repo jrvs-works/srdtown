@@ -1,35 +1,28 @@
+# The three required checks, shared across JRVS.works: Test, Audit, Review.
+# See https://github.com/jrvs-works/ci. Release waits on this workflow ("CI").
 name: CI
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+  schedule:
+    - cron: "23 13 * * 1" # weekly full audit
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+  checks: read
+  pull-requests: read
 
 jobs:
-  check:
-    name: CI Success
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/bun-setup
-      - name: Lint and format
-        run: bunx biome ci .
-      - name: Build
-        run: bun run build
-      - name: Typecheck
-        run: bun run typecheck
-      - name: Test
-        run: bun run test
-      - name: Pack (dry run)
-        run: bun scripts/publish.ts --dry-run
+  test:
+    if: github.event_name != 'schedule'
+    uses: jrvs-works/ci/.github/workflows/test.yml@v1
+    with:
+      run: bun run check && bun scripts/publish.ts --dry-run
+  audit:
+    uses: jrvs-works/ci/.github/workflows/audit.yml@v1
+  review:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    uses: jrvs-works/ci/.github/workflows/review.yml@v1

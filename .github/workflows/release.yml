@@ -19,7 +19,7 @@ name: Release
 # read-only rights. `version` opens the version PR with GITHUB_TOKEN. The
 # pull_request runs of a PR made with GITHUB_TOKEN wait in "action_required" for
 # someone with write access, so on its own the version PR would never get the
-# required "CI Success" check (audit rel-token-starvation). It only approves
+# required checks (audit rel-token-starvation). It only approves
 # runs on the version PR's own head commit, which it just wrote from main.
 # `version` approves them itself, so no GitHub App or PAT secret is needed.
 # `publish` alone holds id-token: write, and runs only when select-mode finds a
@@ -99,7 +99,7 @@ jobs:
       - name: Start CI on the version PR
         # A PR opened or pushed with GITHUB_TOKEN gets its pull_request runs in
         # an approval-required state ("action_required"); until someone with
-        # write access approves them, the ruleset's required "CI Success" stays
+        # write access approves them, the ruleset's required checks stay
         # expected and the PR cannot merge. A dispatched run does not satisfy
         # it (seen on #1443 and #1446). So approve the waiting runs here.
         if: steps.version.outputs.pr-number != ''

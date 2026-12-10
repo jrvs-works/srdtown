@@ -29,6 +29,10 @@ bun run changeset  # every change to a published package needs one
 - Tests: `bun:test` in each package's `__tests__/`.
 - A new package: copy `packages/core`'s `package.json`, `tsconfig.json`, `bunup.config.ts`, then add it to the README table.
 
+## Before you push
+
+Run `bun run check`, then `/code-review` in Claude Code until it passes, then `bun review-stamp stamp pass`. CI's Review check fails any commit without a passing stamp for its exact diff. Never stamp without the review.
+
 ## Merging
 
-Squash-merge only, conventional-commit titles with a scope (`feat(core):`, `ci:`). `main` needs `CI Success`.
+Squash-merge only, conventional-commit titles with a scope (`feat(core):`, `ci:`). `main` needs the shared checks from [jrvs-works/ci](https://github.com/jrvs-works/ci): Test, Audit and Review.
