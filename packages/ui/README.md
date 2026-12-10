@@ -34,7 +34,7 @@ an Astro site installs `@lit-labs/ssr` too.
 | Prose | `st-prose` (light DOM; also `@srdtown/ui/prose.css`), `st-note` (errata, notes, warnings) |
 | Account | `st-account-menu` (sign-in link, or the signed-in player's menu) |
 | App | `st-install-prompt`, `st-offline-banner` |
-| Footer | `st-footer` with the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice |
+| Footer | `st-footer` with the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice (it comes first: Rolls by RANDSUM, then JRVS.works) |
 
 `st-button` with `toggle` is a toggle button: it announces whether it is
 `pressed`, and a pressed one is lit in the brand. The page sets `pressed` on

@@ -2,7 +2,8 @@
 // small print (licence, attribution) in the `note` slot, and the stamps, which
 // always include the JRVS.works stamp, sit at the end of the links' row (the note's,
 // when there are no links), no taller than a link, so they add no height. A site whose dice roll through RANDSUM
-// adds the Rolls by RANDSUM stamp from @randsum/ui to the `stamps` slot:
+// adds the Rolls by RANDSUM stamp from @randsum/ui to the `stamps` slot, which comes
+// first: Rolls by RANDSUM, then JRVS.works.
 //
 //   <st-footer>
 //     <a href="/about/">About</a>
@@ -143,10 +144,10 @@ export class StFooter extends StElement {
       </nav>
       <div class="note" part="note" ?hidden=${!this.hasNote}><slot name="note"></slot></div>
       <div class="stamps" part="stamps">
-        <st-jrvs-works-stamp
+        <slot name="stamps"></slot><st-jrvs-works-stamp
           variant=${this.stamp}
           target=${this.stampTarget ?? nothing}
-        ></st-jrvs-works-stamp><slot name="stamps"></slot>
+        ></st-jrvs-works-stamp>
       </div>
     </footer>`
   }
