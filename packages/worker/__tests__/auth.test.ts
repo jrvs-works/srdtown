@@ -366,6 +366,23 @@ describe('the Discord Activity (activity)', () => {
     expect(console.error).toHaveBeenCalled()
   })
 
+  test('a sign-in the database cannot save is reported and answers 500 in JSON', async () => {
+    const c = config({ activity: true, sql: testDatabase({ sql: [] }) })
+    const res = await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'abc' }), c)
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ errorMessage: 'Sign-in failed' })
+    expect(console.error).toHaveBeenCalled()
+  })
+
+  test('other methods are a 405 naming GET and POST', async () => {
+    const res = await answer(
+      new Request(`${ORIGIN}${AUTH_PATHS.activity}`, { method: 'PUT' }),
+      config({ activity: true })
+    )
+    expect(res.status).toBe(405)
+    expect(res.headers.get('allow')).toBe('GET, POST')
+  })
+
   test('a site with its own paths is still answered at the default activity path', async () => {
     const { activity: _a, testSignIn: _t, ...own } = AUTH_PATHS
     const c = config({ activity: true, paths: own })
@@ -424,6 +441,14 @@ describe('preview builds (callbackOrigin, previewSuffix)', () => {
     const res = await answer(get(AUTH_PATHS.signIn), config())
     expect(new URL(res.headers.get('location') ?? '').searchParams.get('state')).not.toContain('~')
   })
+
+  test('callbackOrigin without a previewSuffix marks no state it could not hand on', async () => {
+    const res = await createAuth(config({ callbackOrigin: ORIGIN })).handle(
+      new Request(`https://${PREVIEW}${AUTH_PATHS.signIn}`)
+    )
+    const state = new URL(res?.headers.get('location') ?? '').searchParams.get('state')
+    expect(state).not.toContain('~')
+  })
 })
 
 describe('the test seam (testSignIn)', () => {
@@ -454,6 +479,49 @@ describe('the test seam (testSignIn)', () => {
     expect(who.discordId).toMatch(/^test:[0-9a-f]{64}$/)
     expect(who.admin).toBe(false)
     expect((await answer(asTest({ email: '', password: 'pw' }), c)).status).toBe(400)
+  })
+
+  test('a sign-up that loses a race for its email is a 409, not a 500', async () => {
+    const c = seam()
+    await answer(asTest({ email: 'b@test', password: 'pw', flow: 'signUp' }), c)
+    // The other sign-up saved after this one looked for the email, before it inserted.
+    const blind = new Set(['select secret', 'select account_id'])
+    const lost = {
+      ...c,
+      sql: {
+        run: c.sql.run.bind(c.sql),
+        all: c.sql.all.bind(c.sql),
+        first: <Row>(
+          query: string,
+          ...bindings: (string | number | null)[]
+        ): Promise<Row | null> => {
+          const look = [...blind].find(q => query.startsWith(q))
+          if (look === undefined) return c.sql.first<Row>(query, ...bindings)
+          blind.delete(look)
+          return Promise.resolve(null)
+        }
+      }
+    }
+    const res = await answer(asTest({ email: 'b@test', password: 'pw', flow: 'signUp' }), lost)
+    expect(res.status).toBe(409)
+  })
+
+  test('other methods are a 405 once it is on', async () => {
+    const res = await answer(get(AUTH_PATHS.testSignIn ?? ''), seam())
+    expect(res.status).toBe(405)
+  })
+
+  test('from the Activity’s frame, its session is partitioned', async () => {
+    const c = { ...seam(), activity: true }
+    const res = await answer(
+      new Request(`${ORIGIN}${AUTH_PATHS.testSignIn}`, {
+        method: 'POST',
+        headers: { origin: activityOrigin('client'), 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'c@test', password: 'pw', flow: 'signUp' })
+      }),
+      c
+    )
+    expect(res.headers.get('set-cookie')).toContain('Partitioned')
   })
 })
 

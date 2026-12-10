@@ -270,7 +270,10 @@ export function createAuth(config: AuthConfig): Auth {
   const frame = (): string | null =>
     config.activity && config.discord ? activityOrigin(config.discord.clientId) : null
 
-  /** Whether a request comes from the Activity's frame: its origin, or a GET's referrer. */
+  /**
+   * Whether a request comes from the Activity's frame: its origin, or a GET's
+   * referrer (Discord's proxy passes it on; SalvageUnion.io's Activity relies on it).
+   */
   function inActivity(request: Request): boolean {
     const origin = frame()
     if (origin === null) return false
@@ -295,8 +298,8 @@ export function createAuth(config: AuthConfig): Auth {
    * this host keeps.
    */
   function handOn(url: URL): Response | null {
-    const suffix = config.previewSuffix?.toLowerCase()
-    if (!suffix || !/^[-.]/.test(suffix)) return null
+    const suffix = previewSuffix()
+    if (suffix === null) return null
     const state = url.searchParams.get('state') ?? ''
     const at = state.lastIndexOf(STATE_HOST)
     if (at < 0) return null
@@ -306,6 +309,12 @@ export function createAuth(config: AuthConfig): Auth {
     if (host === url.host || !host.endsWith(suffix)) return null
     if (!LABEL.test(host.slice(0, -suffix.length))) return null
     return redirect(`https://${host}${paths.callback}${url.search}`)
+  }
+
+  /** The site's preview suffix, when it is one handing on can trust (it starts with `-` or `.`). */
+  function previewSuffix(): string | null {
+    const suffix = config.previewSuffix?.toLowerCase()
+    return suffix && /^[-.]/.test(suffix) ? suffix : null
   }
 
   function failed(url: URL, on: boolean): string[] {
@@ -319,7 +328,8 @@ export function createAuth(config: AuthConfig): Auth {
   function signIn(url: URL): Response {
     const discord = discordClient(url)
     if (discord === null) return new Response('Sign-in is not configured here', { status: 503 })
-    const own = callbackOrigin(url) === url.origin
+    // Another host's round trip is marked for handing on only where the callback can hand it on.
+    const own = callbackOrigin(url) === url.origin || previewSuffix() === null
     const state = own ? generateState() : `${url.host}${STATE_HOST}${generateState()}`
     const verifier = generateCodeVerifier()
     const to = sitePath(url.searchParams.get('to'), frontDoor)
@@ -519,8 +529,14 @@ export function createAuth(config: AuthConfig): Auth {
       reportError(err, { step: 'activity-sign-in' })
       return refused()
     }
-    // The Activity asks `identify` only: a saved email stays.
-    const token = await signInAs(request, user, true)
+    let token: string
+    try {
+      // The Activity asks `identify` only: a saved email stays.
+      token = await signInAs(request, user, true)
+    } catch (err) {
+      reportError(err, { step: 'activity-sign-in', message: 'Activity sign-in could not be saved' })
+      return json({ errorMessage: 'Sign-in failed' }, 500)
+    }
     return json({ accessToken }, 200, [activityCookie(sessionCookie, token, SESSION_MS / 1000)])
   }
 
@@ -547,11 +563,18 @@ export function createAuth(config: AuthConfig): Auth {
       })
     const at = now()
     const accountId = (await testAccountIdOf(config.sql, email)) ?? crypto.randomUUID()
-    await saveTestAccount(config.sql, { accountId, email, secret }, at)
+    try {
+      await saveTestAccount(config.sql, { accountId, email, secret }, at)
+    } catch (error) {
+      // Two sign-ups for one email at once: the other made it.
+      if (flow !== 'signIn' && (await testSecret(config.sql, email)) !== undefined)
+        return new Response('Account exists', { status: 409 })
+      throw error
+    }
     const token = await openFresh(request, accountId, at)
     return new Response(null, {
       status: 204,
-      headers: { 'set-cookie': setCookie(url, sessionCookie, token, SESSION_MS / 1000) }
+      headers: { 'set-cookie': sessionSet(request, url, token, SESSION_MS / 1000) }
     })
   }
 
@@ -560,8 +583,8 @@ export function createAuth(config: AuthConfig): Auth {
       const url = new URL(request.url)
       const get = request.method === 'GET'
       const post = request.method === 'POST'
-      const postOnly = (): Response =>
-        new Response('Method Not Allowed', { status: 405, headers: { allow: 'POST' } })
+      const postOnly = (allow = 'POST'): Response =>
+        new Response('Method Not Allowed', { status: 405, headers: { allow } })
       const guarded = (run: () => Promise<Response>): Promise<Response> =>
         fromSite(request, url) ? run() : Promise.resolve(new Response('Forbidden', { status: 403 }))
       switch (route.get(withSlash(url.pathname))) {
@@ -578,9 +601,10 @@ export function createAuth(config: AuthConfig): Auth {
         case 'activity':
           if (!config.activity) return null
           if (get) return activityClient()
-          return post ? guarded(() => activityToken(request)) : null
+          return post ? guarded(() => activityToken(request)) : postOnly('GET, POST')
         case 'testSignIn':
-          return config.testSignIn && post ? guarded(() => testSignIn(request, url)) : null
+          if (!config.testSignIn) return null
+          return post ? guarded(() => testSignIn(request, url)) : postOnly()
         default:
           return null
       }
