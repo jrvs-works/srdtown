@@ -63,7 +63,8 @@ export function backupFormat<const Kind extends string>(
       if (Array.isArray(raw)) return raw
       if (!raw || typeof raw !== 'object') throw new ImportError('This file holds no JSON object.')
       const file = raw as Record<string, unknown>
-      if (typeof file.format !== 'string') return [raw]
+      // An envelope names `<site>/<kind>`; an entry's own `format` field does not make it one.
+      if (typeof file.format !== 'string' || !file.format.includes('/')) return [raw]
       if (file.format !== `${prefix}${kind}`) {
         const theirs = file.format.startsWith(prefix) ? file.format.slice(prefix.length) : null
         throw new ImportError(
@@ -72,6 +73,8 @@ export function backupFormat<const Kind extends string>(
             : `This file is not a ${options.site} ${kind} backup.`
         )
       }
+      if (file.version !== undefined && !Number.isInteger(file.version))
+        throw new ImportError('This file names no version this site can read.')
       if (typeof file.version === 'number' && file.version > options.version)
         throw new ImportError(
           'This file comes from a newer version of the site. Reload and try again.'
@@ -84,7 +87,9 @@ export function backupFormat<const Kind extends string>(
 }
 
 /** A file's text as JSON; throws an {@link ImportError} for a PDF or anything else that is not JSON. */
-export function parseBackupText(text: string): unknown {
+export function parseBackupText(raw: string): unknown {
+  // A byte order mark, as Windows editors save one.
+  const text = raw.replace(/^\uFEFF/, '')
   if (text.startsWith('%PDF')) throw new ImportError('This is a PDF. Import takes JSON backups.')
   try {
     return JSON.parse(text)
@@ -93,7 +98,7 @@ export function parseBackupText(text: string): unknown {
   }
 }
 
-/** A file name for an export: `wren-the-bold-2026-12-07.json`. */
+/** A file name for an export, dated on the player's own calendar: `wren-the-bold-2026-12-07.json`. */
 export function backupFileName(base: string, at: Date = new Date()): string {
   const stem =
     base
@@ -104,5 +109,6 @@ export function backupFileName(base: string, at: Date = new Date()): string {
       .replace(/^-|-$/g, '')
       .slice(0, 48)
       .replace(/-$/, '') || 'export'
-  return `${stem}-${at.toISOString().slice(0, 10)}.json`
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${stem}-${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}.json`
 }

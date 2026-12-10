@@ -63,10 +63,23 @@ describe('backup files', () => {
     expect(() => parseBackupText('%PDF-1.7')).toThrow('This is a PDF')
     expect(() => parseBackupText('{')).toThrow(ImportError)
     expect(parseBackupText('[1]')).toEqual([1])
+    expect(parseBackupText('\uFEFF{"a":1}')).toEqual({ a: 1 })
+  })
+
+  test('an entry with its own format field is an entry; a bad version is refused', () => {
+    expect(files.entriesOf({ id: 'x', format: 'compact' }, 'characters')).toEqual([
+      { id: 'x', format: 'compact' }
+    ])
+    expect(() =>
+      files.entriesOf(
+        { format: 'lantern.example/characters', version: '2', characters: [] },
+        'characters'
+      )
+    ).toThrow('no version')
   })
 
   test('file names', () => {
-    const at = new Date('2026-12-07T00:00:00Z')
+    const at = new Date(2026, 11, 7, 23, 30)
     expect(backupFileName('Wrén the Bold!', at)).toBe('wren-the-bold-2026-12-07.json')
     expect(backupFileName('***', at)).toBe('export-2026-12-07.json')
   })
@@ -106,6 +119,20 @@ describe('merging an import', () => {
       ['x', 'a'],
       ['b', 'new-1']
     ])
+  })
+
+  test('two different entries under one id: links to that id still mean the first', () => {
+    const plan = planImport<Entry>(
+      [],
+      [
+        { id: 'a', name: 'X' },
+        { id: 'a', name: 'Y' }
+      ],
+      options
+    )
+    expect(plan.create.map(e => e.name)).toEqual(['X', 'Y'])
+    expect(plan.create[0]?.id).toBe('a')
+    expect(plan.remap.size).toBe(0)
   })
 
   test('the same entry twice in one file is made once', () => {
@@ -151,7 +178,10 @@ describe('share links', () => {
   test("the owner's routes: read, make, stop; nothing is shared before it is saved", async () => {
     const { shares } = setup()
     const me = { accountId: 'acc' }
-    const req = (method: string) => new Request('https://lantern.example/api/x/share', { method })
+    const req = (method: string, origin = 'https://lantern.example') =>
+      new Request('https://lantern.example/api/x/share', { method, headers: { origin } })
+    const cross = await shares.handle(req('POST', 'https://evil.test'), me, 's', async () => true)
+    expect(cross?.status).toBe(403)
     const unsaved = await shares.handle(req('POST'), me, 's', async () => false)
     expect(unsaved?.status).toBe(409)
     const made = (await (await shares.handle(req('POST'), me, 's', async () => true))?.json()) as {
@@ -162,6 +192,19 @@ describe('share links', () => {
     expect(await read?.json()).toEqual({ token: made.token })
     expect((await shares.handle(req('DELETE'), me, 's', async () => true))?.status).toBe(204)
     expect(await shares.handle(req('PUT'), me, 's', async () => true)).toBeNull()
+  })
+
+  test('a link to an item since deleted is dropped, not handed back', async () => {
+    const { shares } = setup()
+    const token = await shares.share('acc', 'gone')
+    const req = new Request('https://lantern.example/s', {
+      method: 'POST',
+      headers: { origin: 'https://lantern.example' }
+    })
+    expect(
+      (await shares.handle(req, { accountId: 'acc' }, 'gone', async () => false))?.status
+    ).toBe(409)
+    expect(await shares.resolve(token)).toBeNull()
   })
 
   test("a site's own table and column", async () => {

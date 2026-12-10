@@ -19,7 +19,10 @@ export interface ImportPlanOptions<T> {
   idOf(entry: T): string
   /** The entry with another id. */
   withId(entry: T, id: string): T
-  /** What makes two entries the same thing, ids aside. Default: JSON without the id. */
+  /**
+   * What makes two entries the same thing, ids aside. Default: the entry's
+   * JSON without its `id` field, so pass one when the id lives elsewhere.
+   */
   contentKey?: ((entry: T) => string) | undefined
   /** A fresh id. Default `crypto.randomUUID()`. */
   newId?: (() => string) | undefined
@@ -38,6 +41,9 @@ export function planImport<T>(
   const kept = new Map<string, string>()
   for (const entry of existing) kept.set(key(entry), options.idOf(entry))
   const ids = new Set(existing.map(options.idOf))
+  // Ids an earlier entry of this import kept: a later entry under the same id is a
+  // different thing, and links to that id still mean the first.
+  const claimed = new Set<string>()
   const plan: ImportPlan<T> = { create: [], skipped: 0, remap: new Map() }
   for (const entry of incoming) {
     const id = options.idOf(entry)
@@ -50,9 +56,10 @@ export function planImport<T>(
     let next = id
     if (ids.has(next)) {
       next = newId()
-      plan.remap.set(id, next)
+      if (!claimed.has(id)) plan.remap.set(id, next)
     }
     ids.add(next)
+    claimed.add(id)
     kept.set(key(entry), next)
     plan.create.push(next === id ? entry : options.withId(entry, next))
   }

@@ -5,12 +5,14 @@
  * per item: sharing again gives the same link.
  *
  * The rows live in a site's D1 table ({@link sharesSql}). What a shared item
- * shows others (its private notes left out) is the site's to decide.
+ * shows others (its private notes left out) is the site's to decide, and so
+ * is whether the item still exists: a site calls `stop` when it deletes one,
+ * and reads the item itself after `resolve`.
  */
 
 import type { Identity } from '../auth/auth'
 import type { Sql } from '../d1/sql'
-import { errorJson, json } from '../http'
+import { errorJson, json, sameOrigin } from '../http'
 
 /** 16 random bytes, base64url: 22 characters nobody can guess. */
 export function shareToken(): string {
@@ -128,14 +130,18 @@ export function createShares(
     async handle(request, me, itemId, saved) {
       if (request.method === 'GET')
         return json({ token: await shares.linkOf(me.accountId, itemId) })
+      if (request.method !== 'POST' && request.method !== 'DELETE') return null
+      // The cookie alone must not share or stop anything for its owner.
+      if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 })
       if (request.method === 'DELETE') {
         await shares.stop(me.accountId, itemId)
         return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
       }
-      if (request.method !== 'POST') return null
-      const existing = await shares.linkOf(me.accountId, itemId)
-      if (existing) return json({ token: existing })
-      if (!(await saved())) return errorJson(409, 'Save this to your account first')
+      if (!(await saved())) {
+        // A link left by an item deleted without `stop` goes with it.
+        await shares.stop(me.accountId, itemId)
+        return errorJson(409, 'Save this to your account first')
+      }
       return json({ token: await shares.share(me.accountId, itemId) })
     }
   }
