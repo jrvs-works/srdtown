@@ -126,12 +126,14 @@ function boundedContext(value: unknown): Record<string, unknown> | undefined {
   return JSON.parse(json) as Record<string, unknown>
 }
 
-/** Every string inside `value`, at any depth, with its URLs bare. */
+/** Every string inside `value`, keys too, at any depth, with its URLs bare. */
 function bareValues(value: unknown): unknown {
   if (typeof value === 'string') return bareUrls(value)
   if (Array.isArray(value)) return value.map(bareValues)
   if (isRecord(value))
-    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, bareValues(inner)]))
+    return Object.fromEntries(
+      Object.entries(value).map(([key, inner]) => [bareUrls(key), bareValues(inner)])
+    )
   return value
 }
 
