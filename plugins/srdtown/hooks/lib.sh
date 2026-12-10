@@ -20,17 +20,16 @@ srdtown_off() {
 
 # srdtown_file_path: the file a tool call names, read from the hook's JSON on
 # stdin. Prints nothing when there is none.
-# Without jq it falls back to Bun, and says so on stderr when it has neither,
-# so a guard that cannot read its input is never off in silence.
+# Without jq it falls back to Bun. Returns 3 when it can read neither way, so
+# a guard can say it is off rather than stay off in silence.
 srdtown_file_path() {
+  local expr='.tool_input.file_path // .tool_input.notebook_path // empty'
   if command -v jq >/dev/null 2>&1; then
-    jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null ||
-      echo "[srdtown] could not read this hook's input, so it lets the edit through." >&2
+    jq -r "$expr" 2>/dev/null || return 3
   elif command -v bun >/dev/null 2>&1; then
-    bun -e 'const i = JSON.parse(await Bun.stdin.text()).tool_input ?? {}; process.stdout.write(i.file_path ?? i.notebook_path ?? "")' 2>/dev/null ||
-      echo "[srdtown] could not read this hook's input, so it lets the edit through." >&2
+    bun -e 'const i = JSON.parse(await Bun.stdin.text()).tool_input ?? {}; process.stdout.write(i.file_path ?? i.notebook_path ?? "")' 2>/dev/null || return 3
   else
-    echo "[srdtown] neither jq nor bun is on PATH, so this hook cannot read the edit and lets it through." >&2
+    return 3
   fi
 }
 

@@ -200,6 +200,20 @@ describe('guard-generated', () => {
     expect(run.status).toBe(2)
   })
 
+  test('says so when it cannot read the edit', () => {
+    const bin = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    temps.push(bin)
+    for (const tool of ['bash', 'dirname']) {
+      const where = spawnSync('bash', ['-c', `command -v ${tool}`], {
+        encoding: 'utf8'
+      }).stdout.trim()
+      spawnSync('ln', ['-s', where, join(bin, tool)])
+    }
+    const run = hook('guard-generated', project, edit('bun.lock'), { PATH: bin })
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('systemMessage')
+  })
+
   test('lets source through', () => {
     expect(hook('guard-generated', project, edit(join(project, 'src/index.ts'))).status).toBe(0)
   })
@@ -260,6 +274,14 @@ describe('typecheck', () => {
     expect(hook('typecheck', project, edit(join(project, 'src/a.ts')), env).status).toBe(0)
   })
 
+  test('ignores a .ts file outside the project and any checkout', () => {
+    const project = repo(script('exit 1'))
+    const elsewhere = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    temps.push(elsewhere)
+    writeFileSync(join(elsewhere, 'scratch.ts'), '')
+    expect(hook('typecheck', project, edit(join(elsewhere, 'scratch.ts'))).status).toBe(0)
+  })
+
   test('stands aside when turned off', () => {
     const project = repo(script('exit 1'))
     const off = { SRDTOWN_HOOKS_OFF: 'typecheck' }
@@ -289,6 +311,21 @@ describe('session-start', () => {
     expect(readFileSync(join(project, 'node_modules/.srdtown-lockhash'), 'utf8').trim()).toMatch(
       /^[0-9a-f]{64}$/
     )
+  })
+
+  test('reinstalls when node_modules is there but bun.lock moved on', () => {
+    const project = repo({
+      'y/package.json': '{"name":"y","version":"1.0.0"}',
+      'package.json': '{"name":"x","dependencies":{"y":"file:./y"}}'
+    })
+    spawnSync('bun', ['install'], { cwd: project })
+    writeFileSync(join(project, 'node_modules/.srdtown-lockhash'), 'stale\n')
+    const run = hook('session-start', project)
+    expect(run.stdout).toContain('dependencies installed')
+    expect(readFileSync(join(project, 'node_modules/.srdtown-lockhash'), 'utf8')).not.toContain(
+      'stale'
+    )
+    expect(hook('session-start', project).stdout).not.toContain('installing')
   })
 
   test('stands aside for the repo’s own hook', () => {

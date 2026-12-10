@@ -18,7 +18,10 @@
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 srdtown_off guard-generated && exit 0
 
-FILE_PATH="$(srdtown_file_path)"
+if ! FILE_PATH="$(srdtown_file_path)"; then
+  echo '{"systemMessage":"srdtown guard-generated could not read this edit (it needs jq or bun on PATH), so generated files are not guarded."}'
+  exit 0
+fi
 [ -n "$FILE_PATH" ] || exit 0
 
 # The path inside the project, with one leading slash, so every pattern
