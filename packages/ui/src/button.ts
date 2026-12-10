@@ -2,6 +2,13 @@
 // `href`) inside, so it is focusable, keyboard-operable and announced as what
 // it is. It joins the form around it: `type="submit"` submits it and
 // `type="reset"` resets it.
+//
+// With `native`, the site's own <button> or <a> goes in the slot and stays
+// in the page: its semantics, form behaviour and event handlers are the
+// browser's, tests find it by role, and it works before script. The kit
+// lays it out and gives it the kit's look by variant and size; the site's own
+// rules for that element win over the kit's, so a site keeps its current look
+// by keeping its classes. A native toggle says `aria-pressed` itself.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -57,6 +64,64 @@ export class StButton extends StElement {
         border-color: var(--_brand);
         color: var(--_on-brand);
       }
+      /* Native: the site's element is the control. Laid out as if it stood
+         in the page itself, so the page's flex and grid rules still reach it. */
+      :host([native]) {
+        display: contents;
+      }
+      ::slotted(:is(button, a)) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--_space-2);
+        min-block-size: var(--_tap);
+        padding: 0 var(--_space-4);
+        border: var(--_border) solid var(--_line-strong);
+        border-radius: var(--_radius);
+        background: var(--_raised);
+        color: var(--_ink);
+        font: 600 var(--_text-md) / 1.2 var(--_font-body);
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          background var(--_motion),
+          border-color var(--_motion),
+          color var(--_motion);
+      }
+      ::slotted(:is(button, a):hover) {
+        border-color: var(--_ink-muted);
+      }
+      :host([size='sm']) ::slotted(:is(button, a)) {
+        min-block-size: 2rem;
+        padding: 0 var(--_space-3);
+        font-size: var(--_text-sm);
+      }
+      :host([variant='primary']) ::slotted(:is(button, a)) {
+        background: var(--_brand);
+        border-color: var(--_brand);
+        color: var(--_on-brand);
+      }
+      :host([variant='quiet']) ::slotted(:is(button, a)) {
+        background: transparent;
+        border-color: transparent;
+      }
+      :host([variant='quiet']) ::slotted(:is(button, a):hover) {
+        background: var(--_sunken);
+      }
+      :host([variant='danger']) ::slotted(:is(button, a)) {
+        background: var(--_danger);
+        border-color: var(--_danger);
+        color: var(--_on-danger);
+      }
+      ::slotted(button[aria-pressed='true']) {
+        background: var(--_brand);
+        border-color: var(--_brand);
+        color: var(--_on-brand);
+      }
+      ::slotted(:is(button:disabled, [aria-disabled='true'])) {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
       .spinner {
         inline-size: 1em;
         block-size: 1em;
@@ -91,7 +156,8 @@ export class StButton extends StElement {
     formDisabled: { state: true },
     busy: { type: Boolean, reflect: true },
     label: { type: String },
-    expanded: { type: Boolean }
+    expanded: { type: Boolean },
+    native: { type: Boolean, reflect: true }
   }
 
   declare variant: ButtonVariant
@@ -122,6 +188,13 @@ export class StButton extends StElement {
   /** Whether what this button opens is open; an <st-popover> sets it on its trigger. */
   declare expanded: boolean | undefined
 
+  /**
+   * The control is the site's own <button> or <a> in the slot; the kit gives
+   * it layout and look only. The other properties but `variant` and `size`
+   * are the native element's to say.
+   */
+  declare native: boolean
+
   readonly #internals: ElementInternals | undefined
 
   constructor() {
@@ -134,6 +207,7 @@ export class StButton extends StElement {
     this.busy = false
     this.toggle = false
     this.pressed = false
+    this.native = false
     this.#internals =
       typeof this.attachInternals === 'function' ? this.attachInternals() : undefined
   }
@@ -161,6 +235,7 @@ export class StButton extends StElement {
   }
 
   protected override render(): TemplateResult {
+    if (this.native) return html`<slot></slot>`
     const inner = html`${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}<slot></slot>`
     // A busy or disabled link renders as a button, so a press cannot follow it.
     if (this.href !== undefined && !this.#off && !this.busy) {

@@ -56,6 +56,7 @@ declare module 'svelte/elements' {
       readonly disabled?: boolean
       readonly busy?: boolean
       readonly label?: string
+      readonly native?: boolean
     }
     'st-field': Base & {
       readonly label?: string

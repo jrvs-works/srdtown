@@ -75,6 +75,16 @@ describe('controls', () => {
     expect(shadow(link).querySelector('a')?.getAttribute('href')).toBe('/callings/')
   })
 
+  test("a native st-button keeps the site's own button in the page and draws no second", async () => {
+    const host = await mount(
+      '<st-button native size="sm"><button type="submit">Save</button></st-button>'
+    )
+    expect(shadow(host).querySelector('button, a')).toBeNull()
+    expect(shadow(host).querySelector('slot')).not.toBeNull()
+    expect(host.querySelector('button')?.textContent).toBe('Save')
+    expect(host.hasAttribute('native')).toBe(true)
+  })
+
   test('st-button is a toggle only when toggle is set, and announces pressed', async () => {
     const plain = await mount('<st-button pressed>Save</st-button>')
     expect(shadow(plain).querySelector('button')?.hasAttribute('aria-pressed')).toBe(false)

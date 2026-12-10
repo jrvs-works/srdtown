@@ -16,6 +16,7 @@ export type ButtonProps = {
   readonly disabled?: boolean
   readonly busy?: boolean
   readonly label?: string
+  readonly native?: boolean
 }
 
 export const Button: VueWrapper<ButtonProps> = wrapVue<ButtonProps>('StButton', 'st-button', [
@@ -29,5 +30,6 @@ export const Button: VueWrapper<ButtonProps> = wrapVue<ButtonProps>('StButton', 
   'pressed',
   'disabled',
   'busy',
-  'label'
+  'label',
+  'native'
 ])
