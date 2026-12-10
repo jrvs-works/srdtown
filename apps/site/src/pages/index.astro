@@ -85,6 +85,7 @@ const map = layers.map(layer => ({
     <figure class="dress" aria-labelledby="dress-caption">
       <div class="picker">
         <Segmented id="theme-picker" label="Theme" value="sage" options={themes} />
+        <span id="theme-walk-wrap" hidden><Button id="theme-walk" size="sm" toggle pressed>Cycle</Button></span>
       </div>
       <div
         class="specimen-stage"
@@ -196,18 +197,18 @@ const map = layers.map(layer => ({
 </Base>
 
 <script>
-  // The specimen walks through the family's themes while it is on screen,
-  // until a reader picks one (or hovers or focuses it), and never under
-  // reduced motion. Without script it stays in Sage.
+  // The specimen walks through the family's themes while it is on screen.
+  // The Cycle button pauses and resumes it; picking a theme, or any tap or key
+  // inside, pauses it; hovering or focusing holds it. Under reduced motion it
+  // starts paused. Without script it stays in Sage and the button stays hidden.
   const picker = document.querySelector<HTMLElement & { value: string }>('#theme-picker')
+  const walk = document.querySelector<HTMLElement & { pressed: boolean }>('#theme-walk')
   const specimen = document.querySelector<HTMLElement>('#specimen')
   const dress = document.querySelector<HTMLElement>('.dress')
 
-  if (picker && specimen && dress) {
+  if (picker && walk && specimen && dress) {
     const themes = (specimen.dataset.themes ?? 'sage').split(' ')
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const state = { picked: false, held: false, seen: false }
-    const timer = window.setInterval(() => tick(), 3200)
+    const state = { held: false, seen: false, timer: 0 }
 
     const show = (theme: string): void => {
       specimen.dataset.theme = theme
@@ -215,22 +216,29 @@ const map = layers.map(layer => ({
     }
 
     const tick = (): void => {
-      if (state.picked || state.held || !state.seen || document.hidden || still.matches) return
+      if (state.held || !state.seen || document.hidden) return
       const next = themes[(themes.indexOf(specimen.dataset.theme ?? 'sage') + 1) % themes.length]
       if (next) show(next)
     }
 
-    const stop = (): void => {
-      state.picked = true
-      window.clearInterval(timer)
+    const play = (on: boolean): void => {
+      window.clearInterval(state.timer)
+      walk.pressed = on
+      if (on) state.timer = window.setInterval(tick, 3200)
     }
+
+    const wrap = document.getElementById('theme-walk-wrap')
+    if (wrap) wrap.hidden = false
+    walk.addEventListener('click', event => {
+      event.stopPropagation()
+      play(!walk.pressed)
+    })
     picker.addEventListener('change', () => {
-      stop()
+      play(false)
       show(picker.value)
     })
-    // A tap, a key or a click inside stops the walk for good.
-    dress.addEventListener('pointerdown', stop)
-    dress.addEventListener('keydown', stop)
+    specimen.addEventListener('pointerdown', () => play(false))
+    specimen.addEventListener('keydown', () => play(false))
     dress.addEventListener('pointerenter', () => {
       state.held = true
     })
@@ -246,7 +254,7 @@ const map = layers.map(layer => ({
     new IntersectionObserver(entries => {
       state.seen = entries.some(entry => entry.isIntersecting)
     }).observe(specimen)
-
+    play(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }
 
   // A package's card opens when the address names it: from a tile on the
@@ -269,6 +277,10 @@ const map = layers.map(layer => ({
   void customElements.whenDefined('st-entity-card').then(openFromHash)
   // The same tile twice changes no hash, so a tile opens its card itself too.
   for (const tile of document.querySelectorAll<HTMLAnchorElement>('[data-open]')) {
-    tile.addEventListener('click', () => openCard(tile.dataset.open ?? ''))
+    tile.addEventListener('click', event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return
+      openCard(tile.dataset.open ?? '')
+    })
   }
 </script>

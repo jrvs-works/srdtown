@@ -114,6 +114,8 @@
     gap: clamp(2rem, 5vw, 4rem);
     align-items: center;
     padding: clamp(1.5rem, 6vw, 4rem) 0 clamp(1.5rem, 5vw, 3rem);
+    overflow: clip;
+    overflow-clip-margin: 1rem;
   }
 
   @media (min-width: 62rem) {
@@ -135,14 +137,20 @@
     margin-block-end: 1.5rem;
   }
 
-  /* The specimen: live elements on a stage, with the next themes' grounds as
-     sheets behind it, so the stack reads as one kit in many dresses. */
+  /* The specimen: live elements on a stage, with two tilted sheets behind it
+     in the theme's brand and accent, so the stack reads as one kit in many
+     dresses. The hero clips the sheets a little past its edge, so a tilt never
+     widens the page. */
   .dress {
     margin: 0;
     min-inline-size: 0;
   }
 
   .picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
     margin-block-end: 1rem;
   }
 
@@ -260,11 +268,6 @@
       grid-template-columns: 12rem minmax(0, 1fr);
       align-items: center;
     }
-  }
-
-  .layer-head h3 {
-    margin: 0;
-    font-size: 1.1rem;
   }
 
   .layer-head span {
@@ -475,6 +478,11 @@
 
   section {
     padding: 1.5rem 0 2.5rem;
+  }
+
+  .layer-head h3 {
+    margin: 0;
+    font-size: 1.1rem;
   }
 
   section > h2 {
