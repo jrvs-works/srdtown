@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.11.0
+
+### Minor Changes
+
+- [#51](https://github.com/jrvs-works/srdtown/pull/51) [`a6e29ca`](https://github.com/jrvs-works/srdtown/commit/a6e29ca507d6c3c124e091400c27e7e240bb965d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-search`'s highlighted suggestion is also the `active` part (`::part(active)`), so a site can style the row Enter opens in its own look.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
