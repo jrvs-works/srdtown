@@ -110,8 +110,331 @@
   }
 
   .hero {
-    padding: clamp(2rem, 8vw, 5rem) 0 clamp(1.5rem, 5vw, 3rem);
-    max-width: 44rem;
+    display: grid;
+    gap: clamp(2rem, 5vw, 4rem);
+    align-items: center;
+    padding: clamp(1.5rem, 6vw, 4rem) 0 clamp(1.5rem, 5vw, 3rem);
+  }
+
+  @media (min-width: 62rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    }
+  }
+
+  .hero-copy {
+    max-width: 40rem;
+  }
+
+  .mark-under {
+    background: linear-gradient(var(--st-accent), var(--st-accent)) 0 92% / 100% 0.12em no-repeat;
+  }
+
+  .glance {
+    display: block;
+    margin-block-end: 1.5rem;
+  }
+
+  /* The specimen: live elements on a stage, with the next themes' grounds as
+     sheets behind it, so the stack reads as one kit in many dresses. */
+  .dress {
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  .picker {
+    margin-block-end: 1rem;
+  }
+
+  /* Six sites do not fit a phone's row: let the segments wrap. */
+  #theme-picker::part(group) {
+    flex-wrap: wrap;
+  }
+
+  .specimen-stage {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .specimen-stage::before,
+  .specimen-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-radius-lg);
+    box-shadow: var(--st-shadow);
+  }
+
+  .specimen-stage::before {
+    background: color-mix(in srgb, var(--st-brand) 70%, var(--st-ground));
+    rotate: 3.5deg;
+    translate: 0.6rem 0.4rem;
+  }
+
+  .specimen-stage::after {
+    background: color-mix(in srgb, var(--st-accent) 55%, var(--st-ground));
+    rotate: -2.5deg;
+    translate: -0.5rem 0.5rem;
+  }
+
+  /* A tall, narrow stage swings far for its angle: keep the sheets on a phone. */
+  @media (max-width: 40rem) {
+    .specimen-stage::before {
+      rotate: 1deg;
+      translate: 0.25rem 0.3rem;
+    }
+
+    .specimen-stage::after {
+      rotate: -0.8deg;
+      translate: -0.2rem 0.4rem;
+    }
+  }
+
+  .specimen {
+    overflow: hidden;
+    min-block-size: 25rem;
+    background: var(--st-ground);
+    color: var(--st-ink);
+    font-family: var(--st-font-body);
+    border: 1px solid var(--st-line-strong);
+    border-radius: var(--st-radius-lg);
+    box-shadow: var(--st-shadow);
+  }
+
+  .specimen-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 1rem;
+    background: var(--st-brand);
+    color: var(--st-on-brand);
+  }
+
+  .specimen-site {
+    font-family: var(--st-font-display);
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: -0.01em;
+  }
+
+  .specimen-note {
+    font-size: 0.8rem;
+    opacity: 0.85;
+  }
+
+  .specimen-body {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1rem;
+  }
+
+  .dress figcaption {
+    margin-block-start: 1.1rem;
+    color: var(--st-ink-subtle);
+    font-size: 0.9rem;
+  }
+
+  /* The map: three layers, each a row of package tiles. */
+  .layers {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .layer {
+    display: grid;
+    gap: 0.75rem 1.5rem;
+    padding: 1rem;
+    background: color-mix(in srgb, var(--st-raised) 70%, transparent);
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-radius-lg);
+  }
+
+  @media (min-width: 48rem) {
+    .layer {
+      grid-template-columns: 12rem minmax(0, 1fr);
+      align-items: center;
+    }
+  }
+
+  .layer-head h3 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .layer-head span {
+    color: var(--st-ink-subtle);
+    font-size: 0.875rem;
+  }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tile {
+    display: grid;
+    gap: 0.15rem;
+    block-size: 100%;
+    padding: 0.7rem 0.85rem;
+    background: var(--st-ground);
+    color: var(--st-ink);
+    border: 1px solid var(--st-line);
+    border-inline-start: 4px solid var(--st-brand);
+    border-radius: var(--st-radius);
+    text-decoration: none;
+    transition:
+      translate 160ms ease,
+      box-shadow 160ms ease,
+      border-color 160ms ease;
+  }
+
+  .tile:hover {
+    translate: 0 -2px;
+    border-color: var(--st-line-strong);
+    border-inline-start-color: var(--st-accent);
+    box-shadow: var(--st-shadow);
+  }
+
+  .tile-name {
+    font-family: var(--st-font-mono);
+    font-weight: 600;
+  }
+
+  .tile-name::before {
+    content: "@srdtown/";
+    color: var(--st-ink-subtle);
+    font-weight: 400;
+  }
+
+  .tile-does {
+    color: var(--st-ink-muted);
+    font-size: 0.875rem;
+  }
+
+  /* The family: each site's tile wears that site's theme (themes.css). */
+  .family {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site {
+    display: grid;
+    align-content: space-between;
+    gap: 2.25rem;
+    block-size: 100%;
+    padding: 1.1rem;
+    background: var(--st-ground);
+    color: var(--st-ink);
+    font-family: var(--st-font-body);
+    border: 1px solid var(--st-line-strong);
+    border-radius: var(--st-radius-lg);
+    text-decoration: none;
+    transition:
+      translate 200ms ease,
+      rotate 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .site:hover {
+    translate: 0 -4px;
+    rotate: -1deg;
+    box-shadow: var(--st-shadow);
+  }
+
+  .site-name {
+    font-family: var(--st-font-display);
+    font-weight: 700;
+    font-size: clamp(1.15rem, 3.5vw, 1.4rem);
+    overflow-wrap: anywhere;
+    line-height: 1.1;
+  }
+
+  .site-uses {
+    color: var(--st-ink-muted);
+    font-size: 0.9rem;
+  }
+
+  .swatches {
+    display: flex;
+    gap: 0.3rem;
+  }
+
+  .swatches i {
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+    border-radius: 50%;
+    border: 1px solid var(--st-line);
+  }
+
+  .swatches i:nth-child(1) {
+    background: var(--st-brand);
+  }
+
+  .swatches i:nth-child(2) {
+    background: var(--st-accent);
+  }
+
+  .swatches i:nth-child(3) {
+    background: var(--st-raised);
+  }
+
+  .swatches i:nth-child(4) {
+    background: var(--st-ink);
+  }
+
+  /* Things rise into place as they scroll in, where the browser can tie
+     an animation to scrolling and the reader has not asked for less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .reveal {
+        animation: rise linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 70%;
+      }
+    }
+
+    .specimen-stage::before,
+    .specimen-stage::after {
+      animation: fan 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    .mark-under {
+      animation: underline 900ms 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 1.5rem;
+    }
+  }
+
+  @keyframes fan {
+    from {
+      rotate: 0deg;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes underline {
+    from {
+      background-size: 0% 0.12em;
+    }
   }
 
   h1,

@@ -24,7 +24,8 @@ const { title, description = SITE_DESCRIPTION } = Astro.props
 const pageTitle = title === undefined ? 'SrdTown · srd.town' : `${title} · SrdTown`
 const path = Astro.url.pathname
 const nav = [
-  { href: '#packages', label: 'Packages' },
+  { href: '#map', label: 'Packages' },
+  { href: '#family', label: 'Built on it' },
   { href: '#ui', label: 'UI' },
   { href: repo, label: 'GitHub' }
 ]

@@ -1,13 +1,33 @@
 ---
-// srd.town is one page: what SrdTown is, every package (its README opens in
-// place), and the UI kit as an embedded Storybook.
+// srd.town is one page: what SrdTown is, a live specimen that wears every
+// family site's theme, where each package runs, every package (its README
+// opens in place), the sites on the kit, and the UI kit as an embedded Storybook.
+import '@fontsource/barlow/latin-400.css'
+import '@fontsource/barlow/latin-600.css'
+import '@fontsource/barlow-semi-condensed/latin-700.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/league-spartan/latin-700.css'
+import '@fontsource/montserrat/latin-400.css'
+import '@fontsource/montserrat/latin-600.css'
+import '@fontsource/schibsted-grotesk/latin-700.css'
+import '@fontsource/hanken-grotesk/latin-400.css'
+import '@fontsource/hanken-grotesk/latin-600.css'
+import '@fontsource/gabarito/latin-400.css'
+import '@fontsource/gabarito/latin-700.css'
+import '../styles/themes.css'
+import Roller from '@randsum/ui/astro/roller'
 import Button from '@srdtown/ui/astro/button'
+import Citation from '@srdtown/ui/astro/citation'
 import Cluster from '@srdtown/ui/astro/cluster'
 import EntityCard from '@srdtown/ui/astro/entity-card'
+import Note from '@srdtown/ui/astro/note'
 import Prose from '@srdtown/ui/astro/prose'
+import Segmented from '@srdtown/ui/astro/segmented'
 import Stack from '@srdtown/ui/astro/stack'
+import StatBlock from '@srdtown/ui/astro/stat-block'
 import { marked } from 'marked'
 import Base from '../layouts/Base.astro'
+import { family, layers, placements } from '../data/family'
 import { packages, repo } from '../data/packages'
 
 // Each README's own title is the card's name, so it starts at its first paragraph.
@@ -17,20 +37,109 @@ const docs = await Promise.all(
     html: await marked.parse(pkg.readme.replace(/^# .*\n/, ''), { gfm: true })
   }))
 )
+
+const version = packages[0]?.version ?? ''
+const glance = [
+  { label: 'Packages', value: packages.length },
+  { label: 'Version', value: version },
+  { label: 'Games in it', value: 0 }
+]
+
+const themes = [
+  { value: 'sage', label: 'Sage' },
+  ...family.map(site => ({ value: site.theme, label: site.name.replace(/\.(io|town)$/, '') }))
+]
+
+// The invented game the specimen shows: SrdTown ships no game text.
+const keeper = [
+  { label: 'Grit', value: 3 },
+  { label: 'Wick', value: 2 },
+  { label: 'Ward', value: '+1' },
+  { label: 'Oil', value: 6 }
+]
+
+const map = layers.map(layer => ({
+  ...layer,
+  packages: packages
+    .map(pkg => ({ pkg, place: placements[pkg.slug] ?? { layer: 'under', does: pkg.description } }))
+    .filter(({ place }) => place.layer === layer.id)
+}))
 ---
 
 <Base>
   <section class="hero" aria-labelledby="title">
-    <h1 id="title">The kit behind the SRD sites.</h1>
-    <p class="lede">
-      What every rules site in the family shares, as small npm packages: citations and slugs, the
-      checks a dataset passes, the server on Cloudflare Workers, the Discord bot, and one UI kit
-      that each site dresses in its own theme. No game ships in it.
-    </p>
-    <Cluster gap={3} align="center">
-      <pre class="install"><code>bun add @srdtown/core @srdtown/ui</code></pre>
-      <Button variant="primary" href={repo}>Source on GitHub</Button>
-    </Cluster>
+    <div class="hero-copy">
+      <h1 id="title">The kit behind the <span class="mark-under">SRD sites.</span></h1>
+      <p class="lede">
+        What every rules site in the family shares, as small npm packages: citations and slugs, the
+        checks a dataset passes, the server on Cloudflare Workers, the Discord bot, and one UI kit
+        that each site dresses in its own theme. No game ships in it.
+      </p>
+      <StatBlock class="glance" inline label="SrdTown at a glance" stats={glance} />
+      <Cluster gap={3} align="center">
+        <pre class="install"><code>bun add @srdtown/core @srdtown/ui</code></pre>
+        <Button variant="primary" href={repo}>Source on GitHub</Button>
+      </Cluster>
+    </div>
+
+    <figure class="dress" aria-labelledby="dress-caption">
+      <div class="picker">
+        <Segmented id="theme-picker" label="Theme" value="sage" options={themes} />
+      </div>
+      <div
+        class="specimen-stage"
+        id="specimen"
+        data-theme="sage"
+        data-themes={themes.map(theme => theme.value).join(' ')}>
+        <div class="specimen">
+          <div class="specimen-bar">
+            <span class="specimen-site">Lanternfall SRD</span>
+            <span class="specimen-note">an invented game</span>
+          </div>
+          <div class="specimen-body">
+            <EntityCard name="Lantern Keeper" kicker="Calling" open>
+              <Citation slot="meta" book="Lanternfall SRD" page={12} />
+              <Stack gap={3}>
+                <StatBlock label="Lantern Keeper" stats={keeper} />
+                <Prose>
+                  <p>Keepers carry the last light. Once a scene, spend one Oil to push the dark back a step.</p>
+                </Prose>
+                <Note tone="errata">Oil now refills at a long rest, not a short one.</Note>
+              </Stack>
+            </EntityCard>
+            <Roller size="mini" notation="2d6+1" history={false} />
+          </div>
+        </div>
+      </div>
+      <figcaption id="dress-caption">
+        Live elements, not a picture. Pick a site: only its <code>--st-*</code> roles change.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="map" aria-labelledby="map-h">
+    <h2 id="map-h">Where each package runs</h2>
+    <p>A site takes the layers it needs. Pick one to read its docs.</p>
+    <ol class="layers">
+      {map.map(layer => (
+        <li class="layer reveal">
+          <div class="layer-head">
+            <h3>{layer.name}</h3>
+            <span>{layer.where}</span>
+          </div>
+          <ul class="tiles">
+            {layer.packages.map(({ pkg, place }) => (
+              <li>
+                <a class="tile" href={`#pkg-${pkg.slug}`} data-open={`pkg-${pkg.slug}`}>
+                  <span class="tile-name">{pkg.slug}</span>
+                  <span class="tile-does">{place.does}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
   </section>
 
   <section id="packages" aria-labelledby="packages-h">
@@ -38,7 +147,7 @@ const docs = await Promise.all(
     <p>One repository and one version for all of them, MIT, under @srdtown. Open one to read its docs.</p>
     <Stack gap={2}>
       {docs.map(({ pkg, html }) => (
-        <EntityCard name={pkg.name} kicker={pkg.description}>
+        <EntityCard id={`pkg-${pkg.slug}`} class="reveal" name={pkg.name} kicker={pkg.description}>
           <span slot="meta" class="version">{pkg.version}</span>
           <Stack gap={4}>
             <pre class="install"><code>bun add {pkg.name}</code></pre>
@@ -55,6 +164,22 @@ const docs = await Promise.all(
     </Stack>
   </section>
 
+  <section id="family" aria-labelledby="family-h">
+    <h2 id="family-h">Built on it</h2>
+    <p>Each wears the same elements in its own colours and type.</p>
+    <ul class="family">
+      {family.map(site => (
+        <li class="reveal">
+          <a class="site" href={site.href} data-theme={site.theme}>
+            <span class="site-name">{site.name}</span>
+            <span class="site-uses">{site.uses}</span>
+            <span class="swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
   <section id="ui" aria-labelledby="ui-h">
     <h2 id="ui-h">UI</h2>
     <p>
@@ -62,10 +187,65 @@ const docs = await Promise.all(
       the --st-* roles to its own theme; these stories wear srd.town's Sage, day or night.
     </p>
     <iframe
-      class="storybook"
+      class="storybook reveal"
       src="/storybook/?path=/story/reference--entity-card"
       title="@srdtown/ui Storybook"
       loading="lazy"></iframe>
     <p><a href="/storybook/">Open the Storybook on its own</a></p>
   </section>
 </Base>
+
+<script>
+  // The specimen walks through the family's themes while it is on screen,
+  // until a reader picks one (or hovers or focuses it), and never under
+  // reduced motion. Without script it stays in Sage.
+  const picker = document.querySelector<HTMLElement & { value: string }>('#theme-picker')
+  const specimen = document.querySelector<HTMLElement>('#specimen')
+  const dress = document.querySelector<HTMLElement>('.dress')
+
+  if (picker && specimen && dress) {
+    const themes = (specimen.dataset.themes ?? 'sage').split(' ')
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const state = { picked: false, held: false, seen: false }
+
+    const show = (theme: string): void => {
+      specimen.dataset.theme = theme
+      if (picker.value !== theme) picker.value = theme
+    }
+
+    const tick = (): void => {
+      if (state.picked || state.held || !state.seen || document.hidden || still.matches) return
+      const next = themes[(themes.indexOf(specimen.dataset.theme ?? 'sage') + 1) % themes.length]
+      if (next) show(next)
+    }
+
+    picker.addEventListener('change', () => {
+      state.picked = true
+      show(picker.value)
+    })
+    dress.addEventListener('pointerenter', () => {
+      state.held = true
+    })
+    dress.addEventListener('pointerleave', () => {
+      state.held = false
+    })
+    dress.addEventListener('focusin', () => {
+      state.held = true
+    })
+    dress.addEventListener('focusout', () => {
+      state.held = false
+    })
+    new IntersectionObserver(entries => {
+      state.seen = entries.some(entry => entry.isIntersecting)
+    }).observe(specimen)
+    window.setInterval(tick, 3200)
+  }
+
+  // A tile on the map opens its package's card before the page lands on it.
+  for (const tile of document.querySelectorAll<HTMLAnchorElement>('[data-open]')) {
+    tile.addEventListener('click', () => {
+      const card = document.getElementById(tile.dataset.open ?? '') as (HTMLElement & { open?: boolean }) | null
+      if (card) card.open = true
+    })
+  }
+</script>

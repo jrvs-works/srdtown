@@ -1,0 +1,188 @@
+/*
+ * The family's themes, as other sites set the kit's --st-* roles: each
+ * [data-theme] restyles every @srdtown/ui (and @randsum/ui) element inside it,
+ * and nothing else. The values are read from each live site's own role block.
+ * `sage` sets nothing, so it is srd.town's own Sage, day or night.
+ *
+ * The colour roles are registered so a change of theme cross-fades instead of
+ * snapping. Registered properties still inherit into each element's shadow root.
+ */
+@property --st-ground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c5d1b8;
+}
+@property --st-raised {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d6dfcb;
+}
+@property --st-sunken {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b9c6ab;
+}
+@property --st-line {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #93a385;
+}
+@property --st-line-strong {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6f8063;
+}
+@property --st-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #18231a;
+}
+@property --st-ink-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #33402f;
+}
+@property --st-ink-subtle {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #45533f;
+}
+@property --st-brand {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2f5d46;
+}
+@property --st-on-brand {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f3f6ef;
+}
+@property --st-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b8361f;
+}
+
+[data-theme] {
+  transition-property:
+    --st-ground, --st-raised, --st-sunken, --st-line, --st-line-strong, --st-ink, --st-ink-muted,
+    --st-ink-subtle, --st-brand, --st-on-brand, --st-accent;
+  transition-duration: 600ms;
+  transition-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme] {
+    transition-duration: 0ms;
+  }
+}
+
+/* SalvageUnion.io: the Workshop Manual. Paper and ink, rust, Barlow. */
+[data-theme="salvage"] {
+  color-scheme: light;
+  --st-ground: #efece6;
+  --st-raised: #fbfaf7;
+  --st-sunken: #e4ddd0;
+  --st-line: #d4cdc5;
+  --st-line-strong: #a9a39c;
+  --st-ink: #282019;
+  --st-ink-muted: #463d31;
+  --st-ink-subtle: #6b6257;
+  --st-brand: #a85222;
+  --st-on-brand: #fbfaf7;
+  --st-accent: #ef894f;
+  --st-focus: #a85222;
+  --st-font-body: "Barlow", system-ui, sans-serif;
+  --st-font-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --st-radius: 2px;
+  --st-radius-lg: 4px;
+  --st-texture: none;
+}
+
+/* Duality.town: parchment, plum and gold, League Spartan over Montserrat. */
+[data-theme="duality"] {
+  color-scheme: light;
+  --st-ground: #efe6d1;
+  --st-raised: #fffdf8;
+  --st-sunken: #eae2d0;
+  --st-line: #ddd3bd;
+  --st-line-strong: #b9ab8c;
+  --st-ink: #241a33;
+  --st-ink-muted: #3d3350;
+  --st-ink-subtle: #5e5470;
+  --st-brand: #2e2147;
+  --st-on-brand: #fffdf8;
+  --st-accent: #e8c36a;
+  --st-focus: #0f6b70;
+  --st-font-body: "Montserrat", system-ui, sans-serif;
+  --st-font-display: "League Spartan", sans-serif;
+  --st-radius: 4px;
+  --st-radius-lg: 8px;
+  --st-texture: none;
+}
+
+/* Kith.town: Lantern. Warm dark, ember orange, Schibsted over Hanken Grotesk. */
+[data-theme="kith"] {
+  color-scheme: dark;
+  --st-ground: #211d1b;
+  --st-raised: #2a2522;
+  --st-sunken: #181513;
+  --st-line: #4a403a;
+  --st-line-strong: #8f8177;
+  --st-ink: #f4eee8;
+  --st-ink-muted: #c4b8ad;
+  --st-ink-subtle: #c4b8ad;
+  --st-brand: #ff8a4c;
+  --st-on-brand: #1c1714;
+  --st-accent: #e2c48e;
+  --st-focus: #ff8a4c;
+  --st-font-body: "Hanken Grotesk", system-ui, sans-serif;
+  --st-font-display: "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif;
+  --st-radius: 8px;
+  --st-radius-lg: 10px;
+  --st-texture: none;
+}
+
+/* Vellum: night and signal yellow, square plates, Barlow Condensed. */
+[data-theme="vellum"] {
+  color-scheme: dark;
+  --st-ground: #0d1016;
+  --st-raised: #202736;
+  --st-sunken: #171c26;
+  --st-line: #2a3242;
+  --st-line-strong: #9aa4b5;
+  --st-ink: #f5f7fa;
+  --st-ink-muted: #c9d0db;
+  --st-ink-subtle: #9aa4b5;
+  --st-brand: #ffc83d;
+  --st-on-brand: #0d1016;
+  --st-accent: #ff6b5b;
+  --st-focus: #ffc83d;
+  --st-font-body: "Barlow", system-ui, sans-serif;
+  --st-font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --st-radius: 0px;
+  --st-radius-lg: 0px;
+  --st-texture: none;
+}
+
+/* RANDSUM: near-black, one red, Gabarito. */
+[data-theme="randsum"] {
+  color-scheme: dark;
+  --st-ground: #0f0f11;
+  --st-raised: #1a1a1d;
+  --st-sunken: #141416;
+  --st-line: #2a2a2e;
+  --st-line-strong: #55555c;
+  --st-ink: #f2f2f3;
+  --st-ink-muted: #c8c8cc;
+  --st-ink-subtle: #a3a3aa;
+  --st-brand: #ee6666;
+  --st-on-brand: #0f0f11;
+  --st-accent: #ee6666;
+  --st-focus: #ee6666;
+  --st-font-body: "Gabarito", system-ui, sans-serif;
+  --st-font-display: "Gabarito", system-ui, sans-serif;
+  --st-radius: 8px;
+  --st-radius-lg: 12px;
+  --st-texture: none;
+}
