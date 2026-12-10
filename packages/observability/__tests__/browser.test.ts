@@ -482,9 +482,19 @@ describe('installChunkRecovery', () => {
     expect(storage.getItem('chunk-reload-at')).toBe('1060000')
   })
 
-  test('still recovers when sessionStorage throws on every access', () => {
+  test('never reloads when sessionStorage throws, since nothing could stop a loop', () => {
     const { target, teardown, reloads } = setup({ storage: hostileStorage() })
     expect(() => firePreloadError(target)).not.toThrow()
+    teardown()
+
+    expect(reloads()).toBe(0)
+  })
+
+  test('a stored time in the future (the clock moved back) is no recent reload', () => {
+    const storage = fakeStorage()
+    storage.setItem('chunk-reload-at', String(9_000_000))
+    const { target, teardown, reloads } = setup({ storage, now: () => 1_000_000 })
+    firePreloadError(target)
     teardown()
 
     expect(reloads()).toBe(1)

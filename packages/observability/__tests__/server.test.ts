@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import { handleErrorReport, reportError } from '../src/server'
+import { bareUrls, handleErrorReport, reportError } from '../src/server'
 
 /**
  * Workers Issues records what a Worker logs with `console.error`, so what these
@@ -207,5 +207,34 @@ describe('handleErrorReport', () => {
     expect(error.name).toBe('Error')
     expect(error.message).toBe('m')
     expect(context.tags).toEqual({ ok: 'yes' })
+  })
+})
+
+describe('bareUrls', () => {
+  test('takes the query and hash off each URL, keeping a frame position', () => {
+    expect(bareUrls('global code@https://site.example/play?invite=abc#token:1:16')).toBe(
+      'global code@https://site.example/play:1:16'
+    )
+    expect(
+      bareUrls('at f (https://site.example/a.js?v=2:3:4)\nat g (https://site.example/b.js:5:6)')
+    ).toBe('at f (https://site.example/a.js:3:4)\nat g (https://site.example/b.js:5:6)')
+    expect(bareUrls('failed to load https://site.example/x?token=1 then')).toBe(
+      'failed to load https://site.example/x then'
+    )
+  })
+
+  test('a posted stack and message come out bare', async () => {
+    await handleErrorReport(
+      post(
+        JSON.stringify({
+          message: 'at https://site.example/?a=1',
+          stack: 'f@https://site.example/p#t:1:2'
+        })
+      ),
+      { app: 'srd' }
+    )
+    const [error] = logged.at(-1) as [Error]
+    expect(error.message).toBe('at https://site.example/')
+    expect(error.stack).toBe('f@https://site.example/p:1:2')
   })
 })

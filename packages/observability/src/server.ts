@@ -87,6 +87,17 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
+/**
+ * `text` with the query and hash taken off every URL in it, a stack frame's
+ * `:line:column` kept: a page's query or hash can carry an invite or a token.
+ */
+export function bareUrls(text: string): string {
+  return text.replace(
+    /([a-z][a-z0-9+.-]*:\/\/[^\s)?#]*)[?#][^\s)]*?((?::\d+){1,2})?(?=[\s)]|$)/gi,
+    (_, url: string, position: string | undefined) => `${url}${position ?? ''}`
+  )
+}
+
 /** The page without its query or hash, whatever the browser sent. */
 function bareUrl(value: unknown): string | undefined {
   return optionalString(value)?.replace(/[?#].*$/, '')
@@ -100,8 +111,8 @@ export function parseErrorReport(value: unknown): ErrorReport | null {
     : []
   return {
     name: optionalString(value.name) ?? 'Error',
-    message: value.message,
-    stack: optionalString(value.stack),
+    message: bareUrls(value.message),
+    stack: optionalString(value.stack) && bareUrls(optionalString(value.stack) ?? ''),
     url: bareUrl(value.url),
     release: optionalString(value.release),
     context: isRecord(value.context) ? value.context : undefined,

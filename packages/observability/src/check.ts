@@ -35,6 +35,12 @@ export function wranglerProblems(app: string, config: WranglerObservability): st
   return problems
 }
 
+/** Where the browser looks when a directive is missing, in order. */
+const FALLBACKS: Readonly<Record<string, readonly string[]>> = {
+  'script-src-elem': ['script-src', 'default-src'],
+  'script-src-attr': ['script-src', 'default-src']
+}
+
 /**
  * The source list of a policy's `name` directive, or `null` when it has none.
  * Directive names are case-insensitive; a fetch directive the policy leaves
@@ -44,9 +50,13 @@ export function cspDirective(policy: string, name: string): string[] | null {
   const directives = policy.split(';').map(part => part.trim().split(/\s+/))
   const named = (wanted: string) =>
     directives.find(([directiveName]) => directiveName?.toLowerCase() === wanted)
-  const directive =
-    named(name.toLowerCase()) ?? (name.endsWith('-src') ? named('default-src') : undefined)
-  return directive ? directive.slice(1) : null
+  const wanted = name.toLowerCase()
+  const chain = FALLBACKS[wanted] ?? (wanted.endsWith('-src') ? ['default-src'] : [])
+  for (const candidate of [wanted, ...chain]) {
+    const directive = named(candidate)
+    if (directive) return directive.slice(1)
+  }
+  return null
 }
 
 /**
@@ -54,7 +64,8 @@ export function cspDirective(policy: string, name: string): string[] | null {
  * each: the edge-injected beacon loads from the first and posts to the second.
  */
 export const WEB_ANALYTICS_SOURCES: readonly (readonly [string, string])[] = [
-  ['script-src', 'https://static.cloudflareinsights.com'],
+  // A `<script>` element: `script-src-elem`, else `script-src`, else `default-src`.
+  ['script-src-elem', 'https://static.cloudflareinsights.com'],
   ['connect-src', 'https://cloudflareinsights.com']
 ]
 
@@ -65,7 +76,7 @@ export interface CspOptions {
 
 /**
  * Problems with a `_headers` file's Content-Security-Policy: its `connect-src`
- * must allow `'self'`, where reports post, and (unless turned off) admit the
+ * must name `'self'` (where reports post; the check asks for the keyword itself), and (unless turned off) admit the
  * Web Analytics beacon, which the edge injects so nothing in the source names it.
  */
 export function cspProblems(path: string, headers: string, options: CspOptions = {}): string[] {

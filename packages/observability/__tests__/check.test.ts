@@ -43,6 +43,13 @@ describe('cspProblems', () => {
     expect(cspProblems('_headers', headers)).toEqual([])
   })
 
+  test('a script-src-elem that leaves the beacon out is caught', () => {
+    const headers = GOOD.replace('connect-src', "script-src-elem 'self'; connect-src")
+    expect(cspProblems('_headers', headers)).toEqual([
+      '_headers: CSP script-src-elem does not allow https://static.cloudflareinsights.com, so Web Analytics records nothing'
+    ])
+  })
+
   test('every policy in the file is checked, not only the first', () => {
     const headers = `${GOOD}\n/app/*\n  Content-Security-Policy: connect-src https://a.test`
     expect(cspProblems('_headers', headers)).toContain(

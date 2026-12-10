@@ -1,5 +1,6 @@
 export type { ErrorReport, ErrorReportOptions, RateLimiter } from './server'
 export {
+  bareUrls,
   ERROR_REPORT_PATH,
   handleErrorReport,
   headlineOf,

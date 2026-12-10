@@ -22,7 +22,7 @@
  */
 
 import type { ErrorReport } from './server'
-import { ERROR_REPORT_PATH } from './server'
+import { bareUrls, ERROR_REPORT_PATH } from './server'
 
 export type { ErrorReport }
 export { ERROR_REPORT_PATH }
@@ -174,7 +174,13 @@ const BROWSER_NOISE = [
  * wallet extension's injected script failing to reach its background page
  * (`Failed to connect to MetaMask`) is the common one. Not the app's to fix.
  */
-const EXTENSION_SCHEMES = ['chrome-extension://', 'moz-extension://', 'safari-web-extension://']
+const EXTENSION_SCHEMES = [
+  'chrome-extension://',
+  'moz-extension://',
+  'safari-web-extension://',
+  // Safari masks an extension's script URLs as this.
+  'webkit-masked-url://'
+]
 
 /**
  * Whether a stack is wholly an extension's: it names an extension script and
@@ -218,8 +224,17 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}…` : text
 }
 
-/** Name, message and stack of anything thrown, an `Error` or not. */
+/** Name, message and stack of anything thrown, an `Error` or not, with every URL in them bare. */
 function describe(error: unknown): Pick<ErrorReport, 'name' | 'message' | 'stack'> {
+  const described = describeRaw(error)
+  return {
+    name: described.name,
+    message: bareUrls(described.message),
+    stack: described.stack === undefined ? undefined : bareUrls(described.stack)
+  }
+}
+
+function describeRaw(error: unknown): Pick<ErrorReport, 'name' | 'message' | 'stack'> {
   if (error instanceof Error) {
     return {
       name: error.name || 'Error',
@@ -321,17 +336,16 @@ export interface ChunkRecoveryDeps {
 }
 
 /**
- * sessionStorage throws rather than degrading in some privacy modes. Recovery
- * must not depend on it, so both accessors fail soft: a failed read means "no
- * cooldown recorded", which errs toward reloading.
+ * sessionStorage throws rather than degrading in some privacy modes. A failed
+ * read is `null`: no cooldown can be known, so recovery must not reload, or a
+ * chunk that stays missing would reload the tab forever.
  */
-function readLastReloadAt(storage: Storage | undefined): number {
-  if (!storage) return 0
+function readLastReloadAt(storage: Storage | undefined): number | null {
+  if (!storage) return null
   try {
     return Number(storage.getItem(CHUNK_RELOAD_KEY)) || 0
   } catch {
-    // Storage denied: no record of a recent reload, so recovery may reload.
-    return 0
+    return null
   }
 }
 
@@ -344,12 +358,14 @@ function sessionStorageOrNone(): Storage | undefined {
   }
 }
 
-function writeLastReloadAt(storage: Storage | undefined, at: number): void {
-  if (!storage) return
+/** Whether the reload's time was recorded: without it there is no loop guard, so no reload. */
+function writeLastReloadAt(storage: Storage | undefined, at: number): boolean {
+  if (!storage) return false
   try {
     storage.setItem(CHUNK_RELOAD_KEY, String(at))
+    return true
   } catch {
-    // Non-fatal: we lose the loop guard, not the recovery.
+    return false
   }
 }
 
@@ -433,7 +449,7 @@ export function createBrowserObservability(
         captureException(
           // Never the violation's `sample`: it is the start of the string the sink was fed,
           // which can be what a player wrote.
-          `${violation.effectiveDirective} ${violation.sourceFile}:${violation.lineNumber}`,
+          `${violation.effectiveDirective} ${bare(violation.sourceFile)}:${violation.lineNumber}`,
           undefined,
           { fingerprint: ['trusted-types-report'], tags: { handler: 'securitypolicyviolation' } }
         )
@@ -447,6 +463,7 @@ export function createBrowserObservability(
         target.removeEventListener('securitypolicyviolation', onViolation)
         endpoint = null
         sent = 0
+        reloadScheduled = false
       }
     },
     captureException,
@@ -469,8 +486,11 @@ export function createBrowserObservability(
         }
         const error = (event as PreloadErrorEvent).payload ?? event
         const at = now()
-        const since = at - readLastReloadAt(storage)
-        const willReload = since >= RELOAD_COOLDOWN_MS
+        const last = readLastReloadAt(storage)
+        const since = last === null ? null : at - last
+        // A stored time in the future (the clock moved back) is no recent reload.
+        const cooled = since !== null && (since < 0 || since >= RELOAD_COOLDOWN_MS)
+        const willReload = cooled && writeLastReloadAt(storage, at)
 
         // Reported either way: a failure that reloads is invisible to the user
         // and would otherwise be invisible to us too. A fixed fingerprint,
@@ -487,7 +507,6 @@ export function createBrowserObservability(
         if (!willReload) return
 
         reloadScheduled = true
-        writeLastReloadAt(storage, at)
         // Suppress Vite's rethrow — this is being handled by reloading.
         event.preventDefault()
         reload()
