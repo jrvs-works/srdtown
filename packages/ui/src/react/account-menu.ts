@@ -13,6 +13,10 @@ export interface AccountMenuProps {
   readonly unavailable?: boolean
   readonly unavailableLabel?: string
   readonly open?: boolean
+  /** Before sign-out POSTs; cancel it to sign out yourself and stay on the page. */
+  readonly onStSignOut?: (event: CustomEvent<Record<string, never>>) => void
 }
 
-export const AccountMenu: Wrapper<AccountMenuProps> = wrap<AccountMenuProps>('st-account-menu')
+export const AccountMenu: Wrapper<AccountMenuProps> = wrap<AccountMenuProps>('st-account-menu', {
+  onStSignOut: 'st-sign-out'
+})

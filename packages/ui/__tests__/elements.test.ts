@@ -597,6 +597,25 @@ describe('account, app and footer', () => {
     expect(shadow(signedIn).querySelector('form')?.getAttribute('action')).toBe('/auth/sign-out')
   })
 
+  test('st-account-menu takes its sign-in words from a slot, and a cancelled st-sign-out keeps the form', async () => {
+    const out = await mount(
+      '<st-account-menu><span slot="sign-in">Sign in <b>with Discord</b></span></st-account-menu>'
+    )
+    expect(shadow(out).querySelector('a slot[name="sign-in"]')).not.toBeNull()
+    const signedIn = await mount<LitElement & { open: boolean }>(
+      '<st-account-menu name="Rook" avatar="/a.png" open></st-account-menu>'
+    )
+    expect(shadow(signedIn).querySelector('[part="avatar"]')).not.toBeNull()
+    expect(shadow(signedIn).querySelector('[part="name"]')?.textContent).toBe('Rook')
+    signedIn.addEventListener('st-sign-out', event => event.preventDefault())
+    const form = shadow(signedIn).querySelector('form') as HTMLFormElement
+    const submit = new Event('submit', { cancelable: true })
+    form.dispatchEvent(submit)
+    expect(submit.defaultPrevented).toBe(true)
+    await signedIn.updateComplete
+    expect(signedIn.open).toBe(false)
+  })
+
   test('st-offline-banner shows only while offline', async () => {
     const banner = await mount('<st-offline-banner></st-offline-banner>')
     expect(shadow(banner).querySelector('[role="status"]')?.hasAttribute('hidden')).toBe(
