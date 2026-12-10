@@ -1,5 +1,12 @@
 # @srdtown/api
 
+## 0.8.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.8.0
+
 ## 0.7.1
 
 ### Patch Changes

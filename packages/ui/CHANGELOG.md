@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.8.0
+
+### Minor Changes
+
+- [#42](https://github.com/jrvs-works/srdtown/pull/42) [`291dae3`](https://github.com/jrvs-works/srdtown/commit/291dae3752952e3556494b16cce8015adc8bc77c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-switch`'s `change` is cancelable: `preventDefault()` puts the switch back, so a page can wait for a save before showing the new state. A listener higher up that already called `preventDefault()` on a bubbling `change` now puts the switch back too. Its thumb is a part (`::part(thumb)`).
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.8.0
+
 ## 0.7.1
 
 ### Patch Changes
