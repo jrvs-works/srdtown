@@ -1,0 +1,178 @@
+/**
+ * The dataset API: every collection of an SRD site as static JSON files at a
+ * versioned address, `/api/v<N>/`, with a written promise that within a
+ * version a change only ever adds. Four kinds of file:
+ *
+ *   - `index.json`: the manifest, every collection with its URLs, item count
+ *     and a SHA-256 of its data, so a consumer sees what changed without
+ *     downloading it.
+ *   - `<collection>.json`: every entity of a collection.
+ *   - `<collection>.schema.json`: its JSON Schema, with `$id` naming this URL.
+ *   - `<collection>/<slug>.json`: one entity (not for a data-only collection).
+ *
+ * Everything here builds file bodies; the site's framework serves them.
+ */
+
+import { isSlug } from '@srdtown/core'
+
+/** The tree's root path for a major version: `/api/v1`. */
+export function datasetPath(version: number): string {
+  if (!Number.isInteger(version) || version < 1) throw new RangeError(`API version ${version}`)
+  return `/api/v${version}`
+}
+
+export interface DatasetUrls {
+  root: string
+  index: string
+  data(collection: string): string
+  schema(collection: string): string
+  item(collection: string, slug: string): string
+}
+
+function checkedSlug(kind: string, value: string): string {
+  if (!isSlug(value)) throw new TypeError(`${kind} "${value}" is not a slug`)
+  return value
+}
+
+/**
+ * Absolute URLs under a site's tree; with `edition` (`2.0a`), under that
+ * edition's folder, `/api/v1/2.0a/`, for a site that serves each edition.
+ */
+export function datasetUrls(site: string, version: number, edition?: string): DatasetUrls {
+  if (edition !== undefined && !/^[0-9A-Za-z][0-9A-Za-z.-]*$/.test(edition))
+    throw new TypeError(`Edition "${edition}" cannot name a folder`)
+  const root = `${site.replace(/\/$/, '')}${datasetPath(version)}${edition ? `/${edition}` : ''}`
+  return {
+    root,
+    index: `${root}/index.json`,
+    data: collection => `${root}/${checkedSlug('Collection', collection)}.json`,
+    schema: collection => `${root}/${checkedSlug('Collection', collection)}.schema.json`,
+    item: (collection, slug) =>
+      `${root}/${checkedSlug('Collection', collection)}/${slug === '{slug}' ? slug : checkedSlug('Slug', slug)}.json`
+  }
+}
+
+export interface DatasetCollection {
+  /** Its id in URLs: `spells`. */
+  id: string
+  name: string
+  description: string
+  itemCount: number
+  /** The collection's data file, exactly as served. */
+  data: string
+  /** Served whole only: its rows are named by entities that use them. */
+  dataOnly?: boolean | undefined
+}
+
+export interface DatasetManifestInput {
+  site: string
+  version: number
+  /** For a site that serves each edition in its own folder. */
+  edition?: string | undefined
+  /** The API's name. */
+  name: string
+  /** The page that documents it. */
+  docs: string
+  licence: { name: string; url: string; note?: string | undefined }
+  /** The stability promise, in the site's words. */
+  stability: string
+  collections: readonly DatasetCollection[]
+}
+
+export interface DatasetManifest {
+  api: string
+  version: number
+  docs: string
+  licence: { name: string; url: string; note?: string }
+  stability: string
+  collections: {
+    id: string
+    name: string
+    description: string
+    itemCount: number
+    sha256: string
+    data: string
+    schema: string
+    item?: string
+  }[]
+}
+
+const hex = (bytes: ArrayBuffer): string =>
+  Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')
+
+/** SHA-256 of a text, as hex, on WebCrypto (Workers, Bun, Node). */
+export async function sha256Hex(text: string): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+}
+
+/** The manifest at `/api/v<N>/index.json`. */
+export async function datasetManifest(input: DatasetManifestInput): Promise<DatasetManifest> {
+  const urls = datasetUrls(input.site, input.version, input.edition)
+  const ids = new Set<string>()
+  for (const c of input.collections) {
+    if (ids.has(c.id)) throw new TypeError(`Collection "${c.id}" is listed twice`)
+    ids.add(c.id)
+  }
+  const licence: DatasetManifest['licence'] = { name: input.licence.name, url: input.licence.url }
+  if (input.licence.note !== undefined) licence.note = input.licence.note
+  return {
+    api: input.name,
+    version: input.version,
+    docs: input.docs,
+    licence,
+    stability: input.stability,
+    collections: await Promise.all(
+      input.collections.map(async c => ({
+        id: c.id,
+        name: c.name,
+        description: c.description,
+        itemCount: c.itemCount,
+        sha256: await sha256Hex(c.data),
+        data: urls.data(c.id),
+        schema: urls.schema(c.id),
+        ...(c.dataOnly ? {} : { item: urls.item(c.id, '{slug}') })
+      }))
+    )
+  }
+}
+
+/**
+ * A generated JSON Schema with its top `$id` naming `url`: a text edit of
+ * that one value, so the file stays byte for byte what the generator wrote.
+ * Throws when there is no `$id` to point.
+ */
+export function withSchemaId(schema: string, url: string): string {
+  const at = rootIdAt(schema)
+  if (at === null) throw new Error(`The schema has no top-level $id to point at ${url}`)
+  const value = /^("\$id"\s*:\s*)"(?:[^"\\]|\\.)*"/.exec(schema.slice(at))
+  if (value === null) throw new Error(`The schema's top-level $id is not a string`)
+  const [whole, key] = value
+  return `${schema.slice(0, at)}${key}${JSON.stringify(url)}${schema.slice(at + whole.length)}`
+}
+
+/** Where the root object's `"$id"` key starts, or `null`: nested `$id`s are passed over. */
+function rootIdAt(text: string): number | null {
+  let depth = 0
+  let inString = false
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (inString) {
+      if (char === '\\') i++
+      else if (char === '"') inString = false
+      continue
+    }
+    if (char === '{' || char === '[') depth++
+    else if (char === '}' || char === ']') depth--
+    else if (char === '"') {
+      if (depth === 1 && text.startsWith('"$id"', i) && /^"\$id"\s*:/.test(text.slice(i, i + 40)))
+        return i
+      inString = true
+    }
+  }
+  return null
+}
+
+/** A JSON file as every dataset file is served: two-space indent, closing newline. */
+export function jsonFile(body: unknown): string {
+  return `${JSON.stringify(body, null, 2)}\n`
+}

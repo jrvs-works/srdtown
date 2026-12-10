@@ -14,6 +14,13 @@
         "typescript": "7.1.0-dev.20261130.1",
       },
     },
+    "packages/api": {
+      "name": "@srdtown/api",
+      "version": "0.1.0",
+      "dependencies": {
+        "@srdtown/core": "workspace:^",
+      },
+    },
     "packages/bot": {
       "name": "@srdtown/bot",
       "version": "0.1.0",
@@ -252,6 +259,8 @@
     "@randsum/roller": ["@randsum/roller@5.1.0", "", {}, "sha512-R5AJvYXsz7QSfbh4ESPkjVb4NTPNXebHlPu/r6dnuHIGsmMiV/Wv+VVYWt/+WvocXf9tGr94uyfOUXOTq8jt7Q=="],
 
     "@sapphire/shapeshift": ["@sapphire/shapeshift@4.0.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "lodash": "^4.17.21" } }, "sha512-d9dUmWVA7MMiKobL3VpLF8P2aeanRTu6ypG2OIaEv/ZHH/SUQ2iHOVyi5wAPjQ+HmnMuL0whK9ez8I/raWbtIg=="],
+
+    "@srdtown/api": ["@srdtown/api@workspace:packages/api"],
 
     "@srdtown/bot": ["@srdtown/bot@workspace:packages/bot"],
 
