@@ -271,6 +271,12 @@
         "default": "./dist/react/switch.js"
       }
     },
+    "./react/tab-list": {
+      "import": {
+        "types": "./dist/react/tab-list.d.ts",
+        "default": "./dist/react/tab-list.js"
+      }
+    },
     "./react/tab-panel": {
       "import": {
         "types": "./dist/react/tab-panel.d.ts",
@@ -341,6 +347,12 @@
       "import": {
         "types": "./dist/switch.d.ts",
         "default": "./dist/switch.js"
+      }
+    },
+    "./tab-list": {
+      "import": {
+        "types": "./dist/tab-list.d.ts",
+        "default": "./dist/tab-list.js"
       }
     },
     "./tab-panel": {
@@ -511,6 +523,12 @@
         "default": "./dist/vue/switch.js"
       }
     },
+    "./vue/tab-list": {
+      "import": {
+        "types": "./dist/vue/tab-list.d.ts",
+        "default": "./dist/vue/tab-list.js"
+      }
+    },
     "./vue/tab-panel": {
       "import": {
         "types": "./dist/vue/tab-panel.d.ts",
@@ -545,6 +563,7 @@
     "./astro/switch": "./astro/Switch.astro",
     "./astro/tabs": "./astro/Tabs.astro",
     "./astro/tab-panel": "./astro/TabPanel.astro",
+    "./astro/tab-list": "./astro/TabList.astro",
     "./astro/segmented": "./astro/Segmented.astro",
     "./astro/tooltip": "./astro/Tooltip.astro",
     "./astro/dialog": "./astro/Dialog.astro",

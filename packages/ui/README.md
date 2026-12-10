@@ -26,7 +26,7 @@ an Astro site installs `@lit-labs/ssr` too.
 | Group | Elements |
 | --- | --- |
 | Layout | `st-page` (shell: header, main column, footer), `st-box`, `st-stack`, `st-cluster`, `st-grid` |
-| Controls | `st-button`, `st-field`, `st-switch`, `st-tabs` + `st-tab-panel`, `st-segmented`, `st-tooltip` |
+| Controls | `st-button`, `st-field`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`), `st-segmented`, `st-tooltip` |
 | Overlays | `st-dialog`, `st-confirm` (+ `confirmDialog()`), `st-popover`, `st-toaster` (+ `toast()`) |
 | States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable` |
 | Reference | `st-entity-card` (header-only row that expands), `st-stat-block`, `st-citation` ("SRD 2.0 p.12") |

@@ -81,6 +81,7 @@ declare module 'svelte/elements' {
       readonly label?: string
       readonly 'onst-change'?: (event: StTabsChangeEvent) => void
     }
+    'st-tab-list': Base & { readonly label?: string }
     'st-tab-panel': Base & { readonly label?: string; readonly selected?: boolean }
     'st-segmented': Base & {
       readonly options?: readonly SegmentedOption[]

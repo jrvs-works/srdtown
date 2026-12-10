@@ -1,0 +1,22 @@
+---
+// <st-tab-list> for Astro: where the tab row of the <st-tabs> around it draws.
+// It draws in the browser, once its tabs have found their panels. Props are
+// its properties.
+import { renderElement } from '../dist/ssr.js'
+
+interface Props {
+  readonly label?: string | undefined
+  readonly class?: string | undefined
+  readonly id?: string | undefined
+  readonly slot?: string | undefined
+}
+
+const { class: className, ...properties } = Astro.props
+const html = await renderElement('st-tab-list', { ...properties, class: className }, '')
+---
+
+<Fragment set:html={html} />
+
+<script>
+import '../dist/tab-list.js'
+</script>
