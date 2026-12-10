@@ -1,1 +1,12 @@
 # @srdtown/api
+
+## 0.2.0
+
+### Minor Changes
+
+- [#7](https://github.com/jrvs-works/srdtown/pull/7) [`b7d5538`](https://github.com/jrvs-works/srdtown/commit/b7d5538c475797d3634a08456c62bdd6c5bd18d6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - First release of `@srdtown/api`: `GET /api/info.json` with the family's compat version (`apiInfo`, `infoResponse`, `readInfo`, `isCompatible`), the versioned dataset API's manifest and file helpers, and `llmsTxt`.
+
+### Patch Changes
+
+- Updated dependencies [[`e706539`](https://github.com/jrvs-works/srdtown/commit/e706539bf7f2d86b21491202d0a4f96edfa3c8ce)]:
+  - @srdtown/core@0.2.0
