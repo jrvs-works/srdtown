@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.13.0
+
+### Minor Changes
+
+- [#55](https://github.com/jrvs-works/srdtown/pull/55) [`208097f`](https://github.com/jrvs-works/srdtown/commit/208097feea5d3572e4af83fcb62434912dff1866) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-account-menu` fits a site's own sign-in: its sign-in words can be the site's markup in the `sign-in` slot, a cancelable `st-sign-out` event lets a site sign out with fetch and stay on the page, and the avatar, initial, name and sign-out button are parts (`::part(avatar)`, `initial`, `name`, `sign-out`).
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
