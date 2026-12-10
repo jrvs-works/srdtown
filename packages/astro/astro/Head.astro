@@ -1,0 +1,10 @@
+---
+/**
+ * A page's head tags (title, description, canonical, link preview). Put it
+ * inside <head>: <Head title="Fireball" site={Astro.site!.origin} path={Astro.url.pathname} />
+ */
+import { headTags, type PageHead, renderHead } from '@srdtown/astro/head'
+
+type Props = PageHead
+---
+<Fragment set:html={renderHead(headTags(Astro.props))} />

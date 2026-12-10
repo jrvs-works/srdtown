@@ -1,0 +1,432 @@
+/**
+ * `@srdtown/astro`: the Astro integration for an SRD site. One line in
+ * `astro.config` wires what every SRD site otherwise hand-writes:
+ *
+ *   - `/api/info.json` from the game config, `/llms.txt`, and any files the
+ *     site makes (its dataset API), written into the build and answered by
+ *     the dev server;
+ *   - link preview images, drawn after the build and on request in dev;
+ *   - the sitemap, with error pages, previews and files kept out;
+ *   - redirects, checked for chains and loops;
+ *   - build refusals: no home page or no stylesheet, dead same-site links,
+ *     UUIDs where slugs belong, pages with no title.
+ *
+ * No game text lives here: the site passes its own config, data and drawer.
+ */
+
+import { fileURLToPath } from 'node:url'
+import sitemap from '@astrojs/sitemap'
+import {
+  type ApiInfoInput,
+  apiInfo,
+  INFO_PATH,
+  jsonFile,
+  type LlmsTxt,
+  llmsTxt
+} from '@srdtown/api'
+import type { GameConfig } from '@srdtown/core'
+import type { AstroIntegration, AstroIntegrationLogger } from 'astro'
+import {
+  collectFiles,
+  contentType,
+  type FileSource,
+  filePathProblems,
+  reusable,
+  type Previews,
+  type SiteFile,
+  writeFiles,
+  writePreviews
+} from './files'
+import { type Redirect, redirectProblems } from './redirects'
+import {
+  BuildRefusal,
+  type RefuseOptions,
+  readBuild,
+  redirectTargetProblems,
+  refusals
+} from './refusals'
+import { type SitemapOptions, sitemapFilter } from './sitemap'
+
+export type { FileBody, FileSource, Previews, SiteFile } from './files'
+export { contentType, pathProblem } from './files'
+export type { Redirect } from './redirects'
+export { redirectProblems } from './redirects'
+export type { BuiltPage, HeadField, RefuseOptions, SiteFacts } from './refusals'
+export {
+  BuildRefusal,
+  deadLinks,
+  headProblems,
+  homeProblems,
+  linksIn,
+  missingHead,
+  readBuild,
+  redirectTargetProblems,
+  refusals,
+  routeOfFile,
+  sitePath,
+  srcsetUrls,
+  uuidLinks,
+  withoutBase
+} from './refusals'
+export type { SitemapOptions } from './sitemap'
+export { ALWAYS_EXCLUDED, sitemapFilter } from './sitemap'
+
+/** What `/api/info.json` says beyond the game config. `false` serves none. */
+export type InfoOptions = Omit<ApiInfoInput, 'site' | 'name' | 'game'> & {
+  name?: string | undefined
+}
+
+export interface SrdTownOptions<P = unknown> {
+  /** The site's game config (`defineGame`). Its `site` is Astro's `site` when that is unset. */
+  game: GameConfig
+  /** `/api/info.json`. Default: served, named after the game. */
+  info?: InfoOptions | false
+  /** `/llms.txt`, in the llmstxt.org shape. */
+  llms?: LlmsTxt
+  /** Files the site adds beside its pages: its dataset API (`/api/v1/…`), say. */
+  files?: FileSource
+  /** Link preview images. */
+  previews?: Previews<P>
+  /** Old address → new one; merged into Astro's `redirects`. */
+  redirects?: Readonly<Record<string, Redirect>>
+  /** Astro's sitemap, with the integration's exclusions. `false` writes none. */
+  sitemap?: SitemapOptions | false
+  /** Build refusals; `false` turns them all off. */
+  refuse?: RefuseOptions | false
+}
+
+/** The files `/api/info.json` and `/llms.txt` add, then the site's own. */
+async function siteFiles(options: SrdTownOptions<unknown>, site: string): Promise<SiteFile[]> {
+  const files: SiteFile[] = []
+  if (options.info !== false) {
+    const { name, ...rest } = options.info ?? {}
+    files.push([
+      INFO_PATH,
+      // The canonical origin: Astro's `site` may carry a path.
+      jsonFile(
+        apiInfo({
+          ...rest,
+          site: new URL(site).origin,
+          name: name ?? options.game.name,
+          game: options.game
+        })
+      )
+    ])
+  }
+  if (options.llms) files.push(['/llms.txt', llmsTxt(options.llms)])
+  if (options.files) files.push(...(await collectFiles(options.files)))
+  return files
+}
+
+/** The files `@astrojs/sitemap` writes: `sitemap-index.xml`, `sitemap-0.xml`… */
+const SITEMAP_FILES = /^\/sitemap-[a-z0-9-]+\.xml$/
+
+const trimRoute = (route: string): string => route.replace(/^\/+|\/+$/g, '')
+
+/**
+ * The served path a dev request names, without its query, percent-decoded
+ * and with Astro's `base` taken off; `null` when it is outside the base.
+ */
+export function servedPath(url: string | undefined, base = ''): string | null {
+  const raw = url?.split(/[?#]/)[0]
+  if (!raw) return null
+  let path: string
+  try {
+    path = decodeURI(raw)
+  } catch {
+    path = raw
+  }
+  if (base === '') return path
+  if (path === base) return '/'
+  return path.startsWith(`${base}/`) ? path.slice(base.length) : null
+}
+
+const refuseWith = (problems: readonly string[], logger: AstroIntegrationLogger): void => {
+  if (problems.length === 0) return
+  const refusal = new BuildRefusal(problems)
+  logger.error(refusal.message)
+  throw refusal
+}
+
+/** The integration. `srdtown({ game })` in `integrations`. */
+export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroIntegration {
+  const files = reusable(given.files)
+  const options: SrdTownOptions<P> = { ...given, ...(files ? { files } : {}) }
+  const { game } = options
+  let site = game.site
+  // Astro's `base` without its trailing slash: '' at the root, '/srd' under one.
+  let base = ''
+  // The build's output folder, whose writes the dev watcher passes over.
+  let outDir = '\0'
+  const onDemand: RegExp[] = []
+  // On-demand routes and redirects without params: a file at their path hides them.
+  const shadowable: RegExp[] = []
+  const redirectSources = new Set<string>()
+  // The preview paths, known before the build so the sitemap can leave them out.
+  const previewPaths = new Set<string>()
+  const filePaths = new Set<string>()
+  // The sitemap's filter, made on first use in each build, when the build has listed its own files.
+  let filter: ((page: string) => boolean) | undefined
+  // Every redirect, the config's and ours, to check their destinations against the build.
+  let allRedirects: Record<string, Redirect> = {}
+  let trailingSlash: 'always' | 'never' | 'ignore' = 'ignore'
+
+  return {
+    name: '@srdtown/astro',
+    hooks: {
+      'astro:config:setup': async ({ config, updateConfig, logger }) => {
+        // Checked with the config's own redirects, so a chain across the two tables shows.
+        base = (config.base ?? '/').replace(/\/+$/, '')
+        const theirs = (config.redirects ?? {}) as Record<string, Redirect>
+        const ours = options.redirects ?? {}
+        const both = Object.keys(theirs).filter(source =>
+          Object.keys(ours).some(other => trimRoute(other) === trimRoute(source))
+        )
+        // Each clash is reported once, so the merged table leaves out the config's copy.
+        const merged = Object.fromEntries(
+          Object.entries(theirs).filter(([source]) => !both.includes(source))
+        )
+        allRedirects = { ...merged, ...ours }
+        const problems = [
+          ...both.map(source => `redirect ${source} is set in astro.config and in srdtown()`),
+          ...redirectProblems({ ...merged, ...ours }, base)
+        ]
+        if (
+          config.integrations.some(integration => integration.name === '@astrojs/sitemap') &&
+          options.sitemap !== false
+        )
+          problems.push(
+            '@astrojs/sitemap is in integrations twice: pass its options to srdtown({ sitemap }) instead'
+          )
+        refuseWith(problems, logger)
+
+        if (config.site) {
+          site = config.site
+          if (new URL(config.site).origin !== new URL(game.site).origin)
+            logger.warn(`site ${config.site} is not the game config's ${game.site}`)
+        }
+
+        outDir = fileURLToPath(config.outDir)
+        trailingSlash = config.trailingSlash ?? 'ignore'
+        previewPaths.clear()
+        if (options.previews) for (const [path] of options.previews.list()) previewPaths.add(path)
+
+        const integrations =
+          options.sitemap === false
+            ? []
+            : [
+                sitemap({
+                  filter: page => {
+                    filter ??= sitemapFilter(
+                      options.sitemap ? options.sitemap.exclude : [],
+                      new Set([...previewPaths, ...filePaths]),
+                      base
+                    )
+                    return filter(page)
+                  },
+                  ...(options.sitemap?.lastmod
+                    ? {
+                        serialize: item => {
+                          const lastmod = options.sitemap
+                            ? options.sitemap.lastmod?.(item.url)
+                            : undefined
+                          return lastmod ? { ...item, lastmod } : item
+                        }
+                      }
+                    : {}),
+                  ...(options.sitemap?.customSitemaps
+                    ? { customSitemaps: [...options.sitemap.customSitemaps] }
+                    : {})
+                })
+              ]
+        updateConfig({
+          ...(config.site ? {} : { site: game.site }),
+          ...(options.redirects ? { redirects: { ...options.redirects } } : {}),
+          integrations
+        })
+      },
+
+      'astro:routes:resolved': ({ routes, logger }) => {
+        onDemand.length = 0
+        shadowable.length = 0
+        redirectSources.clear()
+        for (const route of routes) {
+          // A redirect with params (`/old/[slug]`) has no file to stand for it.
+          if (route.type !== 'redirect' && route.isPrerendered) continue
+          if (route.type === 'redirect') redirectSources.add(route.pattern)
+          onDemand.push(route.patternRegex)
+          // Only an exact route: one with params is a fallback, which static files stand in front of.
+          if (route.params.length === 0) shadowable.push(route.patternRegex)
+        }
+        // The paths known before the build may not be a route as well: dev
+        // would serve the integration's file and the build would refuse it.
+        const known = [...previewPaths]
+        if (options.info !== false) known.push(INFO_PATH)
+        if (options.llms) known.push('/llms.txt')
+        const clashes = known.flatMap(path => {
+          // Only routes without params: a dynamic route's real paths are checked in the build.
+          const route = routes.find(
+            r => r.type !== 'redirect' && r.params.length === 0 && r.patternRegex.test(path)
+          )
+          return route ? [`"${path}" is also the route ${route.pattern} (${route.entrypoint})`] : []
+        })
+        refuseWith(clashes, logger)
+      },
+
+      'astro:server:setup': ({ server, logger }) => {
+        let previews: Map<string, P> | undefined
+        // The last good set of files. Requests read it while a new one is made, so
+        // only the very first request waits; a change marks it stale.
+        let current: Map<string, SiteFile[1]> | undefined
+        let pending: Promise<void> | undefined
+        let stale = true
+        const refresh = (): Promise<void> => {
+          if (pending) return pending
+          stale = false
+          const run: Promise<void> = siteFiles(options, site)
+            .then(
+              files => {
+                current = new Map(files)
+              },
+              (error: unknown) => {
+                // Logged once per attempt; pages keep working, and the next change tries again.
+                logger.error(
+                  `site files: ${error instanceof Error ? error.message : String(error)}`
+                )
+                current ??= new Map()
+              }
+            )
+            .finally(() => {
+              if (pending === run) pending = undefined
+            })
+          pending = run
+          return run
+        }
+        // A change to the site's sources may change the data; Astro's own writes,
+        // the build's output and installed packages don't.
+        server.watcher.on('all', (_event: string, file: string) => {
+          if (file.startsWith(outDir) || /[\\/](?:\.astro|node_modules)[\\/]/.test(file)) return
+          stale = true
+          previews = undefined
+        })
+        void refresh()
+        server.middlewares.use(async (req, res, next) => {
+          // The URL as asked for: Astro's base middleware may have taken the base off `url`.
+          const path = servedPath(req.originalUrl ?? req.url, base)
+          // Vite's own modules are never one of the site's files.
+          if (path === null || /^\/(?:@|node_modules\/|src\/|__|_astro\/)/.test(path)) return next()
+          const message = (error: unknown): string =>
+            `${path}: ${error instanceof Error ? error.message : String(error)}`
+          if (stale) void refresh()
+          if (current === undefined) await refresh()
+          const body = current?.get(path)
+          if (body !== undefined) {
+            res.setHeader('content-type', contentType(path))
+            // Read by the rest of the family from their own origins.
+            if (path === INFO_PATH) res.setHeader('access-control-allow-origin', '*')
+            return res.end(body)
+          }
+          if (!options.previews) return next()
+          let preview: P | undefined
+          try {
+            previews ??= new Map(options.previews.list())
+            preview = previews.get(path)
+          } catch (error) {
+            previews = new Map()
+            logger.error(message(error))
+          }
+          if (preview === undefined) return next()
+          try {
+            const image = await options.previews.render(preview)
+            res.setHeader('content-type', contentType(path))
+            return res.end(image)
+          } catch (error) {
+            // One preview that fails to draw answers an error; the rest still draw.
+            logger.error(message(error))
+            res.statusCode = 500
+            return res.end()
+          }
+        })
+      },
+
+      'astro:build:start': () => {
+        filter = undefined
+        filePaths.clear()
+      },
+
+      'astro:build:done': async ({ dir, pages, logger }) => {
+        const out = fileURLToPath(dir)
+        const files = await siteFiles(options, site)
+        const previewList = options.previews ? [...options.previews.list()] : []
+        refuseWith(
+          await filePathProblems(out, [
+            ...files.map(([path]) => path),
+            ...previewList.map(([path]) => path)
+          ]),
+          logger
+        )
+        for (const [path] of files) filePaths.add(path)
+        // The sitemap integration writes its files after this hook, over any of the same name.
+        if (options.sitemap !== false)
+          refuseWith(
+            [...files.map(([path]) => path), ...previewList.map(([path]) => path)]
+              .filter(path => SITEMAP_FILES.test(path))
+              .map(path => `"${path}" is a name the sitemap writes over`),
+            logger
+          )
+        // A written file would stand in front of a server route or redirect with the same path.
+        refuseWith(
+          [...files.map(([path]) => path), ...previewList.map(([path]) => path)].flatMap(path =>
+            shadowable.some(pattern => pattern.test(path))
+              ? [`"${path}" is also a route served on demand: the file would hide it`]
+              : []
+          ),
+          logger
+        )
+
+        logger.info(`${await writeFiles(out, files)} files`)
+        if (options.previews) {
+          const started = performance.now()
+          const drawn = await writePreviews(out, options.previews, previewList)
+          logger.info(
+            `${drawn} preview images in ${Math.round((performance.now() - started) / 1000)}s`
+          )
+        }
+
+        if (options.refuse === false) return
+        const build = await readBuild(out)
+        const facts = {
+          site,
+          base,
+          trailingSlash,
+          files: build.files,
+          redirects: redirectSources,
+          // The sitemap integration writes its files after this hook.
+          onDemand: options.sitemap === false ? onDemand : [...onDemand, SITEMAP_FILES]
+        }
+        // Only the pages Astro rendered: not public/ files or the site's own .html files.
+        const rendered = new Set(pages.map(({ pathname }) => trimRoute(pathname)))
+        const checked = build.pages.filter(page => rendered.has(trimRoute(page.route)))
+        // A home page copied from public/ is still the home page.
+        const home = build.pages.find(page => page.route === '/')
+        if (home && !checked.includes(home)) checked.unshift(home)
+        refuseWith(
+          refusals(checked, facts, options.refuse ?? {}).concat(
+            options.refuse?.deadLinks === false
+              ? []
+              : redirectTargetProblems(
+                  allRedirects,
+                  facts,
+                  typeof options.refuse?.deadLinks === 'object'
+                    ? (options.refuse.deadLinks.allow ?? [])
+                    : []
+                )
+          ),
+          logger
+        )
+      }
+    }
+  }
+}
+
+export { srdtown }
