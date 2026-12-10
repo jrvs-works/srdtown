@@ -154,6 +154,23 @@ describe('controls', () => {
     )
   })
 
+  test('st-switch goes back when its change is cancelled', async () => {
+    const toggle = await mount<StSwitch>('<st-switch>Share</st-switch>')
+    const seen: Array<{ checked: boolean; cancelable: boolean }> = []
+    toggle.addEventListener('change', event => {
+      seen.push({ checked: toggle.checked, cancelable: event.cancelable })
+      event.preventDefault()
+    })
+    shadow(toggle).querySelector('button')?.click()
+    await toggle.updateComplete
+    expect(seen).toEqual([{ checked: true, cancelable: true }])
+    expect(toggle.checked).toBe(false)
+    expect(shadow(toggle).querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe(
+      'false'
+    )
+    expect(shadow(toggle).querySelector('[part="thumb"]')).not.toBeNull()
+  })
+
   test('st-tabs builds tabs from its panels and moves with the arrow keys', async () => {
     const tabs = await mount<StTabs>(
       '<st-tabs><st-tab-panel label="One" selected>1</st-tab-panel><st-tab-panel label="Two">2</st-tab-panel></st-tabs>'
