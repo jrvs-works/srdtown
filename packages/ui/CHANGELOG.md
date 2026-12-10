@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.12.0
+
+### Minor Changes
+
+- [#53](https://github.com/jrvs-works/srdtown/pull/53) [`c7a7505`](https://github.com/jrvs-works/srdtown/commit/c7a7505a2380e50d9c9802b9d55c52ae9456f4bb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-button` gains `native`: the site's own `<button>` or `<a>` goes in its slot and stays in the page, so its semantics, forms, handlers and test queries are the browser's, and it works before script. `@srdtown/ui/button.css` gives it the kit's look by `variant` and `size` at zero specificity, so a site that keeps its own button classes keeps its look.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
