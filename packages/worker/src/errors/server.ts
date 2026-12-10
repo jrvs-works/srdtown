@@ -87,16 +87,60 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
+/** A URL up to its query or hash. The scheme is bounded and starts a word, so a long run of letters costs linear time. */
+const URL_HEAD = /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s)'"?#]*/gi
+
+/** A stack frame's `:line:column` (or `:line`), where it starts. */
+const POSITION = /:\d+(?::\d+)?/y
+
+/** Where a URL may end: before a space, a bracket, a quote, `,`, `;`, a closing `.`, or the end. */
+function endsAt(text: string, at: number): boolean {
+  if (at >= text.length) return true
+  const char = text[at] ?? ''
+  if (/[\s)'",;]/.test(char)) return true
+  return char === '.' && (at + 1 >= text.length || /\s/.test(text[at + 1] ?? ''))
+}
+
+/** A frame position at `at` that ends the URL there, longest first. */
+function positionAt(text: string, at: number): string | undefined {
+  POSITION.lastIndex = at
+  const found = POSITION.exec(text)?.[0]
+  if (found === undefined) return undefined
+  if (endsAt(text, at + found.length)) return found
+  const line = /^:\d+/.exec(found)?.[0]
+  return line !== undefined && line !== found && endsAt(text, at + line.length) ? line : undefined
+}
+
 /**
  * `text` with the query and hash taken off every URL in it, a stack frame's
  * `:line:column` kept: a page's query or hash can carry an invite or a token.
+ * Every character is read a bounded number of times, so a hostile post costs
+ * linear time.
  */
 export function bareUrls(text: string): string {
-  return text.replace(
-    // The scheme is bounded and must start a word, so a long run of letters costs linear time.
-    /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,30}:\/\/[^\s)'"?#]*)[?#][^\s)'"]*?((?::\d+){1,2})?(?=[\s)'",;]|[.](?:\s|$)|$)/gi,
-    (_, url: string, position: string | undefined) => `${url}${position ?? ''}`
-  )
+  let out = ''
+  let from = 0
+  URL_HEAD.lastIndex = 0
+  for (let head = URL_HEAD.exec(text); head !== null; head = URL_HEAD.exec(text)) {
+    const cut = head.index + head[0].length
+    if (text[cut] !== '?' && text[cut] !== '#') continue
+    // The query runs to the first place the URL may end, keeping a frame position there.
+    let at = cut + 1
+    let kept = ''
+    for (; ; at++) {
+      const position = positionAt(text, at)
+      if (position !== undefined) {
+        kept = position
+        at += position.length
+        break
+      }
+      if (endsAt(text, at)) break
+    }
+    out += `${text.slice(from, cut)}${kept}`
+    from = at
+    URL_HEAD.lastIndex = at
+  }
+  return out + text.slice(from)
 }
 
 /** The page without its query or hash, whatever the browser sent. */
