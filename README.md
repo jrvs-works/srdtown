@@ -8,7 +8,7 @@ SrdTown holds code only: never game text, art or rules. Each site brings its own
 
 | Package | What it is | Status |
 | --- | --- | --- |
-| [`@srdtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry | 0.1 |
+| [`@srdtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry, dataset checks, editions and errata | 0.1 |
 | [`@srdtown/bot`](packages/bot) | Discord bot plumbing on `@randsum/discord`: component ids, the /bot page's command list and sample replies, dice, term lookup | new |
 | [`@srdtown/rules`](packages/rules) | The private rules text: extract it, find a rule with its page, and check a site's data against it | new |
 | [`@srdtown/api`](packages/api) | `/api/info.json` and the compat contract, the dataset API files, llms.txt | new |
