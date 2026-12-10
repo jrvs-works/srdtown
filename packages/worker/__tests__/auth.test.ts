@@ -381,6 +381,8 @@ describe('the Discord Activity (activity)', () => {
     )
     expect(res.status).toBe(405)
     expect(res.headers.get('allow')).toBe('GET, POST')
+    const preflight = new Request(`${ORIGIN}${AUTH_PATHS.activity}`, { method: 'OPTIONS' })
+    expect(await createAuth(config({ activity: true })).handle(preflight)).toBeNull()
   })
 
   test('a site with its own paths is still answered at the default activity path', async () => {
@@ -441,14 +443,6 @@ describe('preview builds (callbackOrigin, previewSuffix)', () => {
     const res = await answer(get(AUTH_PATHS.signIn), config())
     expect(new URL(res.headers.get('location') ?? '').searchParams.get('state')).not.toContain('~')
   })
-
-  test('callbackOrigin without a previewSuffix marks no state it could not hand on', async () => {
-    const res = await createAuth(config({ callbackOrigin: ORIGIN })).handle(
-      new Request(`https://${PREVIEW}${AUTH_PATHS.signIn}`)
-    )
-    const state = new URL(res?.headers.get('location') ?? '').searchParams.get('state')
-    expect(state).not.toContain('~')
-  })
 })
 
 describe('the test seam (testSignIn)', () => {
@@ -486,10 +480,14 @@ describe('the test seam (testSignIn)', () => {
     await answer(asTest({ email: 'b@test', password: 'pw', flow: 'signUp' }), c)
     // The other sign-up saved after this one looked for the email, before it inserted.
     const blind = new Set(['select secret', 'select account_id'])
+    let inserts = 0
     const lost = {
       ...c,
       sql: {
-        run: c.sql.run.bind(c.sql),
+        run: (query: string, ...bindings: (string | number | null)[]): Promise<void> => {
+          if (query.includes('insert into accounts')) inserts++
+          return c.sql.run(query, ...bindings)
+        },
         all: c.sql.all.bind(c.sql),
         first: <Row>(
           query: string,
@@ -504,6 +502,8 @@ describe('the test seam (testSignIn)', () => {
     }
     const res = await answer(asTest({ email: 'b@test', password: 'pw', flow: 'signUp' }), lost)
     expect(res.status).toBe(409)
+    expect(inserts).toBe(1)
+    expect(blind.size).toBe(0)
   })
 
   test('other methods are a 405 once it is on', async () => {

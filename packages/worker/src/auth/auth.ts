@@ -272,7 +272,7 @@ export function createAuth(config: AuthConfig): Auth {
 
   /**
    * Whether a request comes from the Activity's frame: its origin, or a GET's
-   * referrer (Discord's proxy passes it on; SalvageUnion.io's Activity relies on it).
+   * referrer (Discord's proxy passes it on; a frame's same-origin GET sends no origin).
    */
   function inActivity(request: Request): boolean {
     const origin = frame()
@@ -328,8 +328,8 @@ export function createAuth(config: AuthConfig): Auth {
   function signIn(url: URL): Response {
     const discord = discordClient(url)
     if (discord === null) return new Response('Sign-in is not configured here', { status: 503 })
-    // Another host's round trip is marked for handing on only where the callback can hand it on.
-    const own = callbackOrigin(url) === url.origin || previewSuffix() === null
+    // Marked whenever the callback is elsewhere: the callback's own previewSuffix decides.
+    const own = callbackOrigin(url) === url.origin
     const state = own ? generateState() : `${url.host}${STATE_HOST}${generateState()}`
     const verifier = generateCodeVerifier()
     const to = sitePath(url.searchParams.get('to'), frontDoor)
@@ -394,7 +394,11 @@ export function createAuth(config: AuthConfig): Auth {
   async function openFresh(request: Request, accountId: string, at: number): Promise<string> {
     const token = await openSession(config.sql, accountId, at)
     const earlier = readCookie(request, sessionCookie)
-    if (earlier) await closeSession(config.sql, earlier)
+    // The new session stands even if the earlier one cannot be closed now; it expires.
+    if (earlier)
+      await closeSession(config.sql, earlier).catch(err =>
+        reportError(err, { step: 'close-earlier-session' })
+      )
     return token
   }
 
@@ -567,8 +571,10 @@ export function createAuth(config: AuthConfig): Auth {
       await saveTestAccount(config.sql, { accountId, email, secret }, at)
     } catch (error) {
       // Two sign-ups for one email at once: the other made it.
-      if (flow !== 'signIn' && (await testSecret(config.sql, email)) !== undefined)
-        return new Response('Account exists', { status: 409 })
+      const made =
+        flow !== 'signIn' &&
+        (await testSecret(config.sql, email).catch(() => undefined)) !== undefined
+      if (made) return new Response('Account exists', { status: 409 })
       throw error
     }
     const token = await openFresh(request, accountId, at)
@@ -583,6 +589,8 @@ export function createAuth(config: AuthConfig): Auth {
       const url = new URL(request.url)
       const get = request.method === 'GET'
       const post = request.method === 'POST'
+      // HEAD and OPTIONS stay the site's to answer.
+      const passed = request.method === 'HEAD' || request.method === 'OPTIONS'
       const postOnly = (allow = 'POST'): Response =>
         new Response('Method Not Allowed', { status: 405, headers: { allow } })
       const guarded = (run: () => Promise<Response>): Promise<Response> =>
@@ -601,9 +609,10 @@ export function createAuth(config: AuthConfig): Auth {
         case 'activity':
           if (!config.activity) return null
           if (get) return activityClient()
+          if (passed) return null
           return post ? guarded(() => activityToken(request)) : postOnly('GET, POST')
         case 'testSignIn':
-          if (!config.testSignIn) return null
+          if (!config.testSignIn || passed) return null
           return post ? guarded(() => testSignIn(request, url)) : postOnly()
         default:
           return null
