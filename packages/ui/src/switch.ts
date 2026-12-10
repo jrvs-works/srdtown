@@ -1,5 +1,9 @@
 // <st-switch>: an on/off switch for a setting that applies at once. Its label
 // is its content. In a form it submits `value` (default "on") when checked.
+// Its `change` is cancelable: a page that saves the setting first calls
+// preventDefault(), the switch goes back, and the page sets `checked` once the
+// save lands, after the event (setting `disabled` while it saves, so a second
+// press waits). Parts: control (the button), track, thumb.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -127,11 +131,13 @@ export class StSwitch extends StElement {
     return this.disabled || this.formDisabled
   }
 
-  /** Flips the switch, as a press does, and fires `change`. */
+  /** Flips the switch, as a press does, and fires `change`; a cancelled `change` puts it back. */
   toggle(): void {
     if (this.#off) return
-    this.checked = !this.checked
-    this.dispatchEvent(new Event('change', { bubbles: true }))
+    const before = this.checked
+    this.checked = !before
+    const change = new Event('change', { bubbles: true, cancelable: true })
+    if (!this.dispatchEvent(change)) this.checked = before
   }
 
   protected override render(): TemplateResult {
@@ -142,7 +148,7 @@ export class StSwitch extends StElement {
       aria-checked=${this.checked ? 'true' : 'false'}
       ?disabled=${this.#off}
       @click=${() => this.toggle()}
-    ><span class="track" part="track"><span class="thumb"></span></span><slot></slot></button>`
+    ><span class="track" part="track"><span class="thumb" part="thumb"></span></span><slot></slot></button>`
   }
 }
 
