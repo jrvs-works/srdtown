@@ -6,7 +6,8 @@
 // `{ result }` and, unless a listener cancels it, goes to the result's `href`.
 // `variant="hero"` is the big landing-page box. With `autoactive` the first
 // suggestion is highlighted as soon as there is one, so Enter goes there (a
-// command palette). Parts: input, results, result, kicker, none.
+// command palette). Parts: input, results, result (the highlighted one is
+// also `active`), kicker, none.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
@@ -289,7 +290,7 @@ export class StSearch extends StElement {
                   html`<li
                   id=${`result-${index}`}
                   role="option"
-                  part="result"
+                  part=${index === this.active ? 'result active' : 'result'}
                   aria-selected=${index === this.active ? 'true' : 'false'}
                   @mousedown=${(event: Event) => event.preventDefault()}
                   @click=${() => this.pick(result)}
