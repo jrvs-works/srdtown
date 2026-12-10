@@ -8,6 +8,7 @@ import { Database } from 'bun:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SIGN_IN_SQL } from './migrations'
+import type { RoomRow, RoomSql, RoomValue } from '../rooms/sql'
 import type { D1Like, D1Statement, Sql, SqlValue } from './sql'
 
 type Binding = string | number | bigint | boolean | null | Uint8Array
@@ -90,4 +91,52 @@ export function seedAccounts(
          values (?, ?, ?, 0, 0)`
       )
       .run(a.accountId, a.discordId, a.name ?? null)
+}
+
+/**
+ * A room's SQL over an in-memory `bun:sqlite` database, as Durable Object
+ * storage answers it: foreign keys enforced, as they are there.
+ */
+export function testRoomSql(db: Database = new Database(':memory:', { strict: true })): RoomSql {
+  db.exec('pragma foreign_keys = on')
+  return {
+    exec: <Row extends RoomRow>(query: string, ...bindings: RoomValue[]): Row[] => {
+      // Durable Object storage runs every statement in a string and answers the last one's rows;
+      // bun:sqlite's query runs only the first.
+      const tail = lastStatement(query)
+      if (tail === undefined) return db.query(query).all(...bindings) as Row[]
+      if (bindings.length > 0)
+        throw new Error('testRoomSql: bind values to one statement at a time')
+      // A trigger's body holds semicolons of its own: run the string whole.
+      if (/\bcreate\s+(temp\s+|temporary\s+)?trigger\b/i.test(query)) {
+        db.run(query)
+        return []
+      }
+      db.run(query.slice(0, tail.at))
+      return db.query(tail.text).all() as Row[]
+    },
+    transaction: fn => db.transaction(fn)()
+  }
+}
+
+/**
+ * The statement after a string's last top-level semicolon, and where it
+ * starts, when there is more than one statement; semicolons in strings,
+ * quoted names and comments do not count.
+ */
+function lastStatement(query: string): { text: string; at: number } | undefined {
+  const lexer =
+    /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\/|;/g
+  const code = (piece: string): string => piece.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, '').trim()
+  const cuts: number[] = []
+  for (const match of query.matchAll(lexer)) if (match[0] === ';') cuts.push(match.index + 1)
+  const pieces = cuts
+    .map((cut, i) => query.slice(cuts[i - 1] ?? 0, cut))
+    .concat(query.slice(cuts.at(-1) ?? 0))
+  const filled = pieces
+    .map((piece, i) => ({ piece, at: cuts[i - 1] ?? 0 }))
+    .filter(p => code(p.piece.replace(/;$/, '')) !== '')
+  const last = filled.at(-1)
+  if (filled.length < 2 || last === undefined) return undefined
+  return { text: last.piece.trim().replace(/;$/, ''), at: last.at }
 }

@@ -12,6 +12,7 @@ The server half of an SRD site on Cloudflare Workers, one package with an entry 
 | `@srdtown/worker/errors` | `reportError`, and `handleErrorReport` for `/__errors`, where the browser posts. Workers Issues is the tracker, with no SDK |
 | `@srdtown/worker/errors/browser` | `createBrowserObservability`: uncaught errors and rejections, `captureException`, browser noise dropped, a cap per page, and one reload when a deploy removes a chunk |
 | `@srdtown/worker/errors/check` | Pure checks for a site's gate: `wranglerProblems`, `cspProblems`, `wiringProblems` |
+| `@srdtown/worker/rooms` | Live tables on Durable Objects with WebSocket hibernation: `RoomHub` (each member's own view, removed members closed), `acceptSocket`, `toRoom` (the Worker names the member, never the browser), `readMessage`, presence, `migrateRoom` for room storage, and `dumpRoom`/`loadRoom` for backups that outlast the 30-day recovery |
 
 ```ts
 import { createAuth } from '@srdtown/worker/auth'
