@@ -71,8 +71,8 @@
 
   .wordmark {
     display: inline-flex;
-    align-items: baseline;
-    gap: 0.05em;
+    align-items: center;
+    gap: 0.4em;
     color: var(--st-ink);
     font-family: var(--st-font-display);
     font-weight: 700;
@@ -81,8 +81,10 @@
     text-decoration: none;
   }
 
-  .wordmark .dot {
-    color: var(--st-accent);
+  .wordmark .mark {
+    inline-size: 1.4em;
+    block-size: 1.4em;
+    flex: none;
   }
 
   .nav {
