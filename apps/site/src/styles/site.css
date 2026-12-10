@@ -159,16 +159,6 @@
     max-width: 44rem;
   }
 
-  .rolls-by {
-    display: inline-flex;
-    color: inherit;
-  }
-
-  .rolls-by svg {
-    height: 1.5em;
-    width: auto;
-  }
-
   .version {
     color: var(--st-ink-subtle);
     font-family: var(--st-font-mono);

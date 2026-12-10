@@ -4,4 +4,4 @@ linker = 'isolated'
 # Supply-chain cooldown: skip versions published less than 7 days ago.
 minimumReleaseAge = 604800
 # First-party packages ship and are adopted the same day: RANDSUM's, then ours.
-minimumReleaseAgeExcludes = ['@randsum/discord', '@randsum/roller']
+minimumReleaseAgeExcludes = ['@randsum/discord', '@randsum/games', '@randsum/roller', '@randsum/ui', '@srdtown/core', '@srdtown/ui']
