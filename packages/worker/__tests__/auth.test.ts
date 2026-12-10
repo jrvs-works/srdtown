@@ -345,6 +345,33 @@ describe('the Discord Activity (activity)', () => {
     expect((await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'x' }), c)).status).toBe(401)
   })
 
+  test('a first Activity sign-in takes over the account made ahead, where the site says so', async () => {
+    const db = testDatabase()
+    seedAccounts(db, { accountId: 'ahead', discordId: waitingFor('wren') })
+    const c = config({ activity: true, claimWaiting: true, sql: db })
+    const res = await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'abc' }), c)
+    const session = res.headers.get('set-cookie')?.split(';')[0] ?? ''
+    expect((await createAuth(c).identityOf(get('/', session)))?.accountId).toBe('ahead')
+  })
+
+  test('Discord failing mid-trade is reported and answers 401, never 5xx', async () => {
+    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
+      async () => new Response('<html>', { status: 200 })
+    )
+    const res = await answer(
+      fromFrame(AUTH_PATHS.activity ?? '', { code: 'x' }),
+      config({ activity: true })
+    )
+    expect(res.status).toBe(401)
+    expect(console.error).toHaveBeenCalled()
+  })
+
+  test('a site with its own paths is still answered at the default activity path', async () => {
+    const { activity: _a, testSignIn: _t, ...own } = AUTH_PATHS
+    const c = config({ activity: true, paths: own })
+    expect((await answer(get('/auth/activity/'), c)).status).toBe(200)
+  })
+
   test('the frame may sign out, its cookie cleared partitioned; another origin may not', async () => {
     const c = config({ activity: true })
     const out = await answer(fromFrame(AUTH_PATHS.signOut, null), c)
@@ -378,6 +405,22 @@ describe('preview builds (callbackOrigin, previewHosts)', () => {
     const query = '?code=abc&state=evil.example~xyz'
     const res = await answer(get(`${AUTH_PATHS.callback}${query}`), config(previews))
     expect(res.headers.get('location')).toBe('/app/')
+  })
+
+  test('a state that is not a bare host is never handed on, however loose the pattern', async () => {
+    const loose = { callbackOrigin: ORIGIN, previewHosts: /-site\.workers\.dev$/ }
+    const query = '?code=abc&state=evil.example%23x-site.workers.dev~xyz'
+    const res = await answer(get(`${AUTH_PATHS.callback}${query}`), config(loose))
+    expect(res.headers.get('location')).toBe('/app/')
+  })
+
+  test('a global pattern hands on every time, not every other time', async () => {
+    const c = config({ callbackOrigin: ORIGIN, previewHosts: /^[a-z0-9]+-site\.workers\.dev$/g })
+    const query = `?code=abc&state=${PREVIEW}~xyz`
+    for (const _ of [1, 2])
+      expect((await answer(get(`${AUTH_PATHS.callback}${query}`), c)).headers.get('location')).toBe(
+        `https://${PREVIEW}/auth/callback/${query}`
+      )
   })
 
   test('without callbackOrigin, the state is plain and nothing is handed on', async () => {

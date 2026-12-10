@@ -135,7 +135,10 @@ export interface AuthConfig {
    * this origin's: a preview build's round trip goes through it.
    */
   callbackOrigin?: string | undefined
-  /** The hosts a callback hands a round trip on to: the site's preview builds. */
+  /**
+   * The hosts a callback hands a round trip on to: the site's preview builds.
+   * Anchor it (`^…$`); only a bare host name is ever tested against it.
+   */
   previewHosts?: RegExp | undefined
   /**
    * The test seam (`paths.testSignIn`): accounts by email and password, with
@@ -156,6 +159,17 @@ const OAUTH_TTL_S = 10 * 60
 const FAILED_TTL_S = 60
 /** Between a preview's host and the random state, in a round trip handed on. */
 const STATE_HOST = '~'
+/** A host name, with a port at most: what a state may hand a round trip on to. */
+const PLAIN_HOST = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/i
+
+/** Two strings compared in time that depends on their length alone. */
+function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
 /** How a test account (no Discord) is named to the rooms. */
 const TEST_SUBJECT = 'test:'
 
@@ -202,7 +216,13 @@ interface OAuthCookie {
 
 /** Discord sign-in for one site. */
 export function createAuth(config: AuthConfig): Auth {
-  const paths = config.paths ?? AUTH_PATHS
+  const given = config.paths ?? AUTH_PATHS
+  // An opt-in a site turns on is answered at its default path when its own paths name none.
+  const paths: AuthPaths = {
+    ...given,
+    activity: given.activity ?? (config.activity ? AUTH_PATHS.activity : undefined),
+    testSignIn: given.testSignIn ?? (config.testSignIn ? AUTH_PATHS.testSignIn : undefined)
+  }
   const frontDoor = config.frontDoor ?? '/'
   const sessionCookie = `${config.cookiePrefix}_session`
   const oauthCookie = `${config.cookiePrefix}_oauth`
@@ -277,7 +297,10 @@ export function createAuth(config: AuthConfig): Auth {
     const at = state.lastIndexOf(STATE_HOST)
     if (at < 0) return null
     const host = state.slice(0, at)
-    if (host === url.host || !config.previewHosts.test(host)) return null
+    // A bare host only: a `/`, `#`, `@` or `?` in it would point the redirect elsewhere.
+    if (host === url.host || !PLAIN_HOST.test(host)) return null
+    config.previewHosts.lastIndex = 0
+    if (!config.previewHosts.test(host)) return null
     return redirect(`https://${host}${paths.callback}${url.search}`)
   }
 
@@ -314,6 +337,52 @@ export function createAuth(config: AuthConfig): Auth {
       : null
   }
 
+  /**
+   * The Discord user's account saved (made on its first sign-in, or taken over
+   * from one made ahead where `claimWaiting` says so) and a session opened: its
+   * token. The browser's earlier session, if any, ends with this one's start.
+   */
+  async function signInAs(
+    request: Request,
+    user: DiscordUser,
+    keepEmail: boolean
+  ): Promise<string> {
+    const at = now()
+    const username = config.claimWaiting ? user.username : undefined
+    const known = await accountIdOf(config.sql, user.id, username)
+    const save = (accountId: string) =>
+      saveAccount(
+        config.sql,
+        {
+          accountId,
+          discordId: user.id,
+          name: user.global_name || user.username,
+          avatarUrl: discordAvatar(user),
+          email: user.email || null
+        },
+        at,
+        keepEmail
+      )
+    let accountId = known ?? crypto.randomUUID()
+    try {
+      await save(accountId)
+    } catch (error) {
+      // A first sign-in racing another (two tabs): the other made the account.
+      const made = known === null ? await accountIdOf(config.sql, user.id) : null
+      if (made === null) throw error
+      accountId = made
+      await save(accountId)
+    }
+    return openFresh(request, accountId, at)
+  }
+
+  /** A new session for the account, the one the request's cookie named closed first. */
+  async function openFresh(request: Request, accountId: string, at: number): Promise<string> {
+    const earlier = readCookie(request, sessionCookie)
+    if (earlier) await closeSession(config.sql, earlier)
+    return openSession(config.sql, accountId, at)
+  }
+
   async function callback(request: Request, url: URL): Promise<Response> {
     const handed = handOn(url)
     if (handed !== null) return handed
@@ -332,37 +401,11 @@ export function createAuth(config: AuthConfig): Auth {
       })
       if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
       const user = (await res.json()) as DiscordUser
-      const at = now()
-      const username = config.claimWaiting ? user.username : undefined
-      const known = await accountIdOf(config.sql, user.id, username)
-      const asked = config.scopes ?? ['identify', 'email']
-      const save = (accountId: string) =>
-        saveAccount(
-          config.sql,
-          {
-            accountId,
-            discordId: user.id,
-            name: user.global_name || user.username,
-            avatarUrl: discordAvatar(user),
-            email: user.email || null
-          },
-          at,
-          !asked.includes('email')
-        )
-      let accountId = known ?? crypto.randomUUID()
-      try {
-        await save(accountId)
-      } catch (error) {
-        // A first sign-in racing another (two tabs): the other made the account.
-        const made = known === null ? await accountIdOf(config.sql, user.id) : null
-        if (made === null) throw error
-        accountId = made
-        await save(accountId)
-      }
-      // The browser's earlier session, if any, ends with this one's start.
-      const earlier = readCookie(request, sessionCookie)
-      if (earlier) await closeSession(config.sql, earlier)
-      const token = await openSession(config.sql, accountId, at)
+      const token = await signInAs(
+        request,
+        user,
+        !(config.scopes ?? ['identify', 'email']).includes('email')
+      )
       return redirect(to, [
         clear,
         setCookie(url, sessionCookie, token, SESSION_MS / 1000),
@@ -442,46 +485,36 @@ export function createAuth(config: AuthConfig): Auth {
     const body = (await request.json().catch(() => null)) as { code?: unknown } | null
     const code = body?.code
     if (typeof code !== 'string' || code === '') return json({ errorMessage: 'No code' }, 400)
-    const traded = await fetch('https://discord.com/api/oauth2/token', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: config.discord.clientId,
-        client_secret: config.discord.clientSecret,
-        grant_type: 'authorization_code',
-        code
-      })
-    })
     const refused = (): Response => json({ errorMessage: 'Discord refused the sign-in' }, 401)
-    if (!traded.ok) {
-      reportError(new Error(`Discord refused the Activity's code: ${traded.status}`), {
-        step: 'activity-sign-in'
+    const { clientId, clientSecret } = config.discord
+    let accessToken: string
+    let token: string
+    try {
+      const traded = await fetch('https://discord.com/api/oauth2/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: 'authorization_code',
+          code
+        })
       })
+      if (!traded.ok) throw new Error(`Discord refused the Activity's code: ${traded.status}`)
+      const given = ((await traded.json()) as { access_token?: unknown }).access_token
+      if (typeof given !== 'string' || given === '')
+        throw new Error('Discord gave the Activity no access token')
+      accessToken = given
+      const res = await fetch('https://discord.com/api/v10/users/@me', {
+        headers: { authorization: `Bearer ${accessToken}` }
+      })
+      if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
+      // The Activity asks `identify` only: a saved email stays.
+      token = await signInAs(request, (await res.json()) as DiscordUser, true)
+    } catch (err) {
+      reportError(err, { step: 'activity-sign-in' })
       return refused()
     }
-    const { access_token: accessToken } = (await traded.json()) as { access_token?: string }
-    if (!accessToken) return refused()
-    const res = await fetch('https://discord.com/api/v10/users/@me', {
-      headers: { authorization: `Bearer ${accessToken}` }
-    })
-    if (!res.ok) return refused()
-    const user = (await res.json()) as DiscordUser
-    const at = now()
-    const accountId = (await accountIdOf(config.sql, user.id)) ?? crypto.randomUUID()
-    // The Activity asks `identify` only: a saved email stays.
-    await saveAccount(
-      config.sql,
-      {
-        accountId,
-        discordId: user.id,
-        name: user.global_name || user.username,
-        avatarUrl: discordAvatar(user),
-        email: null
-      },
-      at,
-      true
-    )
-    const token = await openSession(config.sql, accountId, at)
     return json({ accessToken }, 200, [activityCookie(sessionCookie, token, SESSION_MS / 1000)])
   }
 
@@ -501,14 +534,15 @@ export function createAuth(config: AuthConfig): Auth {
       return new Response('email and password', { status: 400 })
     const secret = await passwordHash(password, email)
     const existing = await testSecret(config.sql, email)
-    if (flow === 'signIn' ? existing !== secret : existing !== undefined)
+    const matches = typeof existing === 'string' && sameText(existing, secret)
+    if (flow === 'signIn' ? !matches : existing !== undefined)
       return new Response(flow === 'signIn' ? 'Invalid credentials' : 'Account exists', {
         status: flow === 'signIn' ? 401 : 409
       })
     const at = now()
     const accountId = (await testAccountIdOf(config.sql, email)) ?? crypto.randomUUID()
     await saveTestAccount(config.sql, { accountId, email, secret }, at)
-    const token = await openSession(config.sql, accountId, at)
+    const token = await openFresh(request, accountId, at)
     return new Response(null, {
       status: 204,
       headers: { 'set-cookie': setCookie(url, sessionCookie, token, SESSION_MS / 1000) }
