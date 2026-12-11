@@ -99,6 +99,12 @@ const paired = new WeakMap<
   { readonly owner: StTabs; readonly controls: string | null; readonly panel: string }
 >()
 
+/**
+ * The elements an <st-tabs> drives, which this module defines (the row is
+ * only read, and draws itself whenever it upgrades).
+ */
+const PARTS = ['st-tab', 'st-tab-panel'] as const
+
 export class StTabs extends StElement {
   static override styles: CSSResultGroup = [
     tokens,
@@ -157,7 +163,25 @@ export class StTabs extends StElement {
     return [...this.querySelectorAll<T>(name)].filter(el => el.closest('st-tabs') === this)
   }
 
+  /** Set while it waits for its parts to be defined, so it waits once. */
+  #waiting: Promise<void> | undefined
+
   #collect(): void {
+    // A page that loads the kit after drawing its tabs can have this element
+    // upgrade before its tabs or panels do (a bundle may define it first): it
+    // waits for them, then collects.
+    const waiting = PARTS.filter(
+      name => customElements.get(name) === undefined && this.querySelector(name) !== null
+    )
+    if (waiting.length > 0) {
+      this.#waiting ??= Promise.all(waiting.map(name => customElements.whenDefined(name))).then(
+        () => {
+          this.#waiting = undefined
+          if (this.isConnected) this.#collect()
+        }
+      )
+      return
+    }
     const list = this.#own<StTabList>('st-tab-list')[0]
     if (list !== this.list) {
       this.list = list
@@ -281,7 +305,8 @@ export class StTabs extends StElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has('selected')) this.#sync()
-    this.list?.requestUpdate()
+    // A row not upgraded yet draws itself when it is.
+    if (typeof this.list?.requestUpdate === 'function') this.list.requestUpdate()
   }
 
   /** Shows panel `index` (selects tab `index`, standing alone) and fires `st-change`, as choosing its tab does. */
