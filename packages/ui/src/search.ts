@@ -6,11 +6,26 @@
 // `{ result }` and, unless a listener cancels it, goes to the result's `href`.
 // `variant="hero"` is the big landing-page box. With `autoactive` the first
 // suggestion is highlighted as soon as there is one, so Enter goes there (a
-// command palette). Parts: input, results, result (the highlighted one is
-// also `active`), kicker, none.
+// command palette). Enter that picks nothing fires `st-submit` with
+// `{ query }` (a page of every result); cancel it to keep the key.
+//
+// With `own`, the site draws the field and the list itself, in the light DOM
+// (an `<input>` and a `role="listbox"` of `role="option"` rows, shown while
+// the list is open), and the element drives them: the combobox's ARIA, the
+// arrow keys over the options (`aria-selected`, scrolled into view), and
+// Enter, which fires `st-option` with `{ option, index }` and, unless a
+// listener cancels it, clicks the option. New options reset the highlight.
+// Opening (the list, or a wrapper of it here, not `hidden`), closing, Escape
+// and the field's value stay the site's: `query` only reports what is typed.
+// The options are whatever the list shows, so a site whose answers arrive
+// late hides or empties its list while it is out of date (rows are told
+// apart by element, so one that keeps its element for a new answer keeps
+// its highlight).
+// Set `own` before the element first renders; it is not meant to change. Parts: input, results, result
+// (the highlighted one is also `active`), kicker, none.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
-import { StElement, define, emit } from './internal/element'
+import { StElement, define, emit, nextId } from './internal/element'
 import { tokens } from './internal/styles'
 
 /** One suggestion. */
@@ -25,6 +40,8 @@ export interface SearchResult {
 
 export type StSearchEvent = CustomEvent<{ readonly query: string }>
 export type StSelectEvent = CustomEvent<{ readonly result: SearchResult }>
+export type StSubmitEvent = CustomEvent<{ readonly query: string }>
+export type StOptionEvent = CustomEvent<{ readonly option: HTMLElement; readonly index: number }>
 
 /** The results whose label contains every word of `query`, case-insensitively. */
 export function filterResults(
@@ -37,6 +54,21 @@ export function filterResults(
     const label = result.label.toLowerCase()
     return words.every(word => label.includes(word))
   })
+}
+
+/** The input types a reader types a search into. */
+const TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'search'])
+
+/** The highlight one step on from `active` (-1: none), round the ends: up from none is the last. */
+function nextActive(active: number, step: 1 | -1, count: number): number {
+  if (active < 0) return step > 0 ? 0 : count - 1
+  return (active + step + count) % count
+}
+
+/** Sets (or, with no value, removes) an attribute only when it changes. */
+function set(element: Element, name: string, value: string | undefined): void {
+  if (value === undefined) element.removeAttribute(name)
+  else if (element.getAttribute(name) !== value) element.setAttribute(name, value)
 }
 
 export class StSearch extends StElement {
@@ -122,6 +154,7 @@ export class StSearch extends StElement {
     results: { type: Array, hasChanged: () => true },
     filter: { type: Boolean },
     autoactive: { type: Boolean },
+    own: { type: Boolean, reflect: true },
     variant: { type: String, reflect: true },
     emptyLabel: { type: String, attribute: 'empty-label' },
     active: { state: true },
@@ -143,6 +176,8 @@ export class StSearch extends StElement {
   declare emptyLabel: string
   /** Highlight the first suggestion as soon as there is one, so Enter picks it. */
   declare autoactive: boolean
+  /** The site draws the field and the list in the light DOM; the element drives them. */
+  declare own: boolean
   declare active: number
   declare expanded: boolean
 
@@ -153,10 +188,193 @@ export class StSearch extends StElement {
     this.results = []
     this.filter = false
     this.autoactive = false
+    this.own = false
     this.variant = 'inline'
     this.emptyLabel = 'No matches'
     this.active = -1
     this.expanded = false
+  }
+
+  /** `own`: the options last seen, to tell a new list from the same one. */
+  #options: readonly HTMLElement[] = []
+  #stopWatching: (() => void) | undefined
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    this.addEventListener('input', this.#ownInput)
+    this.addEventListener('keydown', this.#ownKey)
+    this.#watch()
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.removeEventListener('input', this.#ownInput)
+    this.removeEventListener('keydown', this.#ownKey)
+    this.#stopWatching?.()
+    this.#stopWatching = undefined
+  }
+
+  /** `own`: follows the site's field and list as they change; otherwise nothing. */
+  #watch(): void {
+    if (!this.own || !this.isConnected) {
+      this.#stopWatching?.()
+      this.#stopWatching = undefined
+      return
+    }
+    if (this.#stopWatching === undefined && typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(() => this.#sync())
+      // Any `hidden` from the list up to here: a wrapper that hides the list closes it too.
+      observer.observe(this, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['hidden']
+      })
+      this.#stopWatching = () => observer.disconnect()
+    }
+    this.#sync()
+  }
+
+  /** `own` turned off: takes back what it wrote on the site's field and rows. */
+  #unwire(): void {
+    const field = this.#field
+    for (const name of [
+      'role',
+      'aria-autocomplete',
+      'aria-expanded',
+      'aria-controls',
+      'aria-activedescendant'
+    ]) {
+      field?.removeAttribute(name)
+    }
+    for (const option of this.#options) option.removeAttribute('aria-selected')
+    this.#options = []
+    this.active = -1
+  }
+
+  /** `own`: the site's field, the first text input outside its list. */
+  get #field(): HTMLInputElement | null {
+    for (const input of this.querySelectorAll('input')) {
+      if (
+        TEXT_TYPES.has(input.type) &&
+        !input.disabled &&
+        input.closest('[role="listbox"]') === null
+      ) {
+        return input
+      }
+    }
+    return null
+  }
+
+  /** `own`: the site's list, while it is shown (neither it nor a wrapper inside here is `hidden`). */
+  get #list(): HTMLElement | null {
+    const list = this.querySelector<HTMLElement>('[role="listbox"]')
+    const hidden = list?.closest('[hidden]')
+    return list === null || (hidden != null && this.contains(hidden)) ? null : list
+  }
+
+  /** `own`: wires the field to the list as it now stands. */
+  #sync(): void {
+    if (!this.own) return
+    const field = this.#field
+    const list = this.#list
+    // A row the site hid (it or a wrapper inside the list) is not an option.
+    const options =
+      list === null
+        ? []
+        : [...list.querySelectorAll<HTMLElement>('[role="option"]')].filter(option => {
+            const hidden = option.closest('[hidden]')
+            return hidden === null || !list.contains(hidden)
+          })
+    const same =
+      options.length === this.#options.length &&
+      options.every((option, index) => option === this.#options[index])
+    // A row that left the list is no longer highlighted, should it come back as it was.
+    for (const option of this.#options) {
+      if (!options.includes(option)) option.removeAttribute('aria-selected')
+    }
+    this.#options = options
+    if (!same) this.active = -1
+    // `autoactive`: the first option is highlighted whenever there is one and none is.
+    if (this.autoactive && this.active < 0 && options.length > 0) this.active = 0
+    if (field !== null) {
+      set(field, 'role', 'combobox')
+      set(field, 'aria-autocomplete', 'list')
+      if (!field.hasAttribute('autocomplete')) field.setAttribute('autocomplete', 'off')
+      set(field, 'aria-expanded', String(list !== null))
+      if (list !== null && list.id === '') list.id = nextId('st-search-results')
+      set(field, 'aria-controls', list?.id)
+    }
+    this.#mark()
+  }
+
+  /** `own`: shows the highlight on the options and the field. */
+  #mark(scroll = false): void {
+    const field = this.#field
+    this.#options.forEach((option, index) => {
+      set(option, 'aria-selected', String(index === this.active))
+    })
+    const option = this.#options[this.active]
+    if (option !== undefined && option.id === '') option.id = nextId('st-search-option')
+    if (field !== null) set(field, 'aria-activedescendant', option?.id)
+    if (option === undefined || !scroll) return
+    // Inside the list's scroller only: the page never moves under the reader's typing.
+    const scroller = this.#scroller(option)
+    if (scroller === null) return
+    const box = scroller.getBoundingClientRect()
+    const row = option.getBoundingClientRect()
+    if (row.top < box.top) scroller.scrollTop -= box.top - row.top
+    else if (row.bottom > box.bottom) scroller.scrollTop += row.bottom - box.bottom
+  }
+
+  /** The nearest element around `option`, inside here, that scrolls (the list or a wrapper of it). */
+  #scroller(option: HTMLElement): HTMLElement | null {
+    if (typeof getComputedStyle !== 'function') return null
+    for (
+      let node = option.parentElement;
+      node !== null && node !== this;
+      node = node.parentElement
+    ) {
+      const overflow = getComputedStyle(node).overflowY
+      if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) {
+        return node
+      }
+    }
+    return null
+  }
+
+  readonly #ownInput = (event: Event): void => {
+    if (!this.own || event.target !== this.#field) return
+    this.query = (event.target as HTMLInputElement).value
+    this.active = this.autoactive && this.#list !== null && this.#options.length > 0 ? 0 : -1
+    this.#mark()
+    emit(this, 'st-search', { query: this.query })
+  }
+
+  readonly #ownKey = (event: KeyboardEvent): void => {
+    // A key the site's own field already handled is not the element's.
+    if (!this.own || event.isComposing || event.defaultPrevented) return
+    const field = this.#field
+    if (field === null || event.target !== field) return
+    const options = this.#options
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (this.#list === null || options.length === 0) return
+      event.preventDefault()
+      this.active = nextActive(this.active, event.key === 'ArrowDown' ? 1 : -1, options.length)
+      this.#mark(true)
+    } else if (event.key === 'Enter') {
+      // A modified Enter is left alone: it is the site's to handle, if it wants one.
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+      const index = this.active >= 0 ? this.active : options.length === 1 ? 0 : -1
+      const option = this.#list === null ? undefined : options[index]
+      if (option !== undefined) {
+        event.preventDefault()
+        if (emit(this, 'st-option', { option, index }, true)) option.click()
+        return
+      }
+      if (field.value.trim() === '') return
+      if (!emit(this, 'st-submit', { query: field.value }, true)) event.preventDefault()
+    }
   }
 
   /** What the list shows now. */
@@ -173,6 +391,7 @@ export class StSearch extends StElement {
   #stale = false
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (this.own) return
     if (changed.has('results')) {
       // A new list: nothing in it is highlighted yet, or its first with `autoactive`.
       this.#stale = false
@@ -192,6 +411,11 @@ export class StSearch extends StElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has('own')) {
+      if (!this.own && changed.get('own') === true) this.#unwire()
+      this.#watch()
+    } else if (this.own && changed.has('autoactive')) this.#sync()
+    if (this.own) return
     // Arrowing past the fold brings the highlighted suggestion with it, inside
     // the list only: the page never moves under the reader's typing.
     if (changed.has('active') && this.active >= 0) {
@@ -229,6 +453,7 @@ export class StSearch extends StElement {
   }
 
   #key(event: KeyboardEvent): void {
+    if (event.isComposing) return
     const shown = this.shown
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -239,15 +464,19 @@ export class StSearch extends StElement {
         return
       }
       this.expanded = true
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      this.active = (this.active + step + shown.length) % shown.length
+      this.active = nextActive(this.active, event.key === 'ArrowDown' ? 1 : -1, shown.length)
     } else if (event.key === 'Enter') {
-      if (!this.#open || this.#stale) return
-      const chosen = shown[this.active] ?? (shown.length === 1 ? shown[0] : undefined)
+      const chosen =
+        !this.#open || this.#stale
+          ? undefined
+          : (shown[this.active] ?? (shown.length === 1 ? shown[0] : undefined))
       if (chosen !== undefined) {
         event.preventDefault()
         this.pick(chosen)
+        return
       }
+      if (this.query.trim() === '') return
+      if (!emit(this, 'st-submit', { query: this.query }, true)) event.preventDefault()
     } else if (event.key === 'Escape') {
       if (this.expanded) {
         event.preventDefault()
@@ -257,6 +486,7 @@ export class StSearch extends StElement {
   }
 
   protected override render(): TemplateResult {
+    if (this.own) return html`<slot></slot>`
     const shown = this.shown
     const open = this.#open
     return html`<input

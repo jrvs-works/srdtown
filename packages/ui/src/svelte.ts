@@ -19,7 +19,13 @@ import type { StCloseEvent } from './dialog'
 import type { StToggleEvent } from './popover'
 import type { StateKind } from './state'
 import type { Stat } from './stat-block'
-import type { SearchResult, StSearchEvent, StSelectEvent } from './search'
+import type {
+  SearchResult,
+  StOptionEvent,
+  StSearchEvent,
+  StSelectEvent,
+  StSubmitEvent
+} from './search'
 import type { NoteTone } from './note'
 import type { StInstallEvent } from './install-prompt'
 import type { StampVariant } from './jrvs-works-stamp'
@@ -156,10 +162,13 @@ declare module 'svelte/elements' {
       readonly results?: readonly SearchResult[]
       readonly filter?: boolean
       readonly autoactive?: boolean
+      readonly own?: boolean
       readonly variant?: 'inline' | 'hero'
       readonly 'empty-label'?: string
       readonly 'onst-search'?: (event: StSearchEvent) => void
       readonly 'onst-select'?: (event: StSelectEvent) => void
+      readonly 'onst-submit'?: (event: StSubmitEvent) => void
+      readonly 'onst-option'?: (event: StOptionEvent) => void
     }
     'st-prose': Base
     'st-theme-toggle': Base & {

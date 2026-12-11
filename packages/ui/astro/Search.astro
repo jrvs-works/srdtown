@@ -11,6 +11,8 @@ interface Props {
   readonly results?: readonly SearchResult[] | undefined
   readonly filter?: boolean | undefined
   readonly autoactive?: boolean | undefined
+  /** The default slot holds the field and the list; the element drives them. */
+  readonly own?: boolean | undefined
   readonly variant?: 'inline' | 'hero' | undefined
   readonly emptyLabel?: string | undefined
   readonly class?: string | undefined

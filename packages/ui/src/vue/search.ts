@@ -11,6 +11,7 @@ export type SearchProps = {
   readonly results?: readonly SearchResult[]
   readonly filter?: boolean
   readonly autoactive?: boolean
+  readonly own?: boolean
   readonly variant?: 'inline' | 'hero'
   readonly emptyLabel?: string
 }
@@ -22,6 +23,7 @@ export const Search: VueWrapper<SearchProps> = wrapVue<SearchProps>('StSearch', 
   'results',
   'filter',
   'autoactive',
+  'own',
   'variant',
   'emptyLabel'
 ])

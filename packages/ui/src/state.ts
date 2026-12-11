@@ -1,10 +1,12 @@
 // <st-state>: what a page or panel shows instead of content: nothing yet,
 // still loading, not found, offline, or sign-in unavailable. Each kind has
 // plain default words; set `heading` and `message` (or the default slot) for
-// the site's own, and put buttons or links in the `actions` slot.
+// the site's own, and put buttons or links in the `actions` slot. An empty
+// `heading` draws none, for a site that titles the state itself (a page band
+// over it); with an empty `message` too, the element is just its slots.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
-import { StElement, define } from './internal/element'
+import { StElement, define, hasSlotted, watchChildren } from './internal/element'
 import { tokens } from './internal/styles'
 
 export type StateKind = 'empty' | 'loading' | 'not-found' | 'offline' | 'sign-in-unavailable'
@@ -66,6 +68,17 @@ export class StState extends StElement {
         border-radius: 50%;
         animation: spin 800ms linear infinite;
       }
+      .hidden {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .actions[hidden] {
+        display: none;
+      }
       .actions {
         display: flex;
         flex-wrap: wrap;
@@ -90,7 +103,8 @@ export class StState extends StElement {
     kind: { type: String, reflect: true },
     heading: { type: String },
     message: { type: String },
-    compact: { type: Boolean, reflect: true }
+    compact: { type: Boolean, reflect: true },
+    hasActions: { state: true }
   }
 
   declare kind: StateKind
@@ -98,11 +112,28 @@ export class StState extends StElement {
   declare message: string | undefined
   /** Less padding, for a state inside a panel rather than a page. */
   declare compact: boolean
+  declare hasActions: boolean
 
   constructor() {
     super()
     this.kind = 'empty'
     this.compact = false
+    // Shown until the client finds no actions, so server-rendered actions show.
+    this.hasActions = true
+  }
+
+  #stop: (() => void) | undefined
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    this.#stop = watchChildren(this, () => {
+      this.hasActions = hasSlotted(this, 'actions')
+    })
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.#stop?.()
   }
 
   protected override render(): TemplateResult {
@@ -110,17 +141,29 @@ export class StState extends StElement {
     const heading = this.heading ?? copy.heading
     const message = this.message ?? copy.message
     const loading = this.kind === 'loading'
-    return html`<div
-        role=${loading ? 'status' : nothing}
-        aria-live=${loading ? 'polite' : nothing}
-        class="status"
-      >
-        ${loading ? html`<span class="spinner" part="spinner" aria-hidden="true"></span>` : nothing}
-        <h2 part="heading">${heading}</h2>
-        ${message ? html`<p part="message">${message}</p>` : nothing}
-      </div>
+    const status =
+      loading || heading || message
+        ? html`<div
+            role=${loading ? 'status' : nothing}
+            aria-live=${loading ? 'polite' : nothing}
+            class="status"
+          >
+            ${loading ? html`<span class="spinner" part="spinner" aria-hidden="true"></span>` : nothing}
+            ${
+              heading
+                ? html`<h2 part="heading">${heading}</h2>`
+                : loading && !message
+                  ? html`<span class="hidden">${copy.heading}</span>`
+                  : nothing
+            }
+            ${message ? html`<p part="message">${message}</p>` : nothing}
+          </div>`
+        : nothing
+    return html`${status}
       <slot></slot>
-      <div class="actions" part="actions"><slot name="actions"></slot></div>`
+      <div class="actions" part="actions" ?hidden=${!this.hasActions}>
+        <slot name="actions"></slot>
+      </div>`
   }
 }
 
