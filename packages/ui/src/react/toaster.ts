@@ -16,6 +16,7 @@ export interface ToasterProps {
   readonly closeLabel?: string
   readonly position?: ToasterPosition
   readonly icons?: ToasterIcons
+  readonly label?: string
 }
 
 export const Toaster: Wrapper<ToasterProps> = wrap<ToasterProps>('st-toaster')

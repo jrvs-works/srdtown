@@ -7,8 +7,8 @@
 // A notice can carry a second line (`description`), one action ("Undo") and an
 // `id`: posting again under an id replaces that notice where it stands.
 // `position` says where the stack stands; `icons` gives each tone (and the
-// close button) the site's own SVG. Parts: toast, icon, content, title,
-// description, cancel, action, close.
+// close button) the site's own SVG. Parts: region, toast, icon, content,
+// title, description, cancel, action, close. `label` names the region.
 //
 // With `native` (set before it connects) it draws its notices in the page, not
 // in a shadow root, and brings no styles: the site's stylesheet draws them
@@ -214,7 +214,8 @@ export class StToaster extends StElement {
     closeLabel: { type: String, attribute: 'close-label' },
     position: { type: String, reflect: true },
     icons: { attribute: false },
-    native: { type: Boolean, reflect: true }
+    native: { type: Boolean, reflect: true },
+    label: { type: String }
   }
 
   declare toasts: readonly Toast[]
@@ -226,6 +227,8 @@ export class StToaster extends StElement {
   declare icons: ToasterIcons
   /** Draws its notices in the page for the site's stylesheet. Read once, when it first connects. */
   declare native: boolean
+  /** The region's accessible name. Defaults to "Notifications". */
+  declare label: string
 
   readonly #timers = new Map<string | number, Timer>()
   /** The pointer is over the notices. */
@@ -240,6 +243,7 @@ export class StToaster extends StElement {
     this.position = 'bottom-center'
     this.icons = {}
     this.native = false
+    this.label = 'Notifications'
     this.addEventListener('pointerenter', () => {
       this.#hovered = true
       this.#hold()
@@ -392,7 +396,16 @@ export class StToaster extends StElement {
 
   protected override render(): TemplateResult {
     const close = this.icons.close
-    return html`<div class="region" role="status" aria-live="polite">
+    // A labelled region whose additions are read as they come (not `role="status"`,
+    // which re-reads the whole stack on every change).
+    return html`<section
+      class="region"
+      part="region"
+      aria-label=${this.label}
+      aria-live="polite"
+      aria-relevant="additions text"
+      aria-atomic="false"
+    >
       ${repeat(
         this.toasts,
         toast => toast.id,
@@ -419,7 +432,7 @@ export class StToaster extends StElement {
             }
           </div>`
       )}
-    </div>`
+    </section>`
   }
 }
 

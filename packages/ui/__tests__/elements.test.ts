@@ -1134,7 +1134,9 @@ describe('overlays', () => {
     await new Promise(resolve => setTimeout(resolve, 150))
     await toaster.updateComplete
     expect(text(toaster)).toContain('Copied')
-    expect(shadow(toaster).querySelector('[role="status"]')).not.toBeNull()
+    expect(
+      shadow(toaster).querySelector('section[aria-live="polite"]')?.getAttribute('aria-label')
+    ).toBe('Notifications')
     dismiss()
     await toaster.updateComplete
     expect(text(toaster)).not.toContain('Copied')

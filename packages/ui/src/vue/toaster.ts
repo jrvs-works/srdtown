@@ -8,10 +8,12 @@ export type ToasterProps = {
   readonly closeLabel?: string
   readonly position?: ToasterPosition
   readonly icons?: ToasterIcons
+  readonly label?: string
 }
 
 export const Toaster: VueWrapper<ToasterProps> = wrapVue<ToasterProps>('StToaster', 'st-toaster', [
   'closeLabel',
   'position',
-  'icons'
+  'icons',
+  'label'
 ])
