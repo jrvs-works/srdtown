@@ -40,7 +40,7 @@ function get(path: string, cookie?: string) {
 }
 
 async function wipe() {
-  for (const table of ["signups", "campaign_members", "campaigns", "discord_tokens", "users"]) {
+  for (const table of ["attendance", "sessions", "signups", "campaign_members", "campaigns", "discord_tokens", "users"]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   await env.DB.prepare("DELETE FROM circle_settings").run();
@@ -160,7 +160,16 @@ describe("GET /api/v1/openapi.json", () => {
     expect(res.status).toBe(200);
     const doc = (await res.json()) as { openapi: string; paths: Record<string, unknown>; components: { schemas: Record<string, unknown> } };
     expect(doc.openapi).toBe("3.1.0");
-    expect(Object.keys(doc.paths).sort()).toEqual(["/circles/{id}", "/me"]);
+    expect(Object.keys(doc.paths).sort()).toEqual([
+      "/campaigns",
+      "/campaigns/{id}",
+      "/campaigns/{id}/roster",
+      "/campaigns/{id}/sessions",
+      "/circles/{id}",
+      "/me",
+      "/me/agenda",
+      "/sessions/{id}",
+    ]);
     expect(Object.keys(doc.components.schemas)).toEqual(expect.arrayContaining(["Me", "Circle", "Person", "Error"]));
   });
 });
@@ -168,7 +177,7 @@ describe("GET /api/v1/openapi.json", () => {
 describe("anything else under /api/v1", () => {
   it("answers a JSON 404, not the site's page, signed in or not", async () => {
     for (const cookie of [undefined, await as("1002")]) {
-      for (const path of ["/campaigns", "/nope/deeper", ""]) {
+      for (const path of ["/nope", "/nope/deeper", ""]) {
         const res = await get(path, cookie);
         expect(res.status).toBe(404);
         expect(await res.json()).toEqual({ error: { code: "not_found", message: "No such route." } });
@@ -202,5 +211,138 @@ describe("a cookie whose person is gone", () => {
     await env.DB.prepare("DELETE FROM users WHERE discord_id = '1002'").run();
     expect((await get("/me", cookie)).status).toBe(401);
     expect((await get(`/circles/${FIRST_CIRCLE_ID}`, cookie)).status).toBe(401);
+  });
+});
+
+describe("campaigns and sessions", () => {
+  const later = Math.floor(Date.now() / 1000) + 7 * 86_400;
+  const earlier = Math.floor(Date.now() / 1000) - 7 * 86_400;
+
+  beforeEach(async () => {
+    await db(env).insert(schema.users).values({ discordId: "1003", username: "rowan", globalName: "Rowan", feedToken: "t-1003" });
+    await db(env)
+      .insert(schema.discordTokens)
+      .values({ userId: "1003", accessToken: "at", refreshToken: "rt", expiresAt: Math.floor(Date.now() / 1000) + 86_400 });
+    await db(env).insert(schema.campaigns).values([
+      { id: "umbra", name: "Umbra", kind: "run", state: "RUNNING", visibility: "public", circleId: FIRST_CIRCLE_ID },
+      { id: "quiet", name: "Quiet", kind: "run", state: "RUNNING", visibility: "members", circleId: FIRST_CIRCLE_ID },
+      { id: "trial", name: "Trial", kind: "run", state: "RUNNING", visibility: "public", staging: 1, circleId: FIRST_CIRCLE_ID },
+    ]);
+    await db(env).insert(schema.campaignMembers).values([
+      { campaignId: "umbra", userId: "1001", role: "gm", characterName: null },
+      { campaignId: "umbra", userId: "1003", role: "player", characterName: "Wren" },
+      { campaignId: "quiet", userId: "1003", role: "player" },
+      { campaignId: "trial", userId: "1003", role: "player" },
+    ]);
+    await db(env).insert(schema.sessions).values([
+      { id: "u-next", kind: "campaign_session", campaignId: "umbra", startsAt: later, endsAt: later + 3600 },
+      { id: "u-past", kind: "campaign_session", campaignId: "umbra", number: 1, title: "The fog", state: "PLAYED", startsAt: earlier, endsAt: earlier + 3600 },
+      { id: "q-next", kind: "campaign_session", campaignId: "quiet", startsAt: later, endsAt: later + 3600 },
+      { id: "t-next", kind: "campaign_session", campaignId: "trial", startsAt: later, endsAt: later + 3600 },
+    ]);
+    await db(env).insert(schema.attendance).values([
+      { sessionId: "u-next", userId: "1003", intent: "out" },
+      { sessionId: "u-next", userId: "1001", intent: "in" },
+    ]);
+  });
+
+  it("lists only your own tables, with your seat", async () => {
+    const res = await get("/campaigns", await as("1003"));
+    const { campaigns } = (await res.json()) as { campaigns: { id: string; role: string; circleId: string }[] };
+    expect(campaigns.map((c) => [c.id, c.role, c.circleId]).sort()).toEqual([
+      ["quiet", "player", FIRST_CIRCLE_ID],
+      ["umbra", "player", FIRST_CIRCLE_ID],
+    ]);
+    expect((await get("/campaigns")).status).toBe(401);
+  });
+
+  it("answers your agenda with your own answer on each", async () => {
+    const res = await get("/me/agenda", await as("1003"));
+    expect(res.status).toBe(200);
+    const agenda = (await res.json()) as { rows: { sessionId: string; myIntent: string | null; mine: boolean }[] };
+    expect(agenda.rows.map((r) => [r.sessionId, r.myIntent, r.mine]).sort()).toEqual([
+      ["q-next", null, true],
+      ["u-next", "out", true],
+    ]);
+  });
+
+  it("shows a public campaign to anybody, and a members-only one only to its table", async () => {
+    expect((await get("/campaigns/umbra")).status).toBe(200);
+    expect((await get("/campaigns/quiet")).status).toBe(404);
+    expect((await get("/campaigns/quiet", await as("1002"))).status).toBe(404);
+    const quiet = (await (await get("/campaigns/quiet", await as("1003"))).json()) as { id: string; member: boolean; listing: { name: string } };
+    expect(quiet).toMatchObject({ id: "quiet", member: true, listing: { name: "Quiet" } });
+  });
+
+  it("keeps a test game to whoever runs its circle", async () => {
+    expect((await get("/campaigns/trial", await as("1003"))).status).toBe(404);
+    roles["1002"] = [ORGANISER_ROLE];
+    expect((await get("/campaigns/trial", await as("1002"))).status).toBe(200);
+  });
+
+  it("answers no campaign for a board game's slug", async () => {
+    expect((await get("/campaigns/nowhere", await as("1003"))).status).toBe(404);
+  });
+
+  it("shows the roster's people to the table and only its characters to everybody else", async () => {
+    const outside = (await (await get("/campaigns/umbra/roster")).json()) as { roster: { person: unknown; character: string | null; role: string }[] };
+    const player = outside.roster.find((s) => s.role === "player");
+    expect(player).toMatchObject({ person: null, character: "Wren" });
+
+    const inside = (await (await get("/campaigns/umbra/roster", await as("1003"))).json()) as { roster: { person: { id: string } | null; mine: boolean }[] };
+    expect(inside.roster.find((s) => s.mine)?.person?.id).toBe("1003");
+  });
+
+  it("answers what is coming to anybody who can see it, and what was played only when signed in", async () => {
+    const anon = (await (await get("/campaigns/umbra/sessions")).json()) as { upcoming: { sessionId: string }[]; past: unknown[] };
+    expect(anon.upcoming.map((r) => r.sessionId)).toEqual(["u-next"]);
+    expect(anon.past).toEqual([]);
+    const signedIn = (await (await get("/campaigns/umbra/sessions", await as("1002"))).json()) as { past: { sessionId: string; title: string }[] };
+    expect(signedIn.past).toEqual([{ sessionId: "u-past", number: 1, startsAt: earlier, title: "The fog" }]);
+  });
+
+  it("answers a session's attendance to its table and its organisers, and nobody else", async () => {
+    const res = await get("/sessions/u-next", await as("1003"));
+    expect(res.status).toBe(200);
+    const session = (await res.json()) as { campaignId: string; attendance: { person: { id: string }; intent: string }[] };
+    expect(session.campaignId).toBe("umbra");
+    expect(session.attendance.map((a) => [a.person.id, a.intent]).sort()).toEqual([
+      ["1001", "in"],
+      ["1003", "out"],
+    ]);
+
+    expect((await get("/sessions/u-next", await as("1002"))).status).toBe(404);
+    expect((await get("/sessions/u-next")).status).toBe(401);
+    roles["1002"] = [ORGANISER_ROLE];
+    forgetOrganisers();
+    expect((await get("/sessions/u-next", await as("1002"))).status).toBe(200);
+    expect((await get("/sessions/missing", await as("1002"))).status).toBe(404);
+  });
+
+  it("keeps a test campaign out of a player's list and agenda, and in its organiser's", async () => {
+    const ids = async (path: string, key: "campaigns" | "rows", field: "id" | "sessionId") =>
+      ((await (await get(path, await as("1003"))).json()) as Record<string, Record<string, string>[]>)[key]!.map((r) => r[field]);
+    expect(await ids("/campaigns", "campaigns", "id")).not.toContain("trial");
+    expect(await ids("/me/agenda", "rows", "sessionId")).not.toContain("t-next");
+
+    roles["1003"] = [ORGANISER_ROLE];
+    forgetOrganisers();
+    expect(await ids("/campaigns", "campaigns", "id")).toContain("trial");
+    expect(await ids("/me/agenda", "rows", "sessionId")).toContain("t-next");
+  });
+
+  it("never says who is holding a session up", async () => {
+    const anon = (await (await get("/campaigns/umbra/sessions")).json()) as { upcoming: { quorum: Record<string, unknown> }[] };
+    expect(anon.upcoming[0]!.quorum).not.toHaveProperty("vetoes");
+  });
+
+  it("keeps a session's answers from somebody only interested in its table", async () => {
+    await db(env).insert(schema.signups).values({ targetType: "campaign_forming", targetId: "umbra", userId: "1002", state: "interested" });
+    expect((await get("/sessions/u-next", await as("1002"))).status).toBe(404);
+  });
+
+  it("answers nothing a hub type carries beyond the contract", async () => {
+    const campaign = (await (await get("/campaigns/umbra", await as("1003"))).json()) as Record<string, unknown>;
+    expect(Object.keys(campaign).sort()).toEqual(["calendarUrl", "canEdit", "canName", "id", "links", "listing", "member", "pages"]);
   });
 });
