@@ -3,6 +3,7 @@
 One package for a game's private rules text: extract the PDFs, find a rule with its page, and check a site's data against the books. It holds no rules text: each site points it at its own private rules repo.
 
 - `extractAll`, `extractPdf`: write `extracted/<book>.txt` (poppler's reading order) and `extracted/raw/<book>.txt` (content-stream order) from the PDFs, with a `<!-- page N -->` marker before each page. Needs `pdftotext`.
+- `extractRules`, `manifestTargets`, `unlistedTarget`, `extractTargets`: extract as a rules repo's `manifest.json` lists its PDFs (each entry's `text` and `raw` paths; a PDF on disk it doesn't list yet goes beside its listed neighbours). It writes only those files and deletes nothing, so a transcribed errata beside them stays; a listed PDF that isn't pulled is skipped. `srdtown-rules extract --manifest` uses it; without the flag, `extractAll`.
 - `findExtractDir`: finds the extract (`$RULES_EXTRACT_DIR`, `rules/extracted`, the main checkout's, or a sibling rules repo's).
 - `splitPages`, `readPages`: page number to text.
 - `fold`, `joinWraps`: typography folded and line wraps joined, so a term matches across a line break.

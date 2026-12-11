@@ -2,8 +2,24 @@ export type { BookSpec } from './books'
 export { pickLatest } from './books'
 export type { FindOptions } from './cli'
 export { runFind } from './cli'
-export type { FindExtractOptions, Layer } from './extract'
-export { extractAll, extractPdf, findExtractDir, LAYER_DIR, listFiles } from './extract'
+export type {
+  ExtractTarget,
+  FindExtractOptions,
+  Layer,
+  ManifestFile,
+  RulesManifest
+} from './extract'
+export {
+  extractAll,
+  extractPdf,
+  extractRules,
+  extractTargets,
+  findExtractDir,
+  LAYER_DIR,
+  listFiles,
+  manifestTargets,
+  unlistedTarget
+} from './extract'
 export type { Hit, SearchText } from './find'
 export { DEFAULT_CONTEXT, findHits, formatHit, snippets, termPattern } from './find'
 export { collapseSpace, fold, joinWraps } from './fold'
