@@ -8,6 +8,16 @@ describe('server rendering', () => {
     expect(out).toContain('Page not found')
   })
 
+  test('a citation line renders its slots and separators, its printings left in the page', async () => {
+    const out = await renderToString(
+      '<st-citation printings="2"><a slot="printing-1" href="/core/">Core p.12</a><span slot="printing-2">Errata p.3</span></st-citation>'
+    )
+    expect(out).toContain('<slot name="printing-1">')
+    expect(out).toContain('<slot name="printing-2">')
+    expect(out).toContain('part="separator"')
+    expect(out).toContain('<a slot="printing-1" href="/core/">Core p.12</a>')
+  })
+
   test('renders nested elements: the footer’s stamp', async () => {
     const out = await renderToString('<st-footer><a href="/about/">About</a></st-footer>')
     expect(out).toContain('st-jrvs-works-stamp')

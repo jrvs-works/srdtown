@@ -7,10 +7,12 @@ export type CitationProps = {
   readonly book?: string
   readonly page?: number
   readonly href?: string
+  readonly printings?: number
+  readonly separator?: string
 }
 
 export const Citation: VueWrapper<CitationProps> = wrapVue<CitationProps>(
   'StCitation',
   'st-citation',
-  ['book', 'page', 'href']
+  ['book', 'page', 'href', 'printings', 'separator']
 )

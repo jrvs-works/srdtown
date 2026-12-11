@@ -7,6 +7,8 @@ export interface CitationProps {
   readonly book?: string
   readonly page?: number
   readonly href?: string
+  readonly printings?: number
+  readonly separator?: string
 }
 
 export const Citation: Wrapper<CitationProps> = wrap<CitationProps>('st-citation')

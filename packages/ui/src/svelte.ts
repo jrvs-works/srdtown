@@ -181,7 +181,13 @@ declare module 'svelte/elements' {
       readonly label?: string
       readonly inline?: boolean
     }
-    'st-citation': Base & { readonly book?: string; readonly page?: number; readonly href?: string }
+    'st-citation': Base & {
+      readonly book?: string
+      readonly page?: number
+      readonly href?: string
+      readonly printings?: number
+      readonly separator?: string
+    }
     'st-search': Base & {
       readonly label?: string
       readonly placeholder?: string
