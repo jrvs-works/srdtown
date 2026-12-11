@@ -8,6 +8,7 @@ export type { StateKind } from '../state'
 
 export interface StateProps {
   readonly kind?: StateKind
+  /** An empty heading draws none: the site titles the state itself. */
   readonly heading?: string
   readonly message?: string
   readonly compact?: boolean

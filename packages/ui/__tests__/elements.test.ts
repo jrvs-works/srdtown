@@ -719,6 +719,25 @@ describe('states and reference', () => {
     expect(shadow(loading).querySelector('[role="status"]')).not.toBeNull()
   })
 
+  test('st-state with an empty heading and message is just its slots', async () => {
+    const bare = await mount(
+      '<st-state kind="offline" heading="" message=""><p>Lost.</p><a slot="actions" href="/">Home</a></st-state>'
+    )
+    expect(shadow(bare).querySelector('h2')).toBeNull()
+    expect(shadow(bare).querySelector('.status')).toBeNull()
+    expect(shadow(bare).querySelector('[part="actions"] slot[name="actions"]')).not.toBeNull()
+    const none = await mount('<st-state heading="" message=""><p>Lost.</p></st-state>')
+    expect(shadow(none).querySelector('[part="actions"]')?.hasAttribute('hidden')).toBe(true)
+    const titled = await mount('<st-state kind="offline" heading=""></st-state>')
+    expect(shadow(titled).querySelector('h2')).toBeNull()
+    expect(text(titled)).toContain('Pages you have opened before still work')
+  })
+
+  test('st-state loading with no words still says it is loading', async () => {
+    const loading = await mount('<st-state kind="loading" heading="" message=""></st-state>')
+    expect(shadow(loading).querySelector('[role="status"]')?.textContent).toContain('Loading')
+  })
+
   test('st-citation prints the core citation format', async () => {
     const citation = await mount('<st-citation book="SRD 2.0" page="12"></st-citation>')
     expect(shadow(citation).querySelector('[aria-hidden="true"]')?.textContent).toBe('SRD 2.0 p.12')
@@ -870,6 +889,31 @@ describe('search', () => {
     expect((await selected).detail.result.id).toBe('tide')
   })
 
+  test('ArrowUp with nothing highlighted goes to the last suggestion', async () => {
+    const search = await mount<StSearch>('<st-search filter></st-search>')
+    search.results = [
+      { id: 'a', label: 'Tide a' },
+      { id: 'b', label: 'Tide b' },
+      { id: 'c', label: 'Tide c' }
+    ]
+    const input = shadow(search).querySelector('input') as HTMLInputElement
+    input.value = 'tide'
+    input.dispatchEvent(new Event('input'))
+    await search.updateComplete
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+    expect(search.active).toBe(2)
+  })
+
+  test('Enter that picks nothing fires st-submit with the query', async () => {
+    const search = await mount<StSearch>('<st-search></st-search>')
+    const input = shadow(search).querySelector('input') as HTMLInputElement
+    input.value = 'moss'
+    input.dispatchEvent(new Event('input'))
+    const submitted = nextEvent<CustomEvent<{ query: string }>>(search, 'st-submit')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    expect((await submitted).detail.query).toBe('moss')
+  })
+
   test('Enter does not pick from results that belong to an earlier query', async () => {
     const search = await mount<StSearch>('<st-search></st-search>')
     search.results = [results[0] as (typeof results)[number]]
@@ -891,6 +935,121 @@ describe('search', () => {
     await search.updateComplete
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     expect(picked).toBe(1)
+  })
+})
+
+describe('st-search own', () => {
+  const markup = `<st-search own><input aria-label="Search">
+    <div role="listbox"><a role="option" href="#a">Alpha</a><div><a role="option" href="#b">Beta</a></div></div>
+  </st-search>`
+
+  test('wires the site’s field to its list, and arrows mark the options', async () => {
+    const search = await mount<StSearch>(markup)
+    const input = search.querySelector('input') as HTMLInputElement
+    const list = search.querySelector('[role="listbox"]') as HTMLElement
+    const options = [...search.querySelectorAll<HTMLElement>('[role="option"]')]
+    expect(shadow(search).querySelector('input')).toBeNull()
+    expect(input.getAttribute('role')).toBe('combobox')
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+    expect(input.getAttribute('aria-controls')).toBe(list.id)
+    expect(options.map(option => option.getAttribute('aria-selected'))).toEqual(['false', 'false'])
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(options.map(option => option.getAttribute('aria-selected'))).toEqual(['false', 'true'])
+    expect(input.getAttribute('aria-activedescendant')).toBe(options[1]?.id ?? 'missing')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(search.active).toBe(0)
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    expect(search.active).toBe(1)
+  })
+
+  test('Enter fires st-option and clicks the option; with none, st-submit', async () => {
+    const search = await mount<StSearch>(markup)
+    const input = search.querySelector('input') as HTMLInputElement
+    const options = [...search.querySelectorAll<HTMLElement>('[role="option"]')]
+    let clicked = 0
+    options[0]?.addEventListener('click', event => {
+      event.preventDefault()
+      clicked++
+    })
+    const submitted = nextEvent<CustomEvent<{ query: string }>>(search, 'st-submit')
+    input.value = 'al'
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    search.addEventListener('st-submit', event => event.preventDefault(), { once: true })
+    input.dispatchEvent(enter)
+    expect((await submitted).detail.query).toBe('al')
+    expect(enter.defaultPrevented).toBe(true)
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const chosen = nextEvent<CustomEvent<{ index: number; option: HTMLElement }>>(
+      search,
+      'st-option'
+    )
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect((await chosen).detail.option).toBe(options[0] as HTMLElement)
+    expect(clicked).toBe(1)
+    search.addEventListener('st-option', event => event.preventDefault(), { once: true })
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(clicked).toBe(1)
+  })
+
+  test('autoactive keeps the first option highlighted as the reader types', async () => {
+    const search = await mount<StSearch>(
+      markup.replace('<st-search own>', '<st-search own autoactive>')
+    )
+    const input = search.querySelector('input') as HTMLInputElement
+    expect(search.active).toBe(0)
+    input.value = 'al'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(search.active).toBe(0)
+  })
+
+  test('rows the site hid are not options', async () => {
+    const search = await mount<StSearch>(markup)
+    const input = search.querySelector('input') as HTMLInputElement
+    const [alpha, beta] = [...search.querySelectorAll<HTMLElement>('[role="option"]')]
+    if (alpha) alpha.hidden = true
+    await new Promise(resolve => setTimeout(resolve, 0))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(input.getAttribute('aria-activedescendant')).toBe(beta?.id ?? 'missing')
+  })
+
+  test('a hidden wrapper closes the list, and a hidden input is not the field', async () => {
+    const search = await mount<StSearch>(
+      `<st-search own><input type="hidden" name="scope"><input aria-label="Search"><div hidden><div role="listbox"><a role="option" href="#a">A</a></div></div></st-search>`
+    )
+    const [scope, field] = [...search.querySelectorAll('input')]
+    expect(scope?.hasAttribute('role')).toBe(false)
+    expect(field?.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  test('typing and a new list reset the highlight; a hidden list closes the field', async () => {
+    const search = await mount<StSearch>(markup)
+    const input = search.querySelector('input') as HTMLInputElement
+    const list = search.querySelector('[role="listbox"]') as HTMLElement
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(search.active).toBe(0)
+    const searched = nextEvent<CustomEvent<{ query: string }>>(search, 'st-search')
+    input.value = 'be'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect((await searched).detail.query).toBe('be')
+    expect(search.active).toBe(-1)
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false)
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    list.innerHTML = '<a role="option" href="#c">Gamma</a>'
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(search.active).toBe(-1)
+    expect(list.querySelector('[role="option"]')?.getAttribute('aria-selected')).toBe('false')
+
+    list.hidden = true
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+    expect(input.hasAttribute('aria-controls')).toBe(false)
+    const down = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    input.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(false)
   })
 })
 
