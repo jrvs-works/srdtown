@@ -7,6 +7,7 @@ interface Props {
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined
+  readonly native?: boolean | undefined
 }
 
 const { class: className, ...properties } = Astro.props
