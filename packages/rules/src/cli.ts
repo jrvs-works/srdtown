@@ -1,19 +1,20 @@
 /**
  * `srdtown-rules find <term> [--dir=<extracted> | --rules-repo=<name>] [--raw] [--limit=N]`:
  * one line per passage, `Book p.N: …snippet…`, across every text in the extract.
- * `srdtown-rules extract [rulesDir=rules]`: writes the extract from the PDFs (needs poppler).
+ * `srdtown-rules extract [rulesDir=rules] [--manifest]`: writes the extract from the PDFs (needs
+ * poppler); with `--manifest`, where the repo's `manifest.json` says.
  *
  * A site that labels its books or narrows the search wraps `runFind` with its own `texts`.
  */
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { extractAll, findExtractDir, LAYER_DIR, listFiles } from './extract'
+import { extractRules, findExtractDir, LAYER_DIR, listFiles } from './extract'
 import { findHits, formatHit, type SearchText } from './find'
 import { joinWraps } from './fold'
 
 const USAGE =
   'Usage: srdtown-rules find <term> [--dir=<extract dir> | --rules-repo=<sibling repo>] [--raw] [--limit=N]\n' +
-  '       srdtown-rules extract [rules dir]'
+  '       srdtown-rules extract [rules dir] [--manifest]'
 
 /** What `runFind` reads and prints through. */
 export interface FindOptions {
@@ -99,8 +100,16 @@ export function main(argv: readonly string[]): number {
   if (command === 'find') return runFind(rest)
   if (command === 'extract') {
     try {
+      const flags = rest.filter(arg => arg.startsWith('-'))
+      const dirs = rest.filter(arg => !arg.startsWith('-'))
+      if (flags.some(flag => flag !== '--manifest') || dirs.length > 1) {
+        console.error(USAGE)
+        return 2
+      }
+      const manifest = flags.includes('--manifest')
+      const dir = dirs[0] ?? 'rules'
       // biome-ignore lint/suspicious/noConsole: a CLI prints its progress
-      extractAll(rest[0] ?? 'rules', console.log)
+      extractRules(dir, console.log, { manifest })
       return 0
     } catch (caught) {
       console.error(caught instanceof Error ? caught.message : String(caught))

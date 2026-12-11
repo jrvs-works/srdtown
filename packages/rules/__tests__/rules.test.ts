@@ -4,6 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   collapseSpace,
+  extractRules,
+  extractTargets,
+  manifestTargets,
+  unlistedTarget,
   findExtractDir,
   findHits,
   fold,
@@ -232,5 +236,114 @@ describe('extract dir and CLI', () => {
     expect(runFind(['x', '--limit='], { dir: sibling, error: e => errors.push(e) })).toBe(2)
     expect(runFind(['x', '--rules-repo='], { error: e => errors.push(e) })).toBe(2)
     expect(runFind(['x', '--limit= '], { dir: sibling, error: e => errors.push(e) })).toBe(2)
+  })
+})
+
+describe('manifest extraction', () => {
+  test('manifestTargets takes each listed PDF, with its raw path when the manifest names any', () => {
+    const files = [
+      { path: 'Book 2.pdf', text: 'extracted/Book 2.txt', raw: 'extracted/raw/Book 2.txt' },
+      { path: 'old/Book 1.pdf', text: 'old/extracted/Book 1.txt', raw: null, current: false },
+      { path: 'maps/Map.pdf', text: null },
+      { path: 'extracted/Errata.txt', text: 'extracted/Errata.txt' }
+    ]
+    expect(manifestTargets({ files })).toEqual([
+      { pdf: 'Book 2.pdf', text: 'extracted/Book 2.txt', raw: 'extracted/raw/Book 2.txt' },
+      { pdf: 'old/Book 1.pdf', text: 'old/extracted/Book 1.txt', raw: undefined, optional: true }
+    ])
+  })
+
+  test('manifestTargets derives raw paths when the manifest names none', () => {
+    expect(
+      manifestTargets({
+        files: [
+          { path: 'srd/Core.pdf', text: 'extracted/srd/Core.txt', raw: null },
+          { path: 'old/Core.pdf', text: 'old/extracted/Core.txt' },
+          { path: 'x/Notes.pdf', text: 'x/unextracted/Notes.txt' }
+        ]
+      })
+    ).toEqual([
+      { pdf: 'srd/Core.pdf', text: 'extracted/srd/Core.txt', raw: 'extracted/raw/srd/Core.txt' },
+      { pdf: 'old/Core.pdf', text: 'old/extracted/Core.txt', raw: 'old/extracted/raw/Core.txt' },
+      { pdf: 'x/Notes.pdf', text: 'x/unextracted/Notes.txt', raw: undefined }
+    ])
+  })
+
+  test('unlistedTarget puts a new PDF beside its listed neighbours', () => {
+    const files = [
+      { path: 'Book 2.pdf', text: 'extracted/Book 2.txt', raw: 'extracted/raw/Book 2.txt' },
+      { path: 'superseded/Book 1.pdf', text: 'superseded/extracted/Book 1.txt', raw: null }
+    ]
+    expect(unlistedTarget('Book 3.pdf', { files })).toEqual({
+      pdf: 'Book 3.pdf',
+      text: 'extracted/Book 3.txt',
+      raw: 'extracted/raw/Book 3.txt'
+    })
+    expect(unlistedTarget('superseded/Book 2.pdf', { files })).toEqual({
+      pdf: 'superseded/Book 2.pdf',
+      text: 'superseded/extracted/Book 2.txt',
+      raw: undefined
+    })
+    expect(
+      unlistedTarget('maps/New.pdf', { files: [...files, { path: 'maps/Old.pdf', text: null }] })
+    ).toBeUndefined()
+    expect(unlistedTarget('tools/fixture.pdf', { files })).toBeUndefined()
+  })
+
+  test('extractTargets refuses a listed PDF that is not there', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'srdtown-extract-'))
+    expect(() => extractTargets(dir, [{ pdf: 'Gone.pdf', text: 'extracted/Gone.txt' }])).toThrow(
+      'Gone.pdf missing: pull the PDFs first'
+    )
+    writeFileSync(join(dir, 'A.pdf'), '')
+    expect(() =>
+      extractTargets(dir, [
+        { pdf: 'A.pdf', text: 'extracted/A.txt', raw: 'extracted/B.txt' },
+        { pdf: 'A.pdf', text: 'extracted/B.txt' }
+      ])
+    ).toThrow('A.pdf (flow) and A.pdf (raw) would both write extracted/B.txt')
+    expect(() => extractTargets(dir, [])).toThrow('Nothing to extract')
+    expect(() =>
+      extractTargets(dir, [{ pdf: 'Old.pdf', text: 'old/Old.txt', optional: true }])
+    ).toThrow('No listed PDF is in')
+    expect(() =>
+      extractTargets(dir, [{ pdf: 'E.pdf', text: 'extracted/Errata.txt', optional: true }], {
+        reserved: ['extracted/Errata.txt']
+      })
+    ).toThrow('E.pdf (flow) and a file the manifest lists would both write extracted/Errata.txt')
+    expect(() =>
+      extractTargets(dir, [{ pdf: 'E.pdf', text: 'extracted/', optional: true }])
+    ).toThrow('is not a .txt path')
+    expect(() => extractTargets(dir, [{ pdf: '../Out.pdf', text: 'x.txt' }])).toThrow(
+      'is not a path inside the rules repo'
+    )
+  })
+
+  test('extractRules reads the manifest and refuses a bad one', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'srdtown-extract-'))
+    mkdirSync(join(dir, 'extracted'))
+    writeFileSync(join(dir, 'extracted/Errata.txt'), 'kept')
+    writeFileSync(
+      join(dir, 'manifest.json'),
+      JSON.stringify({ files: [{ path: 'Gone.pdf', text: 'extracted/Gone.txt' }] })
+    )
+    expect(() => extractRules(dir, () => {}, { manifest: true })).toThrow('No listed PDF is in')
+    expect(() => extractRules(dir)).toThrow('has a manifest.json: extract with --manifest')
+    writeFileSync(join(dir, 'manifest.json'), '{}')
+    expect(() => extractRules(dir, () => {}, { manifest: true })).toThrow('has no "files" list')
+    writeFileSync(join(dir, 'manifest.json'), 'null')
+    expect(() => extractRules(dir, () => {}, { manifest: true })).toThrow('has no "files" list')
+    writeFileSync(join(dir, 'manifest.json'), '{"files":[{"text":"x"}]}')
+    expect(() => extractRules(dir, () => {}, { manifest: true })).toThrow('files[0] needs a "path"')
+    writeFileSync(join(dir, 'manifest.json'), '{"files":[{"path":"A.pdf","text":"a","raw":""}]}')
+    expect(() => extractRules(dir, () => {}, { manifest: true })).toThrow(
+      'files[0] "raw" must be a path or null'
+    )
+    writeFileSync(join(dir, 'manifest.json'), '{"files":[{"path":"A.pdf","current":"false"}]}')
+    expect(() => extractRules(dir, () => {}, { manifest: true })).toThrow(
+      '"current" must be true or false'
+    )
+    writeFileSync(join(dir, 'manifest.json'), '{"files":')
+    expect(() => extractRules(dir, () => {}, { manifest: true })).toThrow('is not valid JSON')
   })
 })
