@@ -20,7 +20,9 @@ jobs:
     if: github.event_name != 'schedule'
     uses: jrvs-works/ci/.github/workflows/test.yml@v1
     with:
-      run: bun run check && bun scripts/publish.ts --dry-run
+      # Kith's Workers test pool and Astro run under Node 22.
+      node-version: "22"
+      run: bun run check && bun scripts/publish.ts --dry-run && bun run kith:check
   audit:
     uses: jrvs-works/ci/.github/workflows/audit.yml@v1
   review:

@@ -3,7 +3,9 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "apps/kith/web",
+    "apps/kith/cms"
   ],
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
@@ -31,6 +33,8 @@
     "site:build": "bun run --filter srd.town build",
     "site:dev": "bun run --filter srd.town dev",
     "storybook": "bun run --filter srd.town-storybook dev",
-    "test:plugin": "bun test ./scripts/plugin.test.ts"
+    "test:plugin": "bun test ./scripts/plugin.test.ts",
+    "kith:check": "bun run --filter kith typecheck && bun run --filter kith test && bun run --filter @kith/cms build",
+    "kith:dev": "bun run --filter kith dev"
   }
 }

@@ -1,0 +1,606 @@
+/*
+ * Lantern: Console's layout and density, in Hearth's warm dark. Type is Plainspoken:
+ * Schibsted Grotesk headings over Hanken Grotesk, small text in Bricolage Grotesque, in plain sentence case.
+ * The tokens are the ones on the "Kith in Lantern" canvas. Every colour on the
+ * site comes from here; a page that needs a new one adds a token, not a hex.
+ */
+:root {
+  --page: #211d1b;
+  --panel: #2a2522;
+  --raised: #342e2a;
+  --deep: #181513;
+  --rule: #3a322d;
+  --border: #4a403a;
+  --border-strong: #8f8177;
+  --text: #f4eee8;
+  --muted: #c4b8ad;
+  --accent: #ff8a4c;
+  --on-accent: #1c1714;
+  --link: #ffb38a;
+  --in: #5fbf7a;
+  --maybe: #f2c94c;
+  --out: #ff7a7a;
+  /* Brass: who runs a game, on its own chip beside the ember of its system. */
+  --lead: #e2c48e;
+  --lead-wash: #3a3122;
+  --lead-edge: #a88d5e;
+
+  --font-body: "Hanken Grotesk", system-ui, sans-serif;
+  --font-head: "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif;
+  /* Code only: knowledge-page snippets and the page editor. Times and counts use .num. */
+  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+  /* Small text: labels, list headings, pills, chips and who sits where. */
+  --font-small: "Bricolage Grotesque", "Hanken Grotesk", system-ui, sans-serif;
+
+  --radius: 8px;
+  --radius-lg: 10px;
+  --radius-sm: 6px;
+  --gutter: 18px;
+
+  /*
+   * The kit's roles (@srdtown/ui reads only these), filled from the tokens
+   * above so its buttons, segments and footer wear Lantern.
+   */
+  --st-ground: var(--page);
+  --st-raised: var(--panel);
+  --st-sunken: var(--deep);
+  --st-overlay: rgb(12 10 9 / 0.7);
+  --st-line: var(--border);
+  --st-line-strong: var(--border-strong);
+  --st-ink: var(--text);
+  --st-ink-muted: var(--muted);
+  --st-ink-subtle: var(--muted);
+  --st-brand: var(--accent);
+  --st-on-brand: var(--on-accent);
+  --st-accent: var(--lead);
+  --st-danger: var(--out);
+  --st-on-danger: var(--on-accent);
+  --st-success: var(--in);
+  --st-warning: var(--maybe);
+  --st-focus: var(--accent);
+  --st-font-body: var(--font-body);
+  --st-font-display: var(--font-head);
+  --st-font-mono: var(--font-mono);
+  --st-text-sm: 13px;
+  --st-radius: var(--radius);
+  --st-radius-lg: var(--radius-lg);
+
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--page);
+  min-height: 100vh;
+}
+h1, h2, h3, p { margin: 0; }
+h1, h3 { font-family: var(--font-head); font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--link); }
+a:hover { color: #fff; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+img { max-width: 100%; }
+
+/* Times, dates and counts: the body face with figures that line up. */
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+/* Small headings over a panel or a section: plain words in sentence case, as written. */
+.label {
+  font-family: var(--font-small);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Header */
+.site-header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px;
+  padding: 0 var(--gutter); min-height: 52px;
+  background: var(--panel); border-bottom: 1px solid var(--deep);
+}
+.wordmark {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--font-head); font-size: 22px; font-weight: 800; letter-spacing: -0.03em;
+  color: var(--text); text-decoration: none;
+}
+.site-nav { display: flex; flex-wrap: wrap; gap: 4px 22px; flex-grow: 1; font-size: 13px; }
+.site-nav a {
+  display: inline-flex; align-items: center; min-height: 52px;
+  color: var(--muted); text-decoration: none;
+}
+.site-nav a[aria-current="page"], .site-nav a.active {
+  color: var(--text); box-shadow: inset 0 -2px 0 var(--accent);
+}
+.avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: var(--radius);
+  background: var(--raised); color: var(--text);
+  font-size: 13px; font-weight: 600; text-decoration: none; overflow: hidden;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+/*
+ * Over a hero image the same header floats as text only: no bar, no rule, the
+ * words carrying their own shadow so they read on any picture.
+ */
+.site-header.over { position: relative; z-index: 2; background: transparent; border-bottom-color: transparent; text-shadow: 0 1px 3px #000c, 0 2px 18px #000a, 0 0 42px #0008; }
+.site-header.over .site-nav a { color: var(--text); }
+.site-header.over .avatar, .site-header.over :is(.btn, st-button) { text-shadow: none; }
+/* On a phone: the wordmark and the avatar share the top line, the links run below. */
+@media (max-width: 640px) {
+  .site-header { column-gap: 12px; }
+  .site-header > .avatar, .site-header > :is(.btn, st-button) { margin-left: auto; }
+  .site-nav { order: 3; flex-basis: 100%; }
+  .site-nav a { min-height: 40px; }
+}
+/* The narrowest phones: closer links, so the five still fit on one line. */
+@media (max-width: 360px) {
+  .site-nav { column-gap: 14px; }
+}
+
+/* Layout */
+.page { max-width: 1120px; margin: 0 auto; padding: 28px var(--gutter) 48px; display: flex; flex-direction: column; gap: 28px; }
+.page-head { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; }
+.page-head h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.025em; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.split { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.split > .main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.split > aside { flex: 1 1 280px; display: flex; flex-direction: column; gap: 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 16px; border-radius: var(--radius);
+  border: 1px solid var(--border-strong); background: var(--panel); color: var(--text);
+  font-weight: 600; font-size: 13px; text-decoration: none; cursor: pointer;
+}
+.btn:hover { color: var(--text); border-color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.08); color: var(--on-accent); }
+.btn.big { min-height: 56px; padding: 0 28px; font-size: 16px; font-weight: 700; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+/* Something that can't be taken back: an outline in red, never a red fill. */
+.btn.danger { border-color: color-mix(in srgb, var(--out) 70%, var(--border)); }
+.btn.danger:hover { border-color: var(--out); color: #fff; }
+/*
+ * The kit's button (<st-button>) in Lantern: the same face as .btn. .btn stays
+ * on router links, the game marks, the evening answer (pressed buttons) and the
+ * CMS link (which needs noreferrer). Its look lives on ::part(control).
+ */
+st-button::part(control) { padding: 0 16px; font-size: 13px; }
+st-button:not([disabled]):not([pressed])::part(control):hover { border-color: var(--text); }
+st-button:not([disabled])[variant="primary"]::part(control):hover { border-color: var(--accent); }
+st-button[size="sm"]::part(control) { min-height: 32px; padding: 0 10px; }
+st-button.big::part(control) { min-height: 56px; padding: 0 28px; font-size: 16px; font-weight: 700; }
+st-button[variant="danger"]::part(control) { background: var(--panel); border-color: color-mix(in srgb, var(--out) 70%, var(--border)); color: var(--text); }
+st-button:not([disabled])[variant="danger"]::part(control):hover { border-color: var(--out); color: #fff; }
+/* The one red fill on the site: stopping the game. */
+st-button.stop-confirm::part(control) { background: #c8322a; border-color: #c8322a; color: #fff; }
+st-button:not([disabled]).stop-confirm::part(control):hover { filter: brightness(1.1); border-color: #c8322a; color: #fff; }
+/* Picking a view: the kit's segmented control, its picked option lit in ember. */
+st-segmented { --st-raised: var(--accent); --st-ink: var(--on-accent); --st-focus: var(--text); }
+st-segmented::part(option) { font-size: 13px; }
+/* Answering for an evening: three buttons, each saved the moment it is pressed. */
+.segmented { display: inline-flex; flex-wrap: wrap; }
+/* Your In / Maybe / Out: kit toggle buttons joined into one bar. Each saves on click,
+ * so it is not st-segmented (a radio group saves on every arrow key). */
+.segmented st-button::part(control) { border-radius: 0; }
+.segmented st-button + st-button::part(control) { border-left-width: 0; }
+.segmented st-button:first-child::part(control) { border-radius: var(--radius) 0 0 var(--radius); }
+.segmented st-button:last-child::part(control) { border-radius: 0 var(--radius) var(--radius) 0; }
+
+/* Panels */
+.panel { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--panel); }
+.panel > .panel-head {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 8px 14px; border-bottom: 1px solid var(--border);
+}
+/* A heading over a list reads as a heading: words in the heading face, no counts, no strip. */
+:is(h2, h3).label {
+  font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--text);
+}
+.panel > :is(h2, h3).panel-head { padding: 14px 16px 4px; border-bottom: 0; align-items: baseline; }
+.panel-head a { font-family: var(--font-body); font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.panel > .panel-body { display: flex; flex-direction: column; gap: 10px; padding: 16px 14px; }
+.panel-row {
+  display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+  min-height: 56px; padding: 10px 14px; border-bottom: 1px solid var(--rule);
+}
+.panel-row:last-child { border-bottom: 0; }
+.panel-row.jeopardy { box-shadow: inset 2px 0 0 var(--maybe); }
+.panel-row.next { box-shadow: inset 2px 0 0 var(--accent); background: var(--raised); }
+.empty { padding: 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--muted); }
+
+/* Status pill */
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: 99px;
+  font-family: var(--font-small); font-size: 12px; font-weight: 500;
+}
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pill, var(--muted)); }
+.pill.in { --pill: var(--in); }
+.pill.maybe { --pill: var(--maybe); }
+.pill.out { --pill: var(--out); }
+.pill.accent { --pill: var(--accent); }
+
+/* Seat and attendance squares */
+.squares { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.squares > span { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border-strong); }
+.squares > .in { background: var(--in); border-color: var(--in); }
+.squares > .maybe { background: var(--maybe); border-color: var(--maybe); }
+.squares > .out { background: var(--out); border-color: var(--out); }
+.squares.big > span { width: 14px; height: 14px; }
+
+/* Forms */
+.field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 180px; }
+.field > label { font-size: 12px; color: var(--muted); }
+.field input, .field select, .field textarea {
+  min-height: 44px; padding: 8px 10px; border: 1px solid var(--border-strong);
+  border-radius: var(--radius); background: var(--deep);
+}
+.field textarea { min-height: 120px; resize: vertical; }
+/*
+ * A field grows along a row. Down a column (a form, a panel's body) its 180px
+ * basis would be its height, leaving a tall empty gap above the input.
+ */
+:is(.stack, .panel > .panel-body:not(.row)) > .field { flex: none; }
+.panel > .panel-body.row { flex-direction: row; flex-wrap: wrap; }
+/* A checkbox big enough for a thumb, and its whole line is the target. */
+input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+label.row:has(> input[type="checkbox"]) { min-height: 44px; cursor: pointer; }
+.notice { padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--deep); }
+.notice.error { border-color: var(--out); }
+
+/* Splash */
+.splash { position: relative; overflow: hidden; min-height: 100vh; display: flex; flex-direction: column; background: var(--deep); }
+/*
+ * An organiser's hero image fades in from the left: nothing behind the words,
+ * full strength on the right. A mask rather than an overlay, so the image is
+ * never greyed where it shows.
+ */
+.splash .hero { position: absolute; inset: 0; background-size: cover; background-position: center right; }
+.splash header:not(.site-header), .splash main, .show-top, .show-slide-words { text-shadow: 0 1px 3px #000c, 0 2px 18px #000a, 0 0 42px #0008; }
+/* The picture is shown whole, so the words carry their own soft shadow, and controls keep their own faces. */
+.splash :is(.btn, st-button), .splash .chip, .splash .pill, .splash .panel, .show-slide-words :is(.btn, st-button, .chip, .pill) { text-shadow: none; }
+.splash main > .label, .show-slide-words > .label { color: var(--text); }
+/*
+ * Over a picture the words sit on a frosted card: the art behind them blurs and
+ * dims a little, and the rest of the picture shows at full strength. The card
+ * has no edge you can find: it reaches --bleed past the words and fades out
+ * over a wide --feather on an eased curve, so it reads as shade that thins
+ * into the picture rather than a shape. --bleed plus the words' padding is at
+ * least --feather, so the words always sit on the card's full strength. Its
+ * bottom spacing is a margin, so the card is only as tall as the words.
+ */
+.words-card { --feather: 180px; --bleed: 140px; position: relative; isolation: isolate; text-shadow: 0 1px 2px #0008; }
+.words-card::before {
+  content: ""; position: absolute; inset: calc(var(--bleed) * -1); z-index: -1; pointer-events: none;
+  background: color-mix(in srgb, var(--deep) var(--shade, 50%), transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15);
+  --fade-x: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.03) calc(var(--feather) * 0.15), rgb(0 0 0 / 0.1) calc(var(--feather) * 0.3), rgb(0 0 0 / 0.25) calc(var(--feather) * 0.45), rgb(0 0 0 / 0.45) calc(var(--feather) * 0.6), rgb(0 0 0 / 0.7) calc(var(--feather) * 0.75), rgb(0 0 0 / 0.88) calc(var(--feather) * 0.88), #000 var(--feather), #000 calc(100% - var(--feather)), rgb(0 0 0 / 0.88) calc(100% - var(--feather) * 0.88), rgb(0 0 0 / 0.7) calc(100% - var(--feather) * 0.75), rgb(0 0 0 / 0.45) calc(100% - var(--feather) * 0.6), rgb(0 0 0 / 0.25) calc(100% - var(--feather) * 0.45), rgb(0 0 0 / 0.1) calc(100% - var(--feather) * 0.3), rgb(0 0 0 / 0.03) calc(100% - var(--feather) * 0.15), transparent 100%);
+  --fade-y: linear-gradient(to bottom, transparent 0, rgb(0 0 0 / 0.03) calc(var(--feather) * 0.15), rgb(0 0 0 / 0.1) calc(var(--feather) * 0.3), rgb(0 0 0 / 0.25) calc(var(--feather) * 0.45), rgb(0 0 0 / 0.45) calc(var(--feather) * 0.6), rgb(0 0 0 / 0.7) calc(var(--feather) * 0.75), rgb(0 0 0 / 0.88) calc(var(--feather) * 0.88), #000 var(--feather), #000 calc(100% - var(--feather)), rgb(0 0 0 / 0.88) calc(100% - var(--feather) * 0.88), rgb(0 0 0 / 0.7) calc(100% - var(--feather) * 0.75), rgb(0 0 0 / 0.45) calc(100% - var(--feather) * 0.6), rgb(0 0 0 / 0.25) calc(100% - var(--feather) * 0.45), rgb(0 0 0 / 0.1) calc(100% - var(--feather) * 0.3), rgb(0 0 0 / 0.03) calc(100% - var(--feather) * 0.15), transparent 100%);
+  -webkit-mask-image: var(--fade-x), var(--fade-y); -webkit-mask-composite: source-in;
+  mask-image: var(--fade-x), var(--fade-y); mask-composite: intersect;
+}
+/* No picture: the Kith mark, big, in the right half. */
+.splash .logo-art { position: absolute; right: 8%; top: 50%; transform: translateY(-50%); width: min(40vw, 72vh, 620px); height: auto; opacity: 0.9; pointer-events: none; }
+.splash header:not(.site-header) { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 32px; }
+.splash main { position: relative; flex-grow: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 24px; padding: 32px 32px 48px; max-width: 760px; }
+.splash h1 { font-size: clamp(48px, 10vw, 88px); line-height: 0.95; font-weight: 800; letter-spacing: -0.035em; }
+.splash .tagline { font-size: 22px; line-height: 1.3; }
+.splash .base-logo { display: block; width: auto; height: auto; max-height: 112px; max-width: min(420px, 100%); object-fit: contain; border-radius: 12px; }
+.card-logo { position: absolute; left: 12px; bottom: 12px; width: auto; height: auto; max-height: 56px; max-width: 60%; object-fit: contain; border-radius: 8px; filter: drop-shadow(0 2px 6px #0009); }
+/* A home base wears the splash: shorter, so the table shows below the fold line. */
+.splash.base { min-height: 88vh; }
+.next-up { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+.next-stamp { font-size: clamp(22px, 4vw, 32px); font-weight: 600; letter-spacing: -0.01em; }
+.section-title { font-family: var(--font-head); font-size: clamp(26px, 4vw, 36px); font-weight: 800; letter-spacing: -0.03em; }
+.roster { width: 100%; border-collapse: collapse; font-size: 13px; }
+.roster td { padding: 9px 14px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.roster tr:last-child td { border-bottom: 0; }
+.roster td + td { padding-left: 0; }
+.roster tr.gm td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.roster tr.gm td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.roster-user { font-family: var(--font-small); }
+.roster-character { font-weight: 600; text-align: right; }
+.roster-character .character-description {
+  display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* A player's own character, under the roster it sits on. */
+.panel > .character-ask { border-top: 1px solid var(--rule); padding-top: 14px; }
+.panel > .character-form { border-top: 1px solid var(--rule); }
+.character-form .field textarea { min-height: 88px; }
+/* The face column is exactly one face wide: as a percentage, the global img max-width let the table squeeze it to an oval. */
+.roster td.roster-face { width: 28px; }
+.discord-avatar { display: block; width: 28px; height: 28px; min-width: 28px; max-width: none; border-radius: 50%; object-fit: cover; background: var(--raised); }
+.chip { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); font-family: var(--font-small); font-size: 13px; font-weight: 500; }
+
+/* Prose (knowledge pages) */
+.prose { font-size: 15px; line-height: 1.6; max-width: 72ch; overflow-wrap: anywhere; }
+.prose h1, .prose h2, .prose h3 { font-family: var(--font-head); margin: 1.2em 0 0.4em; }
+.prose p, .prose ul, .prose ol { margin: 0 0 0.9em; }
+.prose code { font-family: var(--font-mono); background: var(--deep); padding: 1px 4px; border-radius: 4px; }
+
+@media (max-width: 640px) {
+  .splash header:not(.site-header), .splash main { padding-left: 16px; padding-right: 16px; }
+  .page { padding-left: 16px; padding-right: 16px; }
+}
+
+/* On a phone the art sits behind the words, so it steps back. */
+@media (max-width: 640px) {
+  .splash .logo-art { right: -15%; top: 30%; width: 90vw; opacity: 0.2; }
+  /* On a phone the words run the full width, so the picture steps back behind them. */
+}
+
+.prose blockquote { margin: 0 0 0.9em; padding-left: 12px; border-left: 2px solid var(--accent); color: var(--muted); }
+.prose hr { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
+.prose h4 { font-family: var(--font-head); margin: 1em 0 0.3em; }
+.link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+.link-row:last-child { border-bottom: 0; }
+.link-row a { font-weight: 600; overflow-wrap: anywhere; }
+/* On a touch screen a link standing on its own line gets a finger-sized target without moving anything. */
+@media (pointer: coarse) {
+  :is(.link-row, .panel-head, .section-head) a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+}
+.prose > :first-child { margin-top: 0; }
+
+/* The game system, first among the chips and lit like the table's top seat. */
+.chip.system { border-color: var(--accent); color: var(--link); }
+/* Who runs a game, in brass beside the ember of its system. */
+.chip.lead { border-color: var(--lead-edge); background: var(--lead-wash); color: var(--lead); }
+/* A home base's chips, then its way in, in one row on the left. */
+/* A home base's chips on the left, the way in on the right. */
+.hero-actions { gap: 16px 24px; align-items: center; justify-content: space-between; width: 100%; }
+.hero-way-in { gap: 12px; margin-left: auto; }
+/* The words keep their measure; only the chip row runs the full width, so the way in reaches the right edge. */
+.splash.base main { max-width: none; }
+.splash.base main > :not(.hero-actions) { max-width: 728px; }
+/* A home base's words, as one column. Over a picture they sit on the frosted card, reaching back so its solid part lines up with the header. */
+.hero-words { display: flex; flex-direction: column; gap: 24px; }
+.splash.base main > .words-card { max-width: 792px; margin-left: -32px; padding: 40px 48px 40px 64px; }
+@media (max-width: 640px) {
+  .splash.base main > .words-card { --feather: 96px; --bleed: 72px; margin-left: -16px; margin-right: -16px; padding: 32px 28px 32px 32px; }
+}
+.game-marks .btn.sound { white-space: nowrap; }
+@media (max-width: 640px) {
+  /* On a phone a game's chips sit above the way in and stretch to fill each row. */
+  .hero-way-in { width: 100%; }
+  .hero-way-in > * { flex: 1 1 auto; }
+  .hero-way-in :is(.btn, st-button) { flex: 1 1 auto; justify-content: center; }
+  .hero-actions > .game-marks, .show-way-in > .game-marks { width: 100%; }
+  .game-marks > :is(.chip, .btn) { flex: 1 1 auto; justify-content: center; }
+  /* Its chips and the way in take two or three rows down there: keep the words above them. */
+  .show-slide .show-slide-words { padding-bottom: 232px; }
+}
+/* Above a game's name: its system and its sound, the same size side by side. */
+.game-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.game-marks .chip, .game-marks .btn.sound, .game-marks .btn.calendar { min-height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--radius-sm); font-size: 13px; }
+/* The sound never plays by itself: until it is pressed, its button glows faintly in ember. */
+.game-marks .btn.sound[data-unheard] { border-color: var(--accent); box-shadow: 0 0 14px 2px color-mix(in srgb, var(--accent) 40%, transparent); }
+.game-marks .btn.calendar { justify-content: center; width: 36px; padding: 0; line-height: 0; }
+/* Beside the way in, the chips stand as tall as its buttons: big on a home base, plain in the signed-out footer. */
+.hero-actions .game-marks :is(.chip, .btn) { min-height: 56px; padding: 0 20px; border-radius: var(--radius); font-size: 15px; }
+.hero-actions .game-marks .btn.calendar { width: 56px; padding: 0; }
+.show-bottom .game-marks :is(.chip, .btn) { min-height: 44px; padding: 0 16px; border-radius: var(--radius); font-size: 14px; }
+.show-bottom .game-marks .btn.calendar { width: 44px; padding: 0; }
+
+/*
+ * The landing, for someone not signed in: one screen tall and never scrolls.
+ * Each game fills it in turn, its art behind, its name at the bottom left,
+ * and the way in along the bottom edge.
+ */
+html.no-scroll, html.no-scroll body { overflow: hidden; height: 100%; }
+.show { position: relative; height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; background: var(--deep); }
+.show-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 20px 32px; }
+.show-about { margin: 0; font-size: 15px; color: color-mix(in srgb, var(--text) 85%, transparent); text-shadow: 0 1px 6px var(--deep); }
+/* Over bright art Kith's own line gets a small patch of the same blur, barely darkened. */
+.show-about.words-card { --feather: 40px; --bleed: 40px; --shade: 15%; padding: 4px 10px; color: var(--text); text-shadow: 0 1px 3px #000c, 0 2px 12px #0008; }
+/* Kith's own mark over a picture: the same blur, barely darkened, and the words keep their own shadow. */
+.wordmark.words-card { --feather: 40px; --bleed: 40px; --shade: 15%; text-shadow: 0 1px 3px #000c, 0 2px 12px #0008; }
+.show-slides { position: absolute; inset: 0; }
+.show-slides { overflow: hidden; }
+.show-slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; visibility: hidden; overflow: hidden; }
+/* The art is drawn a little larger than its slide (the drift), so each slide clips its own: a slide that has moved off-screen must not leave a strip of its art at the edge. */
+/* The game coming in slides across from one side while the one going out slides off the other. */
+.show-slide[data-current], .show-slide[data-motion] { visibility: visible; }
+.show-slide[data-motion] { animation: 800ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+.show-slide[data-motion="in-next"] { animation-name: show-in-next; }
+.show-slide[data-motion="in-prev"] { animation-name: show-in-prev; }
+.show-slide[data-motion="out-next"] { animation-name: show-out-next; }
+.show-slide[data-motion="out-prev"] { animation-name: show-out-prev; }
+@keyframes show-in-next { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes show-in-prev { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes show-out-next { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes show-out-prev { from { transform: translateX(0); } to { transform: translateX(100%); } }
+.show-art { position: absolute; inset: 0; background-size: cover; background-position: center; transform: scale(1.04); }
+.show-slide[data-current] .show-art { animation: show-drift 14s ease-out both; }
+/* A game's own page is its slide holding still: no drift. */
+.show-slide[data-still] .show-art { animation: none; transform: none; }
+/* Darkest where the words are: under them and to their left. */
+/*
+ * The art shows whole, as it does on a game's own page: the words carry their
+ * own shadow. Only the bottom edge darkens, under the dots and the way in.
+ */
+.show-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, color-mix(in srgb, var(--deep) 80%, transparent), transparent 22%); }
+.show-mark { position: absolute; right: 8%; top: 50%; transform: translateY(-50%); width: min(40vw, 62vh, 560px); height: auto; opacity: 0.9; pointer-events: none; }
+/* A slide is set like a game's own page: the same sizes, the same spacing. */
+.show-slide-words { position: relative; display: flex; flex-direction: column; gap: 24px; max-width: 760px; padding: 0 32px 168px; }
+.show-slide-words h1 { font-size: clamp(48px, 10vw, 88px); line-height: 0.95; font-weight: 800; letter-spacing: -0.035em; }
+.show-slide-words h1 a { color: inherit; text-decoration: none; }
+.show-slide-words h1 a:hover { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 8px; text-decoration-color: var(--accent); }
+.show-tagline { font-size: 22px; line-height: 1.3; max-width: 46ch; }
+.show-pitch { font-size: clamp(15px, 1.8vw, 17px); line-height: 1.5; max-width: 58ch; }
+.show-pitch p { margin: 0; }
+.show-pitch p + p { margin-top: 0.6em; }
+.show-bottom { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 20px 32px 28px; }
+.show-dots { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A game's chips on the left and the way in on the right, along the bottom of the slideshow and a game's own page alike. */
+.show-bottom:has(.show-way-in > .game-marks) { flex-direction: column; align-items: stretch; }
+.show-way-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.show-way-in > .row { margin-left: auto; }
+@media (max-width: 640px) {
+  .show-bottom:has(.show-way-in > .game-marks) { flex-direction: column-reverse; }
+  .show-way-in { flex-direction: column; align-items: stretch; }
+  .show-way-in > .row { margin-left: 0; }
+}
+.show-dots button { position: relative; width: 36px; height: 6px; padding: 0; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--text) 28%, transparent); cursor: pointer; }
+/* A larger target than the bar itself, for fingers. (The bar must not clip it, or the extra target is dead.) */
+.show-dots button::before { content: ""; position: absolute; inset: -19px -4px; }
+.show-dots button[aria-current="true"] { background: color-mix(in srgb, var(--text) 45%, transparent); }
+.show-dots button[aria-current="true"]:not(:has(.fill)) { background: var(--accent); }
+.show-dots .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: left; animation: show-fill linear both; }
+@keyframes show-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes show-drift { from { transform: scale(1.1); } to { transform: scale(1.04); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .show-slide[data-motion] { animation: none; }
+  .show-slide[data-motion^="out"] { visibility: hidden; }
+  .show-slide[data-current] .show-art { animation: none; }
+}
+
+@media (max-width: 640px) {
+  .show-top { padding: 16px; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .show-slide-words { padding: 0 16px 136px; }
+  .show-bottom { padding: 16px 16px 20px; flex-direction: column-reverse; align-items: stretch; }
+  .show-bottom .row { justify-content: space-between; }
+  .show-dots { justify-content: center; }
+  .show-mark { right: -15%; top: 30%; width: 90vw; opacity: 0.2; }
+  .show-hint { display: none; }
+  .show-bottom :is(.btn, st-button) { flex: 1; justify-content: center; }
+  /* The words grow up from the bottom; a long description would climb under the header. */
+  .show-pitch { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+}
+/* A shorter phone (an SE, or a browser with its bars showing): the name and tagline are enough. */
+@media (max-width: 640px) and (max-height: 760px) {
+  .show-pitch { display: none; }
+  .show-slide-words { gap: 16px; }
+}
+
+/* Very short screens (a phone on its side): the words shrink before anything scrolls. */
+@media (max-height: 520px) {
+  .show-slide-words { gap: 8px; padding-bottom: 84px; }
+  .show-slide-words h1 { font-size: clamp(32px, 7vh, 56px); }
+  .show-pitch { display: none; }
+  }
+
+/*
+ * On a slide with art, the words' bottom spacing moves outside the card (a
+ * margin), and the card's padding leaves room for its fade: its solid part
+ * starts where the words used to, and the words sit a little further in.
+ */
+.show-slide .words-card { padding: 48px 48px 48px 64px; margin-bottom: 120px; }
+@media (max-width: 640px) {
+  .show-slide .words-card { --feather: 96px; --bleed: 72px; padding: 32px 28px 32px 32px; margin-bottom: 200px; }
+}
+@media (max-height: 520px) {
+  .show-slide .words-card { --feather: 64px; --bleed: 48px; padding: 20px 24px 20px 32px; margin-bottom: 64px; }
+}
+
+/*
+ * The stop sign: always in the corner of a signed-in home base, the one red
+ * thing on the page, so it can be found mid-game without looking for it.
+ */
+.stop-sign {
+  position: fixed; z-index: 20; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom));
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 6px 16px 6px 6px;
+  border: 1px solid color-mix(in srgb, var(--out) 60%, var(--border)); border-radius: 999px;
+  background: var(--deep); color: var(--text); font-weight: 700; cursor: pointer;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+}
+.stop-sign:hover { border-color: var(--out); }
+.stop-sign:focus-visible { outline: 2px solid var(--out); outline-offset: 3px; }
+.stop-octagon {
+  display: grid; place-items: center; width: 36px; height: 36px;
+  clip-path: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%);
+  background: #c8322a; color: #fff; font-family: var(--font-small); font-size: 10px; letter-spacing: 0.04em;
+}
+.stop-dialog {
+  width: min(440px, calc(100vw - 32px)); padding: 22px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--panel); color: var(--text);
+}
+.stop-dialog::backdrop { background: rgb(12 10 9 / 0.7); }
+.stop-dialog h2 { margin: 0; font-family: var(--font-head); }
+.stop-dialog p { margin: 0; line-height: 1.5; }
+/*
+ * On a phone the page runs the full width under it, so the sign is the octagon
+ * alone: still the one red thing in the corner, without sitting on the buttons
+ * of every row it scrolls past. Its name stays for screen readers.
+ */
+@media (max-width: 640px) {
+  .stop-sign { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); padding: 6px; }
+  .stop-sign .stop-octagon { width: 40px; height: 40px; }
+  .stop-sign .stop-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Room under the footer, so the stop sign never sits on its stamp or the last panel. */
+body:has(.stop-sign) st-footer.site-footer::part(footer) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+/* The rules: numbered, each with its own heading. */
+.rules { margin: 0; padding: 0; list-style: none; counter-reset: rule; display: flex; flex-direction: column; gap: 28px; }
+.rules li { counter-increment: rule; display: grid; grid-template-columns: 2.2em 1fr; column-gap: 12px; }
+.rules li::before { content: counter(rule); grid-row: span 2; font-size: 28px; font-weight: 800; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.rules h2 { font-size: 22px; line-height: 1.2; margin: 0 0 6px; }
+.rules p { margin: 0; line-height: 1.55; max-width: 62ch; }
+
+/* A campaign's past sessions: the date, the episode's name, and a way to name it. */
+.past-sessions { list-style: none; margin: 0; padding: 0; }
+.past-session {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
+  padding: 10px 14px; border-bottom: 1px solid var(--rule);
+}
+.past-session:last-child { border-bottom: 0; }
+.past-date { flex: 0 0 auto; min-width: 9.5em; font-size: 13px; }
+.past-title { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.past-name { flex: 0 0 auto; }
+.past-name::part(control) { min-height: 36px; padding: 0 12px; }
+.past-edit { flex: 1 1 100%; align-items: flex-end; gap: 8px; }
+
+/* The fallback under the signup buttons when somebody fell off sign-in: one
+   line of words and one short row, so it fits a no-scroll slide. */
+.interest-by-name { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; font-size: 14px; max-width: 34rem; }
+.interest-by-name-row { display: flex; gap: 8px; }
+.interest-by-name input {
+  flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--border-strong);
+  border-radius: var(--radius); background: var(--deep); color: var(--text); font: inherit;
+}
+.interest-by-name st-button { white-space: nowrap; }
+.error-text { color: var(--out); margin: 0; }
+/* With the fallback showing, the pitch steps aside so a no-scroll slide still fits. */
+.show-slide-words:has(.interest-by-name) .show-pitch { display: none; }
+
+/* "Something broken? Text … to get Jarvis" on every error (GetJarvis.tsx). */
+.get-jarvis { margin: 8px 0 0; font-size: 14px; }
+.notice.error > p { margin: 0; }
+
+/*
+ * The site footer (st-footer from the kit): Kith's links and the JRVS.works
+ * stamp on one slim line, no taller than the links themselves.
+ */
+/* No scrolling a page does not need (Jrvs): the app is at least one screen tall
+   and the footer sits at its foot on a short page, below the content on a long
+   one, in the flow, never fixed. Every child keeps the full width it had as a block. */
+#root { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+#root > * { width: 100%; flex-shrink: 0; }
+#root > st-footer.site-footer { margin-top: auto; }
+st-footer.site-footer { --st-sunken: var(--panel); --st-line: var(--deep); --st-footer-width: 1084px; --st-tap: 52px; }
+st-footer.site-footer::part(footer) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 22px; padding-block: 0; }
+st-footer.site-footer::part(note) { display: none; }
+st-footer.site-footer::part(stamps) { margin-left: auto; }
+st-footer.site-footer :is(a) { font-size: 13px; color: var(--muted); }
+/* In the slideshow's bottom bar the stamp sits on the way-in row, shorter than its button. */
+st-jrvs-works-stamp.show-made { height: 24px; margin-right: 8px; color: var(--text); }
+/* The one-screen slideshow carries the stamp in its own bottom bar instead. */
+html.no-scroll st-footer.site-footer, body:has(.show) st-footer.site-footer { display: none; }
