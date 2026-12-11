@@ -1,5 +1,12 @@
 # @srdtown/ui
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.18.0
+
 ## 0.17.0
 
 ### Patch Changes
