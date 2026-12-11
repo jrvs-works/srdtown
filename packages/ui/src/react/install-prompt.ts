@@ -7,6 +7,8 @@ import '../install-prompt'
 export type { StInstallEvent } from '../install-prompt'
 
 export interface InstallPromptProps {
+  /** The site's own button, the element's child, is the control. */
+  readonly native?: boolean
   readonly onStInstall?: (event: StInstallEvent) => void
 }
 
