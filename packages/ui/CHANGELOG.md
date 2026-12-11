@@ -1,5 +1,18 @@
 # @srdtown/ui
 
+## 0.27.0
+
+### Minor Changes
+
+- [#96](https://github.com/jrvs-works/srdtown/pull/96) [`f760da0`](https://github.com/jrvs-works/srdtown/commit/f760da08bb6d383d5dce91b89ff2f4fd1e6b1cb2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-citation` takes `printings`: a line of citations, one per printing, which the site writes as children in slots `printing-1`, `printing-2`… (its own links or text). The element sets them on one line with a bold `separator` (default `//`) between two, breaking the line only there; server-rendered, it needs no script.
+
+- [#98](https://github.com/jrvs-works/srdtown/pull/98) [`f22c037`](https://github.com/jrvs-works/srdtown/commit/f22c03779ccccdf6eec19ebb60169fee80f7b000) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Add `st-checkbox`, `st-radio` and `st-radio-group`, and `native` on `st-field`, `st-checkbox` and `st-radio` (the site's own label and input stay in the page), with `@srdtown/ui/field.css` and `@srdtown/ui/choice.css` for their kit look.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.27.0
+
 ## 0.26.0
 
 ### Minor Changes
