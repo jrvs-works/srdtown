@@ -38,7 +38,7 @@
     "site:dev": "bun run --filter srd.town dev",
     "storybook": "bun run --filter srd.town-storybook dev",
     "test:plugin": "bun test ./scripts/plugin.test.ts",
-    "kith:check": "bun run --filter kith typecheck && bun run --filter kith test && bun run --filter @kith/cms build",
+    "kith:check": "bun run build && bun run --filter kith typecheck && bun run --filter kith test && bun run --filter @kith/cms build",
     "kith:dev": "bun run --filter kith dev"
   }
 }

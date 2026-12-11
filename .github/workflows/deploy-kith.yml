@@ -4,6 +4,7 @@
 # It runs after the CI workflow finishes on main. CI holds all three required
 # checks (Test, Audit and Review, from jrvs-works/ci), so a green CI means all
 # three passed on that commit. Only a commit that touches Kith (apps/kith, the
+# kit packages its site builds from, packages/ui and packages/core, the
 # lockfile, this workflow or the scripts it runs) deploys; a kit-only commit
 # leaves Kith as it is. It skips a commit that is no longer main's head, so a
 # slow run can't roll production back. A red CI deploys nothing. To redeploy,
@@ -57,7 +58,7 @@ jobs:
           # Main takes squash merges, so the commit's own files are the change. A failed
           # lookup fails the run, so a flaky API never skips a real deploy in silence.
           files=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --paginate --jq '.files[].filename')
-          if printf '%s\n' "$files" | grep -qE '^(apps/kith/|bun\.lock$|package\.json$|\.bun-version$|\.github/workflows/deploy-kith\.yml$|\.github/scripts/)'; then
+          if printf '%s\n' "$files" | grep -qE '^(apps/kith/|packages/(ui|core)/|bun\.lock$|package\.json$|\.bun-version$|\.github/workflows/deploy-kith\.yml$|\.github/scripts/)'; then
             echo ready=true >> "$GITHUB_OUTPUT"
           else echo "::notice title=Deploy Kith::$SHA doesn't touch Kith, so nothing deploys."; fi
       - id: head
@@ -119,6 +120,8 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+      # Kith's site builds from the workspace kit, so the packages build first.
+      - run: bun run build
       # Deploy credentials live in the jrvs-works-ci 1Password Environment. The
       # service-account token (an org secret, read-only on that Environment) is
       # the one credential GitHub holds; only main may deploy to production.
