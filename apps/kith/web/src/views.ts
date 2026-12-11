@@ -31,7 +31,7 @@ export function sendView(pathname: string): void {
   if (pathname === last) return;
   last = pathname;
   if (!view) return;
-  void fetch("/api/hub/view", {
+  void fetch("/api/v1/views", {
     method: "POST",
     credentials: "same-origin",
     keepalive: true,

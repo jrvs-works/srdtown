@@ -11,9 +11,9 @@ import { fakeDiscord } from "./discord.ts";
 const app = createApp();
 const discord = await fakeDiscord();
 
-function view(input: unknown, origin = "https://kith.test") {
+function view(input: unknown, origin = "https://kith.test", path = "/api/hub/view") {
   return app.fetch(
-    new Request("https://kith.test/api/hub/view", {
+    new Request(`https://kith.test${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", origin },
       body: JSON.stringify(input),
@@ -68,6 +68,29 @@ describe("counting a page opened", () => {
     await db(env).update(schema.campaigns).set({ visibility: "members" }).where(eq(schema.campaigns.id, "colossus"));
     expect((await view({ page: "game", id: "colossus" })).status).toBe(204);
     expect(await rows()).toEqual([]);
+  });
+});
+
+describe("counting a page opened under /api/v1", () => {
+  const v1 = (input: unknown, origin = "https://kith.test") => view(input, origin, "/api/v1/views");
+
+  it("counts what the hub counts, and never refuses", async () => {
+    expect((await v1({ page: "front" })).status).toBe(204);
+    await v1({ page: "game", id: "colossus" });
+    expect((await v1({ page: "front" }, "https://evil.example")).status).toBe(204);
+    expect((await v1({ page: "made-up" })).status).toBe(204);
+    const noOrigin = await app.fetch(
+      new Request("https://kith.test/api/v1/views", { method: "POST", headers: { "content-type": "application/json" }, body: '{"page":"front"}' }),
+      { ...discord.env(env), CONSOLE_SESSION_SECRET: "a-secret" },
+    );
+    expect(noOrigin.status).toBe(204);
+    const notJson = await app.fetch(
+      new Request("https://kith.test/api/v1/views", { method: "POST", headers: { origin: "https://kith.test" }, body: "nope" }),
+      { ...discord.env(env), CONSOLE_SESSION_SECRET: "a-secret" },
+    );
+    expect(notJson.status).toBe(204);
+    const byTarget = Object.fromEntries((await rows()).map((r) => [r.target, r.n]));
+    expect(byTarget).toEqual({ front: 1, "campaign:colossus": 1 });
   });
 });
 

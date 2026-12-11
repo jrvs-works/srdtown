@@ -4,10 +4,13 @@ import { db, schema } from "../../db/index.ts";
 import type { InteractionUser } from "../../discord/types.ts";
 import { listingFor, type Listing } from "../../hub/listings.ts";
 import type { Viewer } from "../../hub/visibility.ts";
-import { atTheDoor, checkLater } from "../../hub/server-door.ts";
+import { atTheDoor, checkLater, isProvisional } from "../../hub/server-door.ts";
 import { loadProjectionTarget } from "../../projection/target.ts";
 import { takesIntent } from "../../sessions/lifecycle.ts";
-import { dayTarget, track } from "../../obs/funnel.ts";
+import { campaignTarget, dayTarget, track } from "../../obs/funnel.ts";
+import { joinForming, leaveForming, type FormingOutcome } from "../../campaigns/forming-signup.ts";
+import { rearm } from "../../jobs/arm.ts";
+import { roleJob } from "../../hub/game-role.ts";
 import { answerPoll } from "../../polls/respond.ts";
 import { pollAccess } from "./days-polls.ts";
 import { freshViewerIn } from "./viewer.ts";
@@ -95,6 +98,40 @@ export async function seatAtDay(
     }
   }
   return { ok: true, listing: await listingFor(env, "game-day", gameDayId, viewer) };
+}
+
+/**
+ * Sign up to a campaign still forming: a seat (`seat`; on a full table that is
+ * the waitlist), the waitlist, Interested, or out again. A newly signed-up
+ * player who is in the server is given the game's role; one waiting at the
+ * door gets it when they arrive. A repeat click changes nothing and gives
+ * nothing, so a role a GM took off stays off.
+ */
+export async function signUpForming(
+  env: Env,
+  campaignId: string,
+  actor: InteractionUser,
+  action: "seat" | "waitlist" | "interested" | "out",
+  viewer: Viewer,
+): Promise<{ ok: true; outcome: Exclude<FormingOutcome, "not-forming" | "no-such-campaign">; listing: Listing | undefined } | Refused> {
+  // Visibility first: a campaign you cannot see is not one you can join.
+  const listing = await listingFor(env, "campaign", campaignId, viewer);
+  if (!listing) return { refused: "unknown", message: "Kith has no listing here, or it is not public." };
+  if (action !== "out") {
+    if (!listing.open) return { refused: "closed", message: "That campaign has stopped taking signups." };
+    const refused = await doorRefusal(env, actor.id);
+    if (refused) return refused;
+  }
+  const outcome =
+    action === "out" ? await leaveForming(env, campaignId, actor.id) : await joinForming(env, campaignId, actor.id, action);
+  if (outcome === "not-forming") return { refused: "closed", message: "That campaign has stopped taking signups." };
+  if (outcome === "no-such-campaign") return { refused: "unknown", message: "Kith has no listing here, or it is not public." };
+  const joined = outcome === "seated" || outcome === "waitlisted" || outcome === "interested";
+  if (joined) {
+    await track(env, "signup.made", { userId: actor.id, target: campaignTarget(campaignId), detail: outcome });
+    if (!(await isProvisional(env, actor.id))) await rearm(db(env), [roleJob(actor.id, campaignId)]);
+  }
+  return { ok: true, outcome, listing: await listingFor(env, "campaign", campaignId, viewer) };
 }
 
 /**

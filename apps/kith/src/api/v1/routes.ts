@@ -1,4 +1,5 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { HTTPException } from "hono/http-exception";
 import { sessionFrom } from "../../console/session.ts";
 import {
   Agenda,
@@ -14,6 +15,7 @@ import {
 } from "./schemas.ts";
 import { gameDayOf, gameDaysOf, pollOf } from "./days-polls.ts";
 import { actorOf, answerDates, answerSession, seatAtDay } from "./writes.ts";
+import { siteWrites } from "./site-writes.ts";
 import { Id, body, json, origin, refusal, refuse, refused, writeGuard, type V1Env } from "./http.ts";
 import { freshViewerIn } from "./viewer.ts";
 import { circleOfGameDay } from "../../circles/index.ts";
@@ -154,7 +156,16 @@ const rsvpRoute = createRoute({
     ),
   },
   responses: {
-    200: json(Session, "The session, with your answer"),
+    200: json(
+      z.object({
+        intent: z.enum(["in", "out", "maybe"]),
+        session: Session.nullable().openapi({
+          description:
+            "The session with your answer, or null when you may answer it but not read it back: a seat still held at the door, or a test game's roster.",
+        }),
+      }),
+      "Your answer, saved",
+    ),
     400: refusal("Not an answer"),
     401: refusal("Not signed in"),
     403: refusal("Not sent from Kith"),
@@ -171,7 +182,14 @@ const seatRoute = createRoute({
   summary: "Take a seat at a game day, queue for one, say you're interested, or give it back",
   request: { params: Id, ...body(z.object({ action: z.enum(["seat", "waitlist", "interested", "out"]) })) },
   responses: {
-    200: json(GameDay, "The day, with your seat"),
+    200: json(
+      z.object({
+        day: GameDay.nullable().openapi({
+          description: "The day with your seat, or null when you may take a seat but not read the day back.",
+        }),
+      }),
+      "Your seat, saved",
+    ),
     400: refusal("Not an action"),
     401: refusal("Not signed in"),
     403: refusal("Not let into the circle's server, or not sent from Kith"),
@@ -217,6 +235,10 @@ export function v1Routes() {
   });
 
   v1.onError((error, c) => {
+    // A body that isn't JSON at all, or any other refusal Hono raises, is the caller's mistake, not Kith's.
+    if (error instanceof HTTPException && error.status < 500) {
+      return c.json({ error: { code: "invalid" as const, message: error.status === 400 ? "Send a JSON body." : error.message || "Bad request." } }, error.status);
+    }
     console.error("v1 failed", c.req.method, c.req.path, error);
     return refuse(c, "internal", "Something went wrong on Kith's side.");
   });
@@ -297,9 +319,8 @@ export function v1Routes() {
     const { intent, note } = c.req.valid("json");
     const outcome = await answerSession(c.env, id, actor, intent, note);
     if ("refused" in outcome) return refused(c, outcome);
-    const session = await sessionOf(c.env, id, actor.id);
-    if (!session) return refuse(c, "not_found", "No such session.");
-    return c.json(session, 200);
+    // Saved either way; who may answer (atTable) is wider than who may read it back (sessionOf).
+    return c.json({ intent, session: (await sessionOf(c.env, id, actor.id)) ?? null }, 200);
   });
 
   v1.openapi(seatRoute, async (c) => {
@@ -309,9 +330,8 @@ export function v1Routes() {
     const viewer = await freshViewerIn(c.env, actor.id, await circleOfGameDay(c.env, id));
     const outcome = await seatAtDay(c.env, id, actor, c.req.valid("json").action, viewer);
     if ("refused" in outcome) return refused(c, outcome);
-    const day = await gameDayOf(c.env, id, actor.id);
-    if (!day) return refuse(c, "not_found", "No such game day.");
-    return c.json(day, 200);
+    // Saved either way; the read-back's cached viewer can be narrower than the write's fresh one.
+    return c.json({ day: (await gameDayOf(c.env, id, actor.id)) ?? null }, 200);
   });
 
   v1.openapi(pollResponseRoute, async (c) => {
@@ -326,6 +346,7 @@ export function v1Routes() {
   });
 
   siteRoutes(v1);
+  siteWrites(v1);
 
   v1.doc31("/openapi.json", {
     openapi: "3.1.0",

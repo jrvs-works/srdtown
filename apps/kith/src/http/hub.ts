@@ -15,22 +15,22 @@ import { publicCampaigns } from "../hub/public-campaigns.ts";
 import { agendaFor } from "../hub/agenda.ts";
 import { isMemberOf } from "../hub/membership.ts";
 import { linksFor, pageFor, pagesFor } from "../hub/knowledge.ts";
-import { joinForming, leaveForming } from "../campaigns/forming-signup.ts";
-import { answerSession, doorRefusal, seatAtDay, type Refused } from "../api/v1/writes.ts";
+import { answerSession, seatAtDay, signUpForming, type Refused } from "../api/v1/writes.ts";
 import type { InteractionUser } from "../discord/types.ts";
 import { cmsSections, toMarkdown } from "../cms/content.ts";
-import { isProvisional, serverStatusFor } from "../hub/server-door.ts";
-import { roleJob } from "../hub/game-role.ts";
+import { serverStatusFor } from "../hub/server-door.ts";
 import { addClaim, normaliseUsername } from "../hub/interest-claims.ts";
-import { campaignTarget, dayTarget, track } from "../obs/funnel.ts";
+import { track } from "../obs/funnel.ts";
 import { countView } from "../obs/views.ts";
-import { rearm } from "../jobs/arm.ts";
+import { viewTarget } from "../obs/view-target.ts";
 import { SUGGESTION_MAX, gameFor, leaveSuggestion, pressStopSign } from "../hub/safety.ts";
 import { SESSION_TITLE_MAX, nameSession } from "../sessions/title.ts";
 import { InvalidCharacter, characterFrom, putOwnCharacter } from "../hub/characters.ts";
 
 /**
- * `/api/hub/*`: the site's API, for everybody.
+ * `/api/hub/*`: the site's old API, for everybody. The site now uses `/api/v1`
+ * (`src/api/v1/site.ts`, `site-writes.ts`); this stays for one deploy so open
+ * pages keep working, then goes.
  *
  * The rest of `/api/*` is the organiser console and sits behind the organiser
  * gate. These routes do not: reads answer anybody and filter by
@@ -178,33 +178,16 @@ export function hubRoutes() {
     if (actor instanceof Response) return actor;
     const action = signupAction((await body(c)).action);
     const id = c.req.param("id");
-
-    // Visibility first: a campaign you cannot see is not one you can join.
-    const listing = await listingFor(c.env, "campaign", id, c.get("viewer"));
-    if (!listing) return c.json({ error: "Kith has no listing here, or it is not public." }, 404);
-
-    if (!action) return c.json({ error: "action is in, interested or out" }, 400);
-    if (action !== "out") {
-      if (!listing.open) return c.json({ error: "That campaign has stopped taking signups." }, 409);
-      const refused = await doorRefusal(c.env, actor.id);
-      if (refused) return refusedHere(c, refused);
+    if (!action) {
+      // Visibility answers before the action is read, as it always has.
+      if (!(await listingFor(c.env, "campaign", id, c.get("viewer")))) {
+        return c.json({ error: "Kith has no listing here, or it is not public." }, 404);
+      }
+      return c.json({ error: "action is in, interested or out" }, 400);
     }
-    const outcome =
-      action === "out" ? await leaveForming(c.env, id, actor.id) : await joinForming(c.env, id, actor.id, action);
-    if (outcome === "not-forming") return c.json({ error: "That campaign has stopped taking signups." }, 409);
-    if (outcome === "seated" || outcome === "waitlisted" || outcome === "interested") {
-      await track(c.env, "signup.made", { userId: actor.id, target: campaignTarget(id), detail: outcome });
-    }
-    // Newly signed up and in the server (or not known not to be): the game's
-    // role. Somebody waiting at the door gets it when they arrive instead. A
-    // repeat click ("unchanged") gives nothing, so a role a GM took off stays off.
-    if (
-      (outcome === "seated" || outcome === "waitlisted" || outcome === "interested") &&
-      !(await isProvisional(c.env, actor.id))
-    ) {
-      await rearm(db(c.env), [roleJob(actor.id, id)]);
-    }
-    return c.json({ outcome, listing: await listingFor(c.env, "campaign", id, c.get("viewer")) });
+    const outcome = await signUpForming(c.env, id, actor, action, c.get("viewer"));
+    if ("refused" in outcome) return refusedHere(c, outcome);
+    return c.json({ outcome: outcome.outcome, listing: outcome.listing });
   });
 
   /**
@@ -399,35 +382,4 @@ async function body(c: Context<HubEnv>): Promise<Record<string, unknown>> {
 
 function unixNow(): number {
   return Math.floor(Date.now() / 1000);
-}
-
-/**
- * What a view is of, as `page_views` names it, or undefined for a page this
- * viewer can't see. Test games are never counted (AGENTS.md: they never reach
- * prod), so an organiser trying one out doesn't show up as a visit.
- */
-async function viewTarget(env: Env, input: Record<string, unknown>, viewer: Viewer): Promise<string | undefined> {
-  const id = typeof input.id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(input.id) ? input.id : undefined;
-  switch (input.page) {
-    case "front":
-      return "front";
-    case "game": {
-      if (!id) return undefined;
-      const game = await gameFor(env, id, viewer);
-      if (!game || game.staging) return undefined;
-      return game.kind === "campaign" ? campaignTarget(id) : `game:${id}`;
-    }
-    case "game-day": {
-      if (!id || !(await listingFor(env, "game-day", id, viewer))) return undefined;
-      const row = await db(env)
-        .select({ staging: schema.games.staging })
-        .from(schema.gameDays)
-        .leftJoin(schema.games, eq(schema.gameDays.gameId, schema.games.id))
-        .where(eq(schema.gameDays.id, id))
-        .get();
-      return row && row.staging !== 1 ? dayTarget(id) : undefined;
-    }
-    default:
-      return undefined;
-  }
 }

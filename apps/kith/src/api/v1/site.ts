@@ -120,7 +120,8 @@ const homeRoute = createRoute({
 const publicAgendaRoute = createRoute({
   method: "get",
   path: "/agenda",
-  summary: "Every session anybody may see for the next six weeks, yours marked",
+  summary: "The next six weeks: every session anybody may see (public, the default), or only your own tables' (mine)",
+  request: { query: z.object({ scope: z.enum(["public", "mine"]).optional() }) },
   responses: { 200: json(Agenda, "The agenda") },
 });
 
@@ -222,7 +223,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   });
 
   v1.openapi(publicAgendaRoute, async (c) => {
-    const agenda = await agendaFor(c.env, await viewer(c.env, c.get("userId")), "public", new Date());
+    const agenda = await agendaFor(c.env, await viewer(c.env, c.get("userId")), c.req.valid("query").scope ?? "public", new Date());
     return c.json(Agenda.parse(agenda), 200);
   });
 
