@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.24.0
+
+### Minor Changes
+
+- [#79](https://github.com/jrvs-works/srdtown/pull/79) [`0988ba8`](https://github.com/jrvs-works/srdtown/commit/0988ba82d59e57b33fa730b75b7e5d162a894c21) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Written `st-tab`s with no `st-tab-panel` stand alone: the page shows its own regions, each tab keeps the `aria-controls` the page gave it, and the tabs keep selection, the tab order and the keyboard. The tabs no longer remove an `aria-controls` they did not set.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.24.0
+
 ## 0.23.0
 
 ### Minor Changes
