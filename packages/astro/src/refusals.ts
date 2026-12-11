@@ -34,6 +34,12 @@ export interface RefuseOptions {
   home?: boolean | { stylesheet?: boolean; script?: boolean }
   /** Fields every page's head must carry. Default `{ require: ['title'] }`. */
   head?: boolean | { require?: readonly HeadField[]; ignore?: readonly string[] }
+  /**
+   * Route prefixes whose pages no check reads: pages the site builds for
+   * another host (a script moves them there), whose links reach that host's
+   * files. Links to them from other pages are still checked.
+   */
+  ignore?: readonly string[]
 }
 
 /** A built HTML page: its route (`/spells/fireball/`) and its markup. */
@@ -462,12 +468,15 @@ export function linkFacts(facts: SiteFacts, deadLinks: RefuseOptions['deadLinks'
 
 /** Every refusal the options turn on, over a read build. */
 export function refusals(
-  pages: readonly BuiltPage[],
+  built: readonly BuiltPage[],
   facts: SiteFacts,
   options: RefuseOptions = {}
 ): string[] {
   const problems: string[] = []
   const { deadLinks: dead = true, uuidLinks: uuid = true, home = true, head = true } = options
+  const ignore = options.ignore ?? []
+  // The home page is always read: the site has to have one.
+  const pages = built.filter(page => page.route === '/' || !ignored(page.route, ignore))
   if (home !== false)
     problems.push(...homeProblems(pages, home === true ? {} : home, facts.onDemand))
   if (head !== false) {

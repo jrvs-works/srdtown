@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +9,9 @@ import { game } from './game'
 
 // No telemetry from a test build.
 process.env.ASTRO_TELEMETRY_DISABLED = '1'
+
+/** A site that is not a game's: a tool's docs. */
+const tool = { name: 'Tool', site: 'https://tool.example' }
 
 const ROOT = fileURLToPath(new URL('./fixture/', import.meta.url))
 const outs: string[] = []
@@ -118,6 +121,114 @@ describe('an Astro build with srdtown()', () => {
     }).catch((e: unknown) => e)
     expect((error as BuildRefusal).problems).toEqual([
       'redirect chain: /a/ → /b/ → /spells/lantern-light/'
+    ])
+  }, 60_000)
+
+  test("a site with no game: llms.txt from its own text, with the sitemap's pages", async () => {
+    const outDir = await mkdtemp(join(tmpdir(), 'srdtown-astro-build-'))
+    outs.push(outDir)
+    await build({
+      root: ROOT,
+      outDir,
+      site: 'https://tool.example',
+      logLevel: 'silent',
+      trailingSlash: 'always',
+      build: { format: 'directory' },
+      redirects: { '/old-spells/': '/spells/lantern-light/' },
+      integrations: [
+        srdtown({
+          game: tool,
+          info: false,
+          llms: { text: '# Tool\n\n> A tool.\n\n', pages: 'Pages' },
+          replaces: ['/llms.txt'],
+          sitemap: { exclude: ['/spells/*'] },
+          refuse: { deadLinks: { allow: ['/api/'] } }
+        }),
+        // Adds, at setup, an integration that writes /llms.txt, as Starlight
+        // does with starlight-page-actions: it lands after anything srdtown() added.
+        {
+          name: 'adds-a-writer',
+          hooks: {
+            'astro:config:setup': ({ updateConfig }) => {
+              updateConfig({
+                integrations: [
+                  {
+                    name: 'writes-llms',
+                    hooks: {
+                      'astro:build:done': async ({ dir }: { dir: URL }) => {
+                        await writeFile(new URL('llms.txt', dir), 'theirs\n')
+                      }
+                    }
+                  }
+                ]
+              })
+            }
+          }
+        }
+      ]
+    })
+    expect(await read(outDir, 'llms.txt')).toBe(
+      '# Tool\n\n> A tool.\n\n## Pages\n\n- https://tool.example/\n'
+    )
+    expect(await readdir(join(outDir, 'api')).catch(() => [])).toEqual([])
+    expect(await read(outDir, 'sitemap-0.xml')).toContain('<loc>https://tool.example/</loc>')
+  }, 60_000)
+
+  test('refuses a file another integration wrote unless it is replaced', async () => {
+    const error = await build({
+      root: ROOT,
+      outDir: await mkdtemp(join(tmpdir(), 'srdtown-astro-build-')),
+      site: 'https://tool.example',
+      logLevel: 'silent',
+      integrations: [
+        {
+          name: 'writes-llms',
+          hooks: {
+            'astro:build:done': async ({ dir }) => {
+              await writeFile(new URL('llms.txt', dir), 'theirs\n')
+            }
+          }
+        },
+        srdtown({ game: tool, info: false, llms: '# Tool\n', refuse: false })
+      ]
+    }).catch((e: unknown) => e)
+    expect((error as BuildRefusal).problems).toEqual([
+      '"/llms.txt" is already in the build (a page or a public/ file)'
+    ])
+  }, 60_000)
+
+  test('refuses replaces naming a file the integration does not write', async () => {
+    const error = await build({
+      root: ROOT,
+      outDir: await mkdtemp(join(tmpdir(), 'srdtown-astro-build-')),
+      logLevel: 'silent',
+      integrations: [srdtown({ game, replaces: ['/llms.txt'] })]
+    }).catch((e: unknown) => e)
+    expect((error as BuildRefusal).problems).toEqual([
+      'replaces names "/llms.txt", which the integration does not write (it writes /api/info.json)'
+    ])
+  }, 60_000)
+
+  test('refuses a file another integration writes over afterwards, unless it is replaced', async () => {
+    const error = await build({
+      root: ROOT,
+      outDir: await mkdtemp(join(tmpdir(), 'srdtown-astro-build-')),
+      site: 'https://tool.example',
+      logLevel: 'silent',
+      integrations: [
+        srdtown({ game: tool, info: false, llms: '# Tool\n', refuse: { deadLinks: false } }),
+        {
+          name: 'writes-llms',
+          hooks: {
+            'astro:build:done': async ({ dir }) => {
+              await writeFile(new URL('llms.txt', dir), 'theirs\n')
+            }
+          }
+        }
+      ]
+    }).catch((e: unknown) => e)
+    expect((error as BuildRefusal).problems).toEqual([
+      `"/llms.txt" was written over by another integration: pass replaces: ['/llms.txt'] to keep the integration's`
     ])
   }, 60_000)
 })

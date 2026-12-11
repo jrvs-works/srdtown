@@ -14,7 +14,7 @@
  * No game text lives here: the site passes its own config, data and drawer.
  */
 
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sitemap from '@astrojs/sitemap'
@@ -32,6 +32,7 @@ import {
   collectFiles,
   contentType,
   type FileSource,
+  fileIn,
   filePathProblems,
   reusable,
   type Previews,
@@ -99,6 +100,21 @@ export type InfoOptions = Omit<ApiInfoInput, 'site' | 'name' | 'game'> & {
   name?: string | undefined
 }
 
+/**
+ * `/llms.txt` as a file the site keeps by hand (its text, written as it is),
+ * or in llmstxt.org parts, with the pages the sitemap lists after it.
+ */
+export interface LlmsOptions {
+  /** The file: llmstxt.org parts, or text written as it is. */
+  text: LlmsTxt | string
+  /**
+   * A last section under this heading, one line per page the sitemap lists
+   * (its URL, in the sitemap's order), so it needs the sitemap. Only the build
+   * knows its pages: the dev server serves the file without them.
+   */
+  pages: string
+}
+
 export interface SrdTownOptions<P = unknown> {
   /**
    * The site's game config (`defineGame`). Its `site` is Astro's `site` when
@@ -108,8 +124,8 @@ export interface SrdTownOptions<P = unknown> {
   game: GameConfig | GameSite
   /** `/api/info.json`. Default: served, named after the game. */
   info?: InfoOptions | false
-  /** `/llms.txt`, in the llmstxt.org shape. */
-  llms?: LlmsTxt
+  /** `/llms.txt`: llmstxt.org parts, a hand-kept file's text, or either with the pages listed. */
+  llms?: LlmsTxt | string | LlmsOptions
   /** Files the site adds beside its pages: its dataset API (`/api/v1/…`), say. */
   files?: FileSource
   /** Link preview images. */
@@ -120,6 +136,28 @@ export interface SrdTownOptions<P = unknown> {
   sitemap?: SitemapOptions | false
   /** Build refusals; `false` turns them all off. */
   refuse?: RefuseOptions | false
+  /**
+   * Files of the integration's that another integration also writes into the
+   * build, and that the integration's replace: `/llms.txt`, which
+   * starlight-page-actions writes, say. They are written again after every
+   * other integration has run. A page or a `public/` file is never replaced.
+   */
+  replaces?: readonly string[]
+}
+
+const isLlmsOptions = (llms: LlmsTxt | string | LlmsOptions): llms is LlmsOptions =>
+  typeof llms === 'object' && 'pages' in llms
+
+/**
+ * The text of `/llms.txt`, closing newline included; with `pages` (the URLs
+ * the sitemap lists), a last section of them under the options' heading.
+ */
+export function llmsFile(llms: LlmsTxt | string | LlmsOptions, pages?: readonly string[]): string {
+  const doc = isLlmsOptions(llms) ? llms.text : llms
+  const head = typeof doc === 'string' ? `${doc.trimEnd()}\n` : llmsTxt(doc)
+  if (!isLlmsOptions(llms) || !pages?.length) return head
+  const lines = pages.map(url => `- ${url}`).join('\n')
+  return `${head}\n## ${llms.pages.replace(/\s*\n\s*/g, ' ').trim()}\n\n${lines}\n`
 }
 
 /** The files `/api/info.json` and `/llms.txt` add, then the site's own. */
@@ -141,13 +179,44 @@ async function siteFiles(options: SrdTownOptions<unknown>, site: string): Promis
       )
     ])
   }
-  if (options.llms) files.push(['/llms.txt', llmsTxt(options.llms)])
+  if (options.llms !== undefined) files.push(['/llms.txt', llmsFile(options.llms)])
   if (options.files) files.push(...(await collectFiles(options.files)))
   return files
 }
 
 /** The files `@astrojs/sitemap` writes: `sitemap-index.xml`, `sitemap-0.xml`… */
 const SITEMAP_FILES = /^\/sitemap-[a-z0-9-]+\.xml$/
+
+const XML_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'"
+}
+
+/** Every URL the sitemap in `dir` lists, in its order (`sitemap-0.xml`, then `-1`…). */
+export async function sitemapUrls(dir: string): Promise<string[]> {
+  const chunks = (await readdir(dir))
+    .flatMap(name => {
+      const n = /^sitemap-(\d+)\.xml$/.exec(name)?.[1]
+      return n === undefined ? [] : [{ name, n: Number(n) }]
+    })
+    .sort((a, b) => a.n - b.n)
+  const urls: string[] = []
+  for (const { name } of chunks) {
+    const xml = await readFile(join(dir, name), 'utf8')
+    for (const [, loc = ''] of xml.matchAll(/<loc>([^<]*)<\/loc>/g))
+      urls.push(
+        loc.replace(/&(?:(amp|lt|gt|quot|apos)|#(\d+)|#x([0-9a-fA-F]+));/g, (_, name, dec, hex) =>
+          name
+            ? (XML_ENTITIES[name] ?? '')
+            : String.fromCodePoint(dec ? Number(dec) : Number.parseInt(hex, 16))
+        )
+      )
+  }
+  return urls
+}
 
 const trimRoute = (route: string): string => route.replace(/^\/+|\/+$/g, '')
 
@@ -200,6 +269,49 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
   // Every redirect, the config's and ours, to check their destinations against the build.
   let allRedirects: Record<string, Redirect> = {}
   let trailingSlash: 'always' | 'never' | 'ignore' = 'ignore'
+  let publicDir = '\0'
+
+  // What the integration wrote at /api/info.json and /llms.txt, to check, or write again, last.
+  const written = new Map<string, SiteFile[1]>()
+  const llmsListsPages = options.llms !== undefined && isLlmsOptions(options.llms)
+
+  /**
+   * Runs after every other integration (moved to the end of the list once the
+   * list is final). `/api/info.json` and `/llms.txt` must still be what the
+   * integration wrote, or the build is refused, unless they are in `replaces`:
+   * those it writes again over the other integration's. `/llms.txt` then gets
+   * the pages the sitemap wrote.
+   */
+  const last: AstroIntegration = {
+    name: '@srdtown/astro/last',
+    hooks: {
+      'astro:build:done': async ({ dir, logger }) => {
+        const out = fileURLToPath(dir)
+        const problems: string[] = []
+        const bodies = new Map<string, SiteFile[1]>()
+        // Another integration's file that stays (with refuse: false): left alone.
+        const theirs = new Set<string>()
+        for (const [path, body] of written) {
+          if (options.replaces?.includes(path)) {
+            bodies.set(path, body)
+            continue
+          }
+          const now = await readFile(fileIn(out, path)).catch(() => undefined)
+          const same = now !== undefined && Buffer.compare(now, Buffer.from(body)) === 0
+          if (same) continue
+          theirs.add(path)
+          if (options.refuse !== false)
+            problems.push(
+              `"${path}" was written over by another integration: pass replaces: ['${path}'] to keep the integration's`
+            )
+        }
+        refuseWith(problems, logger)
+        if (llmsListsPages && options.llms !== undefined && !theirs.has('/llms.txt'))
+          bodies.set('/llms.txt', llmsFile(options.llms, await sitemapUrls(out)))
+        for (const [path, body] of bodies) await writeFile(fileIn(out, path), body)
+      }
+    }
+  }
 
   return {
     name: '@srdtown/astro',
@@ -227,8 +339,33 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
           options.sitemap !== false
         )
           problems.push(
-            '@astrojs/sitemap is in integrations twice: pass its options to srdtown({ sitemap }) instead'
+            '@astrojs/sitemap is in integrations twice: pass its options to srdtown({ sitemap }) instead (Starlight adds its own unless srdtown() is listed before it)'
           )
+
+        const own = new Set<string>()
+        if (options.info !== false) own.add(INFO_PATH)
+        if (options.llms !== undefined) own.add('/llms.txt')
+        if (llmsListsPages && options.sitemap === false)
+          problems.push('llms.pages lists the pages the sitemap lists, and sitemap is false')
+        if (
+          options.llms !== undefined &&
+          isLlmsOptions(options.llms) &&
+          (typeof options.llms.pages !== 'string' || options.llms.pages.trim() === '')
+        )
+          problems.push('llms.pages is the heading of the page list: it is empty')
+        const llmsText =
+          options.llms === undefined || typeof options.llms === 'string'
+            ? options.llms
+            : isLlmsOptions(options.llms) && typeof options.llms.text === 'string'
+              ? options.llms.text
+              : undefined
+        if (llmsText !== undefined && llmsText.trim() === '')
+          problems.push('llms is empty: pass its text, or leave llms out')
+        for (const path of options.replaces ?? [])
+          if (!own.has(path))
+            problems.push(
+              `replaces names "${path}", which the integration does not write${own.size ? ` (it writes ${[...own].join(', ')})` : ''}`
+            )
         refuseWith(problems, logger)
 
         if (config.site) {
@@ -236,6 +373,7 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
           if (new URL(config.site).origin !== new URL(game.site).origin)
             logger.warn(`site ${config.site} is not the game config's ${game.site}`)
         }
+        publicDir = config.publicDir ? fileURLToPath(config.publicDir) : '\0'
 
         outDir = fileURLToPath(config.outDir)
         trailingSlash = config.trailingSlash ?? 'ignore'
@@ -273,7 +411,7 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
         updateConfig({
           ...(config.site ? {} : { site: game.site }),
           ...(options.redirects ? { redirects: { ...options.redirects } } : {}),
-          integrations
+          integrations: [...integrations, ...(own.size > 0 ? [last] : [])]
         })
       },
 
@@ -296,7 +434,7 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
         // would serve the integration's file and the build would refuse it.
         const known = [...previewPaths]
         if (options.info !== false) known.push(INFO_PATH)
-        if (options.llms) known.push('/llms.txt')
+        if (options.llms !== undefined) known.push('/llms.txt')
         const clashes = known.flatMap(path => {
           // Only routes without params: a dynamic route's real paths are checked in the build.
           const route = routes.find(
@@ -383,6 +521,17 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
         })
       },
 
+      'astro:config:done': ({ config }) => {
+        // The list is final now: `last` goes to its end, after anything another
+        // integration added at setup (Starlight's plugins, say).
+        const list = config.integrations
+        const at = list.indexOf(last)
+        if (at !== -1 && at !== list.length - 1) {
+          list.splice(at, 1)
+          list.push(last)
+        }
+      },
+
       'astro:build:start': () => {
         filter = undefined
         filePaths.clear()
@@ -393,12 +542,31 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
         const files = await siteFiles(options, site)
         const previewList = options.previews ? [...options.previews.list()] : []
         refuseWith(
-          await filePathProblems(out, [
-            ...files.map(([path]) => path),
-            ...previewList.map(([path]) => path)
-          ]),
+          await filePathProblems(
+            out,
+            [...files.map(([path]) => path), ...previewList.map(([path]) => path)],
+            new Set(options.replaces)
+          ),
           logger
         )
+        // A file another integration wrote may be replaced; a page or one from public/ never.
+        const replacing = (options.replaces ?? []).filter(path =>
+          files.some(([own]) => own === path)
+        )
+        refuseWith(
+          [
+            ...(await filePathProblems(publicDir, replacing)),
+            ...replacing.flatMap(path =>
+              pages.some(({ pathname }) => `/${trimRoute(pathname)}` === path)
+                ? [`"${path}" is a page of the site: replaces never writes over one`]
+                : []
+            )
+          ],
+          logger
+        )
+        written.clear()
+        for (const [path, body] of files)
+          if (path === INFO_PATH || path === '/llms.txt') written.set(path, body)
         for (const [path] of files) filePaths.add(path)
         // The sitemap integration writes its files after this hook, over any of the same name.
         if (options.sitemap !== false)

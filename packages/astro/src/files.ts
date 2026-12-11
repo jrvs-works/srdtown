@@ -123,9 +123,14 @@ async function exists(file: string): Promise<boolean> {
 /**
  * Checks every path before anything is written: each is a file path, none is
  * listed twice, and none is a file Astro already built (a page or a file in
- * `public/`), which writing would silently replace.
+ * `public/`), which writing would silently replace, unless it is in
+ * `replaceable` (a file another integration writes, which the site's replaces).
  */
-export async function filePathProblems(dir: string, paths: Iterable<string>): Promise<string[]> {
+export async function filePathProblems(
+  dir: string,
+  paths: Iterable<string>,
+  replaceable: ReadonlySet<string> = new Set()
+): Promise<string[]> {
   const problems: string[] = []
   const seen = new Set<string>()
   const cases = new Map<string, string>()
@@ -141,7 +146,7 @@ export async function filePathProblems(dir: string, paths: Iterable<string>): Pr
       problems.push(
         `"${path}" and "${cases.get(folded)}" differ only in case: one would overwrite the other on macOS and Windows`
       )
-    else if (await exists(fileIn(dir, path)))
+    else if (!replaceable.has(path) && (await exists(fileIn(dir, path))))
       problems.push(`"${path}" is already in the build (a page or a public/ file)`)
     seen.add(path)
     if (!cases.has(folded)) cases.set(folded, path)
