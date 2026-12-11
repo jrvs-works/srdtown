@@ -15,6 +15,11 @@ export interface CheckSpec {
   readonly cwd?: string
   /** Runs alone before the others, because it writes files they read. */
   readonly first?: boolean
+  /**
+   * For a `first` check: whether its failure skips the rest (the default). Set `false` when a
+   * failure still leaves the files the rest read in place, so every check reports in one run.
+   */
+  readonly blocks?: boolean
   /** Areas (CI path filters) that make it relevant. Absent: always. */
   readonly areas?: readonly string[]
   /** The profiles that run it. */
@@ -75,6 +80,7 @@ export function gatesConfigProblems(config: GatesConfig): string[] {
       if (!areas.has(area)) problems.push(`${check.id}: unknown area "${area}"`)
     }
     if (check.cmd.length === 0 || check.cmd[0] === '') problems.push(`${check.id}: cmd is empty`)
+    if (check.blocks !== undefined && !check.first) problems.push(`${check.id}: blocks needs first`)
   }
   if (config.prepare && (config.prepare.cmd.length === 0 || config.prepare.cmd[0] === '')) {
     problems.push('prepare: cmd is empty')
@@ -224,8 +230,9 @@ export function runCheck(check: CheckSpec, root: string): Promise<CheckResult> {
 
 /**
  * Runs `first` checks one at a time, then the rest with at most `jobs` in flight. When a `first`
- * check fails, the rest would read what it failed to write, so they are skipped. Results come
- * back in registry order; `onDone` fires as each finishes.
+ * check fails, the rest (later `first` checks too) would read what it failed to write, so they
+ * are skipped, unless it says `blocks: false`. Results come back in registry order; `onDone`
+ * fires as each finishes.
  */
 export async function runChecks(
   checks: readonly CheckSpec[],
@@ -236,19 +243,27 @@ export async function runChecks(
     results.push(result)
     options.onDone?.(result)
   }
-  for (const check of checks.filter(c => c.first)) finish(await runCheck(check, options.root))
-  const blocker = results.find(r => r.code !== 0)
+  const skip = (check: CheckSpec, blocker: string): void =>
+    finish({
+      id: check.id,
+      skipped: true,
+      code: 0,
+      seconds: 0,
+      output: `skipped: ${blocker} failed`
+    })
+  let blocker: string | undefined
+  for (const check of checks.filter(c => c.first)) {
+    if (blocker) {
+      skip(check, blocker)
+      continue
+    }
+    const result = await runCheck(check, options.root)
+    finish(result)
+    if (result.code !== 0 && check.blocks !== false) blocker = check.id
+  }
   const queue = checks.filter(c => !c.first)
   if (blocker) {
-    for (const check of queue) {
-      finish({
-        id: check.id,
-        skipped: true,
-        code: 0,
-        seconds: 0,
-        output: `skipped: ${blocker.id} failed`
-      })
-    }
+    for (const check of queue) skip(check, blocker)
     queue.length = 0
   }
   const workers = Array.from({ length: Math.min(options.jobs, queue.length) }, async () => {

@@ -125,6 +125,27 @@ describe('registry', () => {
       ['t', true]
     ])
     expect(formatTable(blocked)).toContain('1 of 2 FAILED, 1 skipped')
+    const open = await runChecks(
+      [
+        check('gen', 1, { first: true, blocks: false }),
+        check('gen2', 0, { first: true }),
+        check('t', 0)
+      ],
+      { root: process.cwd(), jobs: 1 }
+    )
+    expect(open.map(r => [r.id, r.code, r.skipped ?? false])).toEqual([
+      ['gen', 1, false],
+      ['gen2', 0, false],
+      ['t', 0, false]
+    ])
+    const chain = await runChecks(
+      [check('gen', 1, { first: true }), check('lint-gen', 0, { first: true, blocks: false })],
+      { root: process.cwd(), jobs: 1 }
+    )
+    expect(chain.map(r => [r.id, r.skipped ?? false])).toEqual([
+      ['gen', false],
+      ['lint-gen', true]
+    ])
   })
 
   test('runGates reports failures with their fix and a table', async () => {
@@ -166,6 +187,9 @@ describe('registry', () => {
     expect(() => defineGates({ ...config, prepare: { cmd: ['x'], does: ' ' } })).toThrow(
       'prepare: does is empty'
     )
+    expect(() =>
+      defineGates({ ...config, checks: [{ ...check('gen', 0), blocks: false }] })
+    ).toThrow('gen: blocks needs first')
     const ci = capture()
     expect(await runGates(['lint'], broken, { root: dir, ci: true, ...ci })).toBe(1)
     expect(ci.lines.join('\n')).toContain('::error title=prepare failed::bring files current')
