@@ -17,6 +17,9 @@ import { tokens } from './internal/styles'
 
 export type StToggleEvent = CustomEvent<{ readonly open: boolean }>
 
+/** What can trigger the panel: a control, or a kit button. */
+const CONTROL = 'button, a[href], [tabindex], st-button'
+
 /** How close the panel may come to the viewport's edge, in pixels. */
 const EDGE = 5
 
@@ -244,8 +247,17 @@ export class StPopover extends StElement {
   #trigger(): HTMLElement | undefined {
     const slotted = [...this.children].find(child => child.getAttribute('slot') === 'trigger')
     if (!(slotted instanceof HTMLElement)) return undefined
-    if (slotted.matches('button, a[href], [tabindex], st-button')) return slotted
-    return slotted.querySelector<HTMLElement>('button, a[href], [tabindex], st-button') ?? slotted
+    const control = slotted.matches(CONTROL)
+      ? slotted
+      : (slotted.querySelector<HTMLElement>(CONTROL) ?? slotted)
+    // A native st-button draws nothing: the site's own control inside it is the trigger.
+    if (control.localName === 'st-button' && Reflect.get(control, 'native') === true) {
+      const own =
+        control.querySelector<HTMLElement>('button, a[href], [tabindex]') ??
+        control.firstElementChild
+      return own instanceof HTMLElement ? own : control
+    }
+    return control
   }
 
   get #panel(): HTMLElement | null {
