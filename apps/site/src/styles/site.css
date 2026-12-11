@@ -446,21 +446,6 @@
     .site:hover {
       translate: 0 -4px;
     }
-
-    /* The far row of the town drifts up as the page scrolls. */
-    @supports (animation-timeline: scroll()) {
-      .skyline-far {
-        animation: drift linear both;
-        animation-timeline: scroll(root);
-        animation-range: 0 100vh;
-      }
-    }
-  }
-
-  @keyframes drift {
-    to {
-      translate: 0 -18%;
-    }
   }
 
   h1,
