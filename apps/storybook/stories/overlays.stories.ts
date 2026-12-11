@@ -49,3 +49,19 @@ export const Popover: StoryObj = {
     <a href="#copy">Copy link</a>
   </st-popover>`
 }
+
+export const PopoverAbove: StoryObj = {
+  render: () => html`<div style="overflow: hidden; padding: 8rem 1rem 1rem; border: 1px solid">
+    <st-popover side="top" align="center" offset="6" arrow label="Max Grit">
+      <st-button slot="trigger" variant="quiet">Max Grit</st-button>
+      <p>Base 18, shield +10. It opens over the card, never clipped by it.</p>
+    </st-popover>
+  </div>`
+}
+
+export const PopoverOnHover: StoryObj = {
+  render: () => html`<st-popover hover align="end" offset="8" label="Supplies">
+    <st-button slot="trigger" variant="quiet">Supplies</st-button>
+    <a href="#meaning">What supplies are</a>
+  </st-popover>`
+}

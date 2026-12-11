@@ -8,7 +8,11 @@ export type { StToggleEvent } from '../popover'
 
 export interface PopoverProps {
   readonly open?: boolean
-  readonly align?: 'start' | 'end'
+  readonly side?: 'bottom' | 'top'
+  readonly align?: 'start' | 'center' | 'end'
+  readonly offset?: number
+  readonly hover?: boolean
+  readonly arrow?: boolean
   readonly label?: string
   readonly onStToggle?: (event: StToggleEvent) => void
 }

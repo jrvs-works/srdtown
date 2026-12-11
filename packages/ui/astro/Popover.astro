@@ -5,7 +5,11 @@ import { renderElement } from '../dist/ssr.js'
 
 interface Props {
   readonly open?: boolean | undefined
-  readonly align?: 'start' | 'end' | undefined
+  readonly side?: 'bottom' | 'top' | undefined
+  readonly align?: 'start' | 'center' | 'end' | undefined
+  readonly offset?: number | undefined
+  readonly hover?: boolean | undefined
+  readonly arrow?: boolean | undefined
   readonly label?: string | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
