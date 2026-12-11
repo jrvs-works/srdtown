@@ -79,6 +79,29 @@ declare module 'svelte/elements' {
       readonly disabled?: boolean
       readonly multiline?: boolean
       readonly autocomplete?: string
+      readonly native?: boolean
+    }
+    'st-checkbox': Base & {
+      readonly checked?: boolean
+      readonly disabled?: boolean
+      readonly name?: string
+      readonly value?: string
+      readonly required?: boolean
+      readonly native?: boolean
+    }
+    'st-radio': Base & {
+      readonly value?: string
+      readonly checked?: boolean
+      readonly disabled?: boolean
+      readonly native?: boolean
+    }
+    'st-radio-group': Base & {
+      readonly name?: string
+      readonly value?: string
+      readonly label?: string
+      readonly required?: boolean
+      readonly disabled?: boolean
+      readonly inline?: boolean
     }
     'st-switch': Base & {
       readonly checked?: boolean

@@ -2,6 +2,17 @@
 // line. The label, input, hint and error live in one shadow root, so the
 // label and descriptions are wired to the input; it takes part in the form
 // around it like a native input, under its `name`.
+//
+// With `native`, the site's own label and control (an <input>, <textarea> or
+// <select>, or the site's own composite) go in the slot and stay in the page:
+// the label's `for`, the control's form behaviour and its handlers are the
+// browser's, and it works before script. The label sits inside the host: a
+// <label> wrapping the host names the host (a form control too), not the
+// control. The host draws nothing and joins no form itself: `label`, `hint`
+// and `error` are the site's to render, and an error is the site's control's
+// to report (setCustomValidity). Its look is the site's own rules, or the
+// kit's from `@srdtown/ui/field.css` (at zero specificity, so the site's rules
+// win).
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -21,6 +32,9 @@ export class StField extends StElement {
         display: grid;
         gap: var(--_space-1);
         font-family: var(--_font-body);
+      }
+      :host([native]) {
+        display: contents;
       }
       label {
         font: 600 var(--_text-sm) / 1.3 var(--_font-body);
@@ -78,7 +92,8 @@ export class StField extends StElement {
     disabled: { type: Boolean, reflect: true },
     formDisabled: { state: true },
     multiline: { type: Boolean },
-    autocomplete: { type: String }
+    autocomplete: { type: String },
+    native: { type: Boolean, reflect: true }
   }
 
   declare label: string
@@ -97,6 +112,11 @@ export class StField extends StElement {
   /** A textarea instead of an input. */
   declare multiline: boolean
   declare autocomplete: string | undefined
+  /**
+   * The site's own label and control in the slot, kept in the page; the
+   * element draws nothing and joins no form.
+   */
+  declare native: boolean
 
   readonly #internals: ElementInternals | undefined
 
@@ -109,8 +129,24 @@ export class StField extends StElement {
     this.disabled = false
     this.formDisabled = false
     this.multiline = false
+    this.native = false
     this.#internals =
       typeof this.attachInternals === 'function' ? this.attachInternals() : undefined
+    // Native, a label outside the host labels the host: its press focuses the site's own control.
+    this.addEventListener('click', event => {
+      if (!this.native || event.composedPath()[0] !== this) return
+      // The first control, as a native label finds it; a disabled one takes no press.
+      const control = this.querySelector<HTMLElement>(
+        'input:not([type="hidden"]), textarea, select'
+      )
+      if (control?.matches(':disabled')) return
+      if (
+        control instanceof HTMLInputElement &&
+        (control.type === 'checkbox' || control.type === 'radio')
+      )
+        control.click()
+      else control?.focus()
+    })
   }
 
   #initial: string | undefined
@@ -123,7 +159,18 @@ export class StField extends StElement {
   protected override updated(changed: PropertyValues<this>): void {
     const internals = this.#internals
     if (internals === undefined) return
-    if (changed.has('value') || changed.has('disabled') || changed.has('formDisabled'))
+    // The site's own control is in the form already: the host adds no value.
+    if (this.native) {
+      internals.setFormValue(null)
+      if (typeof internals.setValidity === 'function') internals.setValidity({})
+      return
+    }
+    if (
+      changed.has('value') ||
+      changed.has('disabled') ||
+      changed.has('formDisabled') ||
+      changed.has('native')
+    )
       internals.setFormValue(this.#off ? null : this.value)
     // The form checks the host, not the input in its shadow root: mirror the input's validity.
     const control = this.renderRoot.querySelector<HTMLInputElement | HTMLTextAreaElement>(
@@ -139,6 +186,7 @@ export class StField extends StElement {
 
   /** Called by the form when it resets: back to the first value. */
   formResetCallback(): void {
+    if (this.native) return
     this.value = this.#initial ?? ''
   }
 
@@ -175,6 +223,7 @@ export class StField extends StElement {
   }
 
   protected override render(): TemplateResult {
+    if (this.native) return html`<slot></slot>`
     const described = [this.hint ? 'hint' : '', this.error ? 'error' : ''].filter(Boolean).join(' ')
     const common = {
       describedby: described === '' ? nothing : described,
