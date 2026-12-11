@@ -59,10 +59,15 @@ export function filterResults(
 /** The input types a reader types a search into. */
 const TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'search'])
 
-/** The highlight one step on from `active` (-1: none), round the ends: up from none is the last. */
+/**
+ * The highlight one step on from `active` (-1: none, the field itself). Past
+ * either end it goes back to the field, so what is typed can be sent again
+ * (`st-submit`); from the field, down is the first and up the last.
+ */
 function nextActive(active: number, step: 1 | -1, count: number): number {
   if (active < 0) return step > 0 ? 0 : count - 1
-  return (active + step + count) % count
+  const next = active + step
+  return next < 0 || next >= count ? -1 : next
 }
 
 /** Sets (or, with no value, removes) an attribute only when it changes. */
