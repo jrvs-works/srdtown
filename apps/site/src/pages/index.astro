@@ -47,13 +47,6 @@ const docs = await Promise.all(
   }))
 )
 
-const version = packages[0]?.version ?? ''
-const glance = [
-  { label: 'Packages', value: packages.length },
-  { label: 'Version', value: version },
-  { label: 'Games in it', value: 0 }
-]
-
 const themes = [
   { value: 'sage', label: 'Sage' },
   ...family.map(site => ({ value: site.theme, label: site.name.replace(/\.(io|town)$/, '') }))
@@ -80,18 +73,16 @@ const map = layers.map(layer => ({
     <div class="hero-copy">
       <h1 id="title">The kit behind the <span class="mark-under">SRD sites.</span></h1>
       <p class="lede">
-        What every rules site in the family shares, as small npm packages: citations and slugs, the
-        checks a dataset passes, the server on Cloudflare Workers, the Discord bot, and one UI kit
-        that each site dresses in its own theme. No game ships in it.
+        The npm packages behind every SRD site: citations, data checks, the Worker, the Discord bot
+        and a themeable UI kit. No game content.
       </p>
-      <StatBlock class="glance" inline stats={glance} />
       <Cluster gap={3} align="center">
         <pre class="install"><code>bun add @srdtown/core @srdtown/ui</code></pre>
         <Button variant="primary" href={repo}>Source on GitHub</Button>
       </Cluster>
     </div>
 
-    <figure class="dress" aria-labelledby="dress-caption">
+    <figure class="dress" aria-label="The kit in each site's theme">
       <div class="picker" id="theme-controls" hidden>
         <Segmented id="theme-picker" label="Theme" value="sage" options={themes} />
         <Button id="theme-walk" size="sm" toggle pressed>Cycle</Button>
@@ -104,7 +95,6 @@ const map = layers.map(layer => ({
         <div class="specimen">
           <div class="specimen-bar">
             <span class="specimen-site">Lanternfall SRD</span>
-            <span class="specimen-note">an invented game</span>
           </div>
           <div class="specimen-body">
             <EntityCard name="Lantern Keeper" kicker="Calling" open>
@@ -121,22 +111,17 @@ const map = layers.map(layer => ({
           </div>
         </div>
       </div>
-      <figcaption id="dress-caption">
-        Live elements, not a picture. Pick a site: only its <code>--st-*</code> roles change.
-      </figcaption>
     </figure>
     <Skyline />
   </section>
 
   <section id="map" aria-labelledby="map-h">
-    <h2 id="map-h">Where each package runs</h2>
-    <p>A site takes the layers it needs. Pick one to read its docs.</p>
+    <h2 id="map-h">Packages</h2>
     <ol class="layers">
       {map.map(layer => (
-        <li class="layer reveal">
+        <li class="layer">
           <div class="layer-head">
             <h3>{layer.name}</h3>
-            <span>{layer.where}</span>
           </div>
           <ul class="tiles">
             {layer.packages.map(({ pkg, place }) => (
@@ -154,11 +139,10 @@ const map = layers.map(layer => ({
   </section>
 
   <section id="packages" aria-labelledby="packages-h">
-    <h2 id="packages-h">Packages</h2>
-    <p>One repository and one version for all of them, MIT, under @srdtown. Open one to read its docs.</p>
+    <h2 id="packages-h">Docs</h2>
     <Stack gap={2}>
       {docs.map(({ pkg, html }) => (
-        <EntityCard id={`pkg-${pkg.slug}`} class="reveal" name={pkg.name} kicker={pkg.description}>
+        <EntityCard id={`pkg-${pkg.slug}`} name={pkg.name} kicker={pkg.description}>
           <span slot="meta" class="version">{pkg.version}</span>
           <Stack gap={4}>
             <pre class="install"><code>bun add {pkg.name}</code></pre>
@@ -177,14 +161,12 @@ const map = layers.map(layer => ({
 
   <section id="family" aria-labelledby="family-h">
     <h2 id="family-h">Built on it</h2>
-    <p>Each wears the same elements in its own colours and type.</p>
     <ul class="family">
       {family.map(site => (
-        <li class="reveal">
+        <li>
           <a class="site" href={site.href} data-theme={site.theme}>
             <span class="site-name">{site.name}</span>
             <span class="site-uses">{site.uses}</span>
-            <span class="swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           </a>
         </li>
       ))}
@@ -193,16 +175,12 @@ const map = layers.map(layer => ({
 
   <section id="ui" aria-labelledby="ui-h">
     <h2 id="ui-h">UI</h2>
-    <p>
-      @srdtown/ui is Lit web components with React, Vue, Svelte and Astro wrappers. Each site sets
-      the --st-* roles to its own theme; these stories wear srd.town's Sage, day or night.
-    </p>
     <iframe
       class="storybook"
       src="/storybook/?path=/story/reference--entity-card"
       title="@srdtown/ui Storybook"
       loading="lazy"></iframe>
-    <p><a href="/storybook/">Open the Storybook on its own</a></p>
+    <p><a href="/storybook/">Open Storybook</a></p>
   </section>
 </Base>
 

@@ -40,8 +40,7 @@ interface House {
   readonly windows: readonly {
     readonly x: number
     readonly y: number
-    readonly lit: number
-    readonly delay: number
+    readonly lit: boolean
   }[]
 }
 
@@ -53,9 +52,7 @@ function row(seed: number, min: number, max: number, overlap: number, litChance:
     const scale = min + random() * (max - min)
     const windows = WINDOWS.map(([x, y]) => {
       const roll = random()
-      // 0 dark, 1 lit, 2 lit and slowly flickering.
-      const lit = roll < litChance * 0.4 ? 2 : roll < litChance ? 1 : 0
-      return { x, y, lit, delay: random() * 9 }
+      return { x, y, lit: roll < litChance }
     })
     houses.push({
       x: cursor.x - 10 * scale,
@@ -95,13 +92,12 @@ const near = row(42, 1.5, 2.8, 0.9, 0.14)
         {house.chimney && <path d={CHIMNEY} />}
         {house.windows.map(window => (
           <rect
-            class:list={['window', { lit: window.lit > 0, flicker: window.lit === 2 }]}
+            class:list={['window', { lit: window.lit }]}
             x={window.x}
             y={window.y}
             width="4"
             height="5"
             rx="0.6"
-            style={window.lit === 2 ? `animation-delay: -${window.delay.toFixed(2)}s` : undefined}
           />
         ))}
       </g>

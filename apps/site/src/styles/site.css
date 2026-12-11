@@ -219,11 +219,6 @@
     box-decoration-break: clone;
   }
 
-  .glance {
-    display: block;
-    margin-block-end: 1.5rem;
-  }
-
   /* The specimen: live elements on a stage, with two tilted sheets behind it
      in the theme's brand and accent, so the stack reads as one kit in many
      dresses. The tilt is small enough that the sheets stay inside the page's
@@ -320,21 +315,10 @@
     letter-spacing: -0.01em;
   }
 
-  .specimen-note {
-    font-size: 0.8rem;
-    opacity: 0.85;
-  }
-
   .specimen-body {
     display: grid;
     gap: 0.9rem;
     padding: 1rem;
-  }
-
-  .dress figcaption {
-    margin-block-start: 1.1rem;
-    color: var(--st-ink-subtle);
-    font-size: 0.9rem;
   }
 
   /* The map: three layers, each a row of package tiles. */
@@ -357,14 +341,9 @@
 
   @media (min-width: 48rem) {
     .layer {
-      grid-template-columns: 12rem minmax(0, 1fr);
+      grid-template-columns: 6rem minmax(0, 1fr);
       align-items: center;
     }
-  }
-
-  .layer-head span {
-    color: var(--st-ink-subtle);
-    font-size: 0.875rem;
   }
 
   .tiles {
@@ -428,7 +407,7 @@
   .site {
     display: grid;
     align-content: space-between;
-    gap: 2.25rem;
+    gap: 1.5rem;
     block-size: 100%;
     padding: 1.1rem;
     background: var(--st-ground);
@@ -439,7 +418,6 @@
     text-decoration: none;
     transition:
       translate 200ms ease,
-      rotate 200ms ease,
       box-shadow 200ms ease;
   }
 
@@ -460,36 +438,6 @@
     font-size: 0.9rem;
   }
 
-  .swatches {
-    display: flex;
-    gap: 0.3rem;
-  }
-
-  .swatches i {
-    inline-size: 1.1rem;
-    block-size: 1.1rem;
-    border-radius: 50%;
-    border: 1px solid var(--st-line);
-  }
-
-  .swatches i:nth-child(1) {
-    background: var(--st-brand);
-  }
-
-  .swatches i:nth-child(2) {
-    background: var(--st-accent);
-  }
-
-  .swatches i:nth-child(3) {
-    background: var(--st-ink-subtle);
-  }
-
-  .swatches i:nth-child(4) {
-    background: var(--st-ink);
-  }
-
-  /* Things rise into place as they scroll in, where the browser can tie
-     an animation to scrolling and the reader has not asked for less motion. */
   @media (prefers-reduced-motion: no-preference) {
     .tile:hover {
       translate: 0 -2px;
@@ -497,95 +445,21 @@
 
     .site:hover {
       translate: 0 -4px;
-      rotate: -1deg;
     }
 
-    @supports (animation-timeline: view()) {
-      .reveal {
-        animation: rise linear both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 70%;
-      }
-    }
-
-    .specimen-stage::before,
-    .specimen-stage::after {
-      animation: fan 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    }
-
-    .mark-under {
-      animation: underline 900ms 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    }
-
-    .skyline .flicker {
-      animation: flicker 9s steps(1, end) infinite;
-    }
-
-    .skyline-near {
-      animation: settle 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    }
-
-    .skyline-far {
-      animation: settle 1600ms 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    }
-
-    /* The far row drifts up as the page scrolls, a little slower than the near one. */
+    /* The far row of the town drifts up as the page scrolls. */
     @supports (animation-timeline: scroll()) {
       .skyline-far {
-        animation:
-          settle 1600ms 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
-          drift linear both;
-        animation-timeline: auto, scroll(root);
-        animation-range:
-          normal,
-          0 100vh;
+        animation: drift linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 100vh;
       }
-    }
-  }
-
-  @keyframes flicker {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    47% {
-      opacity: 0.25;
-    }
-    53% {
-      opacity: 1;
-    }
-  }
-
-  @keyframes settle {
-    from {
-      translate: 0 25%;
-      opacity: 0;
     }
   }
 
   @keyframes drift {
     to {
       translate: 0 -18%;
-    }
-  }
-
-  @keyframes rise {
-    from {
-      opacity: 0;
-      translate: 0 1.5rem;
-    }
-  }
-
-  @keyframes fan {
-    from {
-      rotate: 0deg;
-      translate: 0 0;
-    }
-  }
-
-  @keyframes underline {
-    from {
-      background-size: 0% 0.12em;
     }
   }
 
