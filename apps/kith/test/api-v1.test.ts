@@ -39,6 +39,17 @@ function get(path: string, cookie?: string) {
   );
 }
 
+function put(path: string, body: unknown, cookie?: string, headers: Record<string, string> = {}) {
+  return app.fetch(
+    new Request(`https://kith.test/api/v1${path}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}), ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+    v1Env(),
+  );
+}
+
 async function wipe() {
   for (const table of [
     "poll_responses",
@@ -181,10 +192,13 @@ describe("GET /api/v1/openapi.json", () => {
       "/circles/{id}",
       "/game-days",
       "/game-days/{id}",
+      "/game-days/{id}/seat",
       "/me",
       "/me/agenda",
       "/polls/{id}",
+      "/polls/{id}/response",
       "/sessions/{id}",
+      "/sessions/{id}/rsvp",
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(expect.arrayContaining(["Me", "Circle", "Person", "Error"]));
   });
@@ -202,8 +216,11 @@ describe("anything else under /api/v1", () => {
   });
 
   it("answers a wrong method on a real route the same way", async () => {
-    const res = await app.fetch(new Request("https://kith.test/api/v1/me", { method: "POST" }), v1Env());
-    expect(res.status).toBe(404);
+    for (const method of ["POST", "PATCH", "DELETE", "OPTIONS"]) {
+      const res = await app.fetch(new Request("https://kith.test/api/v1/me", { method }), v1Env());
+      expect(res.status).toBe(404);
+    }
+    expect((await app.fetch(new Request("https://kith.test/api/v1/sessions/x/rsvp", { method: "POST" }), v1Env())).status).toBe(404);
   });
 
   it("answers a failure inside Kith in the one shape", async () => {
@@ -357,6 +374,27 @@ describe("campaigns and sessions", () => {
     expect((await get("/sessions/u-next", await as("1002"))).status).toBe(404);
   });
 
+  it("takes an answer from somebody at the table, through the same lock as the buttons", async () => {
+    const res = await put("/sessions/u-next/rsvp", { intent: "in", note: "  running   late " }, await as("1003"));
+    expect(res.status).toBe(200);
+    const session = (await res.json()) as { attendance: { person: { id: string }; intent: string }[] };
+    expect(session.attendance.find((a) => a.person.id === "1003")?.intent).toBe("in");
+    const row = await env.DB.prepare("SELECT note FROM attendance WHERE session_id = 'u-next' AND user_id = '1003'").first<{ note: string }>();
+    expect(row?.note).toBe("running late");
+  });
+
+  it("refuses an answer from anybody else, and anything that isn't one", async () => {
+    expect((await put("/sessions/u-next/rsvp", { intent: "in" }, await as("1002"))).status).toBe(404);
+    expect((await put("/sessions/nope/rsvp", { intent: "in" }, await as("1003"))).status).toBe(404);
+    expect((await put("/sessions/u-next/rsvp", { intent: "in" })).status).toBe(401);
+    const bad = await put("/sessions/u-next/rsvp", { intent: "perhaps" }, await as("1003"));
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe("invalid");
+    expect((await put("/sessions/u-next/rsvp", "intent=in", await as("1003"), { "content-type": "application/x-www-form-urlencoded" })).status).toBe(415);
+    expect((await put("/sessions/u-next/rsvp", { intent: "in" }, await as("1003"), { origin: "https://evil.test" })).status).toBe(403);
+    expect((await put("/sessions/u-past/rsvp", { intent: "in" }, await as("1003"))).status).toBe(409);
+  });
+
   it("answers nothing a hub type carries beyond the contract", async () => {
     const campaign = (await (await get("/campaigns/umbra", await as("1003"))).json()) as Record<string, unknown>;
     expect(Object.keys(campaign).sort()).toEqual(["calendarUrl", "canEdit", "canName", "id", "links", "listing", "member", "pages"]);
@@ -396,6 +434,37 @@ describe("game days and polls", () => {
       { pollDateId: "pd1", userId: "1001", available: 1 },
       { pollDateId: "pg1", userId: "1002", available: 1 },
     ]);
+  });
+
+  it("seats somebody at a day and gives it back", async () => {
+    const taken = await put("/game-days/arcs-day/seat", { action: "seat" }, await as("1002"));
+    expect(taken.status).toBe(200);
+    const day = (await taken.json()) as { listing: { mine: string | null; taken: number }; seats: { mine: boolean }[] };
+    expect(day.listing).toMatchObject({ mine: "in", taken: 2 });
+    expect(day.seats.filter((seat) => seat.mine)).toHaveLength(1);
+
+    const left = (await (await put("/game-days/arcs-day/seat", { action: "out" }, await as("1002"))).json()) as { listing: { mine: string | null } };
+    expect(left.listing.mine).toBeNull();
+    expect((await put("/game-days/proto-day/seat", { action: "seat" }, await as("1002"))).status).toBe(404);
+    expect((await put("/game-days/arcs-day/seat", { action: "sit" }, await as("1002"))).status).toBe(400);
+  });
+
+  it("takes a player's dates all at once, and nobody else's", async () => {
+    const res = await put("/polls/p-camp/response", { dates: ["pd2", "not-a-date"] }, await as("1001"));
+    expect(res.status).toBe(200);
+    const poll = (await res.json()) as { dates: { id: string; mine: boolean | null }[] };
+    expect(poll.dates.map((d) => [d.id, d.mine])).toEqual([
+      ["pd1", false],
+      ["pd2", true],
+    ]);
+    expect((await put("/polls/p-camp/response", { dates: [] }, await as("1002"))).status).toBe(404);
+    // An organiser who isn't playing reads the campaign's poll but doesn't answer it.
+    roles["1002"] = [ORGANISER_ROLE];
+    forgetOrganisers();
+    expect((await get("/polls/p-camp", await as("1002"))).status).toBe(200);
+    expect((await put("/polls/p-camp/response", { dates: ["pd1"] }, await as("1002"))).status).toBe(404);
+    await env.DB.prepare("UPDATE date_polls SET status = 'closed' WHERE id = 'p-camp'").run();
+    expect((await put("/polls/p-camp/response", { dates: ["pd1"] }, await as("1001"))).status).toBe(409);
   });
 
   it("lists the days to come that you can see, not a cancelled one or a test", async () => {

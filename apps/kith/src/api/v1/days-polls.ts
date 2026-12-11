@@ -61,6 +61,42 @@ async function dayFor(env: Env, id: string, circleId: string, userId: string | u
 }
 
 /**
+ * Whether this viewer may see the poll, whether they are among those it names,
+ * and whether it is theirs to answer. Undefined: they may not see it. A write
+ * passes `viewerFor` that asks Discord afresh (`freshViewerIn`): the cached
+ * flag only decides what a page shows.
+ */
+export async function pollAccess(
+  env: Env,
+  id: string,
+  userId: string | undefined,
+  viewerFor: typeof viewerIn = viewerIn,
+): Promise<
+  { poll: typeof schema.datePolls.$inferSelect; circleId: string; named: boolean; answers: boolean } | undefined
+> {
+  const d = db(env);
+  const poll = await d.select().from(schema.datePolls).where(eq(schema.datePolls.id, id)).get();
+  if (!poll) return undefined;
+  const circleId = circleOf(poll);
+  const viewer = await viewerFor(env, userId, circleId);
+
+  if (poll.campaignId) {
+    if (!(await listingFor(env, "campaign", poll.campaignId, viewer))) return undefined;
+    // A campaign's poll asks its players, and only them: an organiser who
+    // isn't playing reads it but doesn't tip it.
+    const playing = await isPlayingIn(env, "campaign", poll.campaignId, userId);
+    return { poll, circleId, named: viewer.organiser || playing, answers: playing };
+  }
+  if (viewer.organiser) return { poll, circleId, named: true, answers: true };
+  const game = poll.gameId
+    ? await d.select({ staging: schema.games.staging }).from(schema.games).where(eq(schema.games.id, poll.gameId)).get()
+    : undefined;
+  const forTheServer = game ? game.staging !== 1 : poll.gameId === null && poll.gameDayKind === "multi";
+  if (!forTheServer || !userId || !(await circleIdsOf(env, userId)).includes(circleId)) return undefined;
+  return { poll, circleId, named: true, answers: true };
+}
+
+/**
  * One date poll: its dates, how many can make each, and the viewer's own
  * answers. A campaign's poll is for whoever can see the campaign, and names who
  * can make each date only to the people playing at it and its organisers. A
@@ -73,26 +109,10 @@ async function dayFor(env: Env, id: string, circleId: string, userId: string | u
  * date unpicked can't make it, and somebody with no row at all hasn't said.
  */
 export async function pollOf(env: Env, id: string, userId: string | undefined): Promise<z.infer<typeof Poll> | undefined> {
+  const access = await pollAccess(env, id, userId);
+  if (!access) return undefined;
+  const { poll, circleId, named } = access;
   const d = db(env);
-  const poll = await d.select().from(schema.datePolls).where(eq(schema.datePolls.id, id)).get();
-  if (!poll) return undefined;
-  const circleId = circleOf(poll);
-  const viewer = await viewerIn(env, userId, circleId);
-
-  let named: boolean;
-  if (poll.campaignId) {
-    if (!(await listingFor(env, "campaign", poll.campaignId, viewer))) return undefined;
-    named = viewer.organiser || (await isPlayingIn(env, "campaign", poll.campaignId, userId));
-  } else if (!viewer.organiser) {
-    const game = poll.gameId
-      ? await d.select({ staging: schema.games.staging }).from(schema.games).where(eq(schema.games.id, poll.gameId)).get()
-      : undefined;
-    const forTheServer = game ? game.staging !== 1 : poll.gameId === null && poll.gameDayKind === "multi";
-    if (!forTheServer || !userId || !(await circleIdsOf(env, userId)).includes(circleId)) return undefined;
-    named = true;
-  } else {
-    named = true;
-  }
 
   const dates = await d
     .select()

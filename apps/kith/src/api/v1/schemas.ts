@@ -10,7 +10,7 @@ import { z } from "@hono/zod-openapi";
 export const ErrorBody = z
   .object({
     error: z.object({
-      code: z.enum(["invalid", "unauthenticated", "forbidden", "not_found", "internal"]),
+      code: z.enum(["invalid", "unauthenticated", "forbidden", "not_found", "conflict", "unsupported", "internal"]),
       message: z.string(),
     }),
   })
