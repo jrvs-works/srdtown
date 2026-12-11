@@ -41,7 +41,7 @@ bun run changeset  # every change to a published package needs one
 
 ## Before you push
 
-Run `bun run check` (and `bun run kith:check` when `apps/kith` or the lockfile changed), then `/code-review` in Claude Code until it passes, then `bun review-stamp stamp pass`. CI's Review check fails any commit without a passing stamp for its exact diff. Never stamp without the review.
+Run `bun run check` (and, after it, `bun run kith:check` when `apps/kith`, the kit packages or the lockfile changed: it uses the packages `check` built), then `/code-review` in Claude Code until it passes, then `bun review-stamp stamp pass`. CI's Review check fails any commit without a passing stamp for its exact diff. Never stamp without the review.
 
 ## Merging
 
