@@ -1,5 +1,20 @@
 # @srdtown/ui
 
+## 0.22.0
+
+### Minor Changes
+
+- [#75](https://github.com/jrvs-works/srdtown/pull/75) [`8c83f18`](https://github.com/jrvs-works/srdtown/commit/8c83f185b1141d90a1bef19679f1c3821c3defd1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-backup-tools` takes a site's own Import and Export all buttons in its `import` and `export` slots, so a site keeps its button look; the element wires them and hides the export slot while `count` is zero.
+  
+  `st-segmented` with no `options` is the named group (`role="group"`, `label`) around a site's own pressed buttons, which keep their state, handlers and look.
+  
+  `st-backup-tools`'s status line stays out of the layout until the first import says something.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.22.0
+
 ## 0.21.0
 
 ### Minor Changes
