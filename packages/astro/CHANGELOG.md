@@ -1,5 +1,13 @@
 # @srdtown/astro
 
+## 0.21.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/api@0.21.0
+  - @srdtown/core@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes
