@@ -373,11 +373,14 @@ async function boardHome(env: Env, game: CatalogEntry, viewer: Viewer, origin: s
   };
 }
 
-async function daySeats(env: Env, listing: Listing, viewer: Viewer): Promise<Seat[]> {
+export async function daySeats(env: Env, listing: Listing, viewer: Viewer): Promise<Seat[]> {
   const signups = (await signupsForDay(env, listing.id)).filter((s) => s.state === "in" || s.state === "waitlisted");
-  // On the table is a live claim or hosting, as `isMemberOf` says; a listing's
-  // `mine` is the first, and the host is its lead.
-  const showPeople = viewer.organiser || listing.mine !== null || (viewer.userId !== undefined && listing.lead?.id === viewer.userId);
+  // On the table is what `isMemberOf` says (a live claim, not one held at the
+  // server door, or hosting), or running the circle.
+  const showPeople =
+    viewer.organiser ||
+    (viewer.userId !== undefined && listing.lead?.id === viewer.userId) ||
+    (await isMemberOf(env, "game-day", listing.id, viewer.userId));
   const ids = signups.map((s) => s.userId);
   const users = showPeople && ids.length
     ? await db(env).select().from(schema.users).where(inArray(schema.users.discordId, ids)).all()
@@ -390,7 +393,7 @@ async function daySeats(env: Env, listing: Listing, viewer: Viewer): Promise<Sea
       character: s.characterName ?? null,
       sheetUrl: null,
       description: null,
-      mine: false,
+      mine: viewer.userId !== undefined && s.userId === viewer.userId,
       role: "player" as const,
       state: s.state as Seat["state"],
     };

@@ -211,3 +211,45 @@ export type Campaign = z.infer<typeof Campaign>;
 export type CampaignSummary = z.infer<typeof CampaignSummary>;
 export type Seat = z.infer<typeof Seat>;
 export type Session = z.infer<typeof Session>;
+
+/** A game day you can see, and its seats (people only for those at it). */
+export const GameDay = z
+  .object({ id: z.string(), circleId: z.string(), listing: Listing, seats: z.array(Seat) })
+  .openapi("GameDay");
+
+/** One date a poll offers, and who can make it. */
+export const PollDate = z
+  .object({
+    id: z.string(),
+    startsAt: z.number().int(),
+    endsAt: z.number().int(),
+    outcome: z.enum(["open", "won", "lost", "withdrawn"]),
+    available: z.number().int().openapi({ description: "How many can make it." }),
+    people: z
+      .array(Person)
+      .nullable()
+      .openapi({
+        description:
+          "Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else); a game day's poll, to its circle.",
+      }),
+    mine: z
+      .boolean()
+      .nullable()
+      .openapi({ description: "Whether you picked it; null when you haven't answered the poll at all." }),
+  })
+  .openapi("PollDate");
+
+export const Poll = z
+  .object({
+    id: z.string(),
+    circleId: z.string(),
+    campaignId: z.string().nullable(),
+    gameId: z.string().nullable(),
+    status: z.enum(["open", "closed"]),
+    closesAt: z.number().int().nullable(),
+    dates: z.array(PollDate),
+  })
+  .openapi("Poll");
+
+export type GameDay = z.infer<typeof GameDay>;
+export type Poll = z.infer<typeof Poll>;

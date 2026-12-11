@@ -60,7 +60,7 @@ async function roleIn(env: Env, row: typeof schema.circles.$inferSelect, userId:
 }
 
 /** Every circle the person has a tie to, the home circle always among them. */
-async function circleIdsOf(env: Env, userId: string): Promise<string[]> {
+export async function circleIdsOf(env: Env, userId: string): Promise<string[]> {
   const d = db(env);
   const [owned, organised, seats, signups] = await Promise.all([
     d.select({ id: schema.circles.id }).from(schema.circles).where(eq(schema.circles.ownerUserId, userId)).all(),
