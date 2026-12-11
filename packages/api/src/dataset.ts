@@ -108,8 +108,9 @@ export async function sha256Hex(text: string): Promise<string> {
 
 /** The manifest at `/api/v<N>/index.json`, hashing on WebCrypto. */
 export async function datasetManifest(input: DatasetManifestInput): Promise<DatasetManifest> {
-  const hashes = new Map<string, string>()
-  for (const c of input.collections) hashes.set(c.data, await sha256Hex(c.data))
+  const hashes = new Map(
+    await Promise.all(input.collections.map(async c => [c.data, await sha256Hex(c.data)] as const))
+  )
   return datasetManifestWith(input, data => hashes.get(data) ?? '')
 }
 
@@ -185,7 +186,7 @@ function rootIdAt(text: string): number | null {
 }
 
 export interface JsonFileOptions {
-  /** Spaces per level; `0` writes one line. Default `2`. */
+  /** Spaces per level, 0 to 10; `0` writes one line. Default `2`. */
   indent?: number | undefined
   /** End with a newline. Default `true`. */
   newline?: boolean | undefined
@@ -198,13 +199,18 @@ export interface JsonFileOptions {
  */
 export function jsonFile(body: unknown, options: JsonFileOptions = {}): string {
   const { indent = 2, newline = true } = options
+  if (!Number.isInteger(indent) || indent < 0 || indent > 10)
+    throw new RangeError(`JSON indent ${indent}: a whole number from 0 to 10`)
   const text = indent > 0 ? JSON.stringify(body, null, indent) : JSON.stringify(body)
   return newline ? `${text}\n` : text
 }
 
-/** A JSON file as a framework's endpoint answers it: {@link jsonFile} with its content type. */
+/** A JSON file as a framework's endpoint answers it: {@link jsonFile}, CORS-open. */
 export function jsonResponse(body: unknown, options?: JsonFileOptions): Response {
   return new Response(jsonFile(body, options), {
-    headers: { 'content-type': 'application/json; charset=utf-8' }
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'access-control-allow-origin': '*'
+    }
   })
 }
