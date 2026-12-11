@@ -1,5 +1,13 @@
 # @srdtown/ui
 
+## 0.29.1
+
+### Patch Changes
+
+- [#106](https://github.com/jrvs-works/srdtown/pull/106) [`3bacdce`](https://github.com/jrvs-works/srdtown/commit/3bacdcec89556d6aa1139800c4be928dd248f903) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-popover` finds the site's own button inside a native `st-button` even when the page never loads `st-button`'s code (it reads the `native` attribute).
+- Updated dependencies []:
+  - @srdtown/core@0.29.1
+
 ## 0.29.0
 
 ### Patch Changes
