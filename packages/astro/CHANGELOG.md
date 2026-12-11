@@ -1,5 +1,17 @@
 # @srdtown/astro
 
+## 0.20.0
+
+### Minor Changes
+
+- [#71](https://github.com/jrvs-works/srdtown/pull/71) [`1e5499b`](https://github.com/jrvs-works/srdtown/commit/1e5499b45b75db62ac4ee3199c9fa7f8373e8a52) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `llms` also takes a hand-kept file's text, and `{ text, pages }` lists every URL the sitemap lists after it. `replaces: ['/llms.txt']` writes the integration's file again after every other integration has run, over one another writes (starlight-page-actions), never over a page or a `public/` file; without it, a clash is refused whichever writes first. `refuse.ignore` skips pages built for another host. `sitemapUrls(dir)` reads a built sitemap's URLs.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/api@0.20.0
+  - @srdtown/core@0.20.0
+
 ## 0.19.0
 
 ### Minor Changes
