@@ -1,5 +1,11 @@
 # @srdtown/worker
 
+## 0.15.1
+
+### Patch Changes
+
+- [#61](https://github.com/jrvs-works/srdtown/pull/61) [`25cef94`](https://github.com/jrvs-works/srdtown/commit/25cef9474bef09a6204cdb69b8dd994bd440f56e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `cspProblems` reads a `_headers` file's policies as a browser applies them. A policy that leaves a directive out restricts nothing there, so a path's extra `frame-ancestors`-only policy no longer counts as an unguarded `connect-src` or a blocked Web Analytics beacon, as long as the site-wide `/*` policy restricts `connect-src` (or the path's own does). A path that detaches the site-wide policy (`! Content-Security-Policy`) must guard reports itself. Comma-joined policies are read apart, and keywords such as `'self'` match in any case.
+
 ## 0.15.0
 
 No changes in this release.
