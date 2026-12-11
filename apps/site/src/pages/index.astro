@@ -241,7 +241,7 @@ const map = layers.map(layer => ({
     const controls = document.getElementById('theme-controls')
     if (controls) controls.hidden = false
     walk.addEventListener('click', () => {
-      state.picking = false
+      state.picking = picker.matches(':focus-within')
       play(!walk.pressed)
     })
     picker.addEventListener('change', () => {
@@ -320,8 +320,9 @@ const map = layers.map(layer => ({
       window.clearTimeout(resized.timer)
       resized.timer = window.setTimeout(() => void fit(), 200)
     }
-    void fit()
-    document.fonts.addEventListener('loadingdone', refit)
+    // The first fit asks for every theme's fonts; refit only for fonts that
+    // arrive after it has measured.
+    void fit().then(() => document.fonts.addEventListener('loadingdone', refit))
     new ResizeObserver(() => {
       if (specimen.offsetWidth === resized.width) return
       resized.width = specimen.offsetWidth
@@ -331,9 +332,7 @@ const map = layers.map(layer => ({
       state.seen = entries.some(entry => entry.isIntersecting)
     }).observe(specimen)
     const still = window.matchMedia('(prefers-reduced-motion: reduce)')
-    still.addEventListener('change', () => {
-      if (still.matches) play(false)
-    })
+    still.addEventListener('change', () => play(!still.matches))
     play(!still.matches)
   }
 

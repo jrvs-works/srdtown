@@ -290,7 +290,7 @@
   /* Not clipped: the roller's result and keys open below it. Script sets its
      height to the tallest theme's; until then (or without script) a floor. */
   .specimen-stage:not([data-fitted]) .specimen {
-    min-block-size: 26rem;
+    min-block-size: 30rem;
   }
 
   .specimen {
