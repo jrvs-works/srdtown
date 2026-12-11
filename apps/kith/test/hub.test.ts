@@ -749,3 +749,121 @@ describe("a pitch made plain for other sites", () => {
     expect(plain("  \n ")).toBeNull();
   });
 });
+
+/**
+ * Phase 10 moves the site onto `/api/v1`. Its views there must answer exactly
+ * what `/api/hub` did, field for field, for every kind of viewer, or the move
+ * would show somebody something different.
+ */
+describe("the site's views under /api/v1", () => {
+  const pairs: [string, string][] = [
+    ["/api/hub/listings", "/api/v1/listings"],
+    ["/api/hub/listings/campaign/hollowmere", "/api/v1/listings/campaign/hollowmere"],
+    ["/api/hub/listings/game-day/arcs-afternoon", "/api/v1/listings/game-day/arcs-afternoon"],
+    ["/api/hub/tables/campaign/hollowmere", "/api/v1/tables/campaign/hollowmere"],
+    ["/api/hub/games", "/api/v1/games"],
+    ["/api/hub/homes", "/api/v1/homes"],
+    ["/api/hub/homes/hollowmere", "/api/v1/homes/hollowmere"],
+    ["/api/hub/homes/arcs", "/api/v1/homes/arcs"],
+    ["/api/hub/agenda?scope=public", "/api/v1/agenda"],
+    ["/api/hub/agenda?scope=mine", "/api/v1/me/agenda"],
+    ["/api/hub/campaigns", "/api/v1/directory/campaigns"],
+    ["/api/hub/tables/game-day/arcs-afternoon", "/api/v1/tables/game-day/arcs-afternoon"],
+    ["/api/hub/tables/game-day/arcs-afternoon/pages/seating", "/api/v1/tables/game-day/arcs-afternoon/pages/seating"],
+    ["/api/hub/tables/campaign/hollowmere/pages/house-rules", "/api/v1/tables/campaign/hollowmere/pages/house-rules"],
+    ["/api/hub/copy", "/api/v1/copy"],
+  ];
+
+  async function body(path: string, cookie?: string): Promise<unknown> {
+    const res = await call("GET", path, cookie);
+    const json = (await res.json()) as Record<string, unknown>;
+    // The as-of second may tick between the two reads; it is not what's compared.
+    delete json.asOf;
+    return { status: res.status, json };
+  }
+
+  beforeEach(async () => {
+    await db(env).insert(schema.campaignMembers).values({ campaignId: "hollowmere", userId: "1001", role: "player" });
+    await db(env).insert(schema.sessions).values({
+      id: "s1",
+      kind: "campaign_session",
+      campaignId: "hollowmere",
+      startsAt: later,
+      endsAt: later + 3600,
+    });
+    await db(env).insert(schema.attendance).values({ sessionId: "s1", userId: "1001", intent: "out" });
+    // A day with no board game: the hub lists it as a day card of its own.
+    await db(env).insert(schema.gameDays).values({
+      id: "picnic",
+      kind: "multi",
+      title: "Picnic",
+      state: "SEATING",
+      startsAt: later,
+      endsAt: later + 3600,
+      visibility: "public",
+      circleId: FIRST_CIRCLE_ID,
+    });
+    await db(env).insert(schema.signups).values({ targetType: "game_day", targetId: "arcs-afternoon", userId: "1002", state: "in" });
+    await env.DB.prepare(
+      "INSERT INTO pages (target_type, target_id, slug, title, body, visibility, updated_by) VALUES ('game_day', 'arcs-afternoon', 'seating', 'Seating', 'Bring snacks.', 'public', '1003')",
+    ).run();
+    cmsEntries = {
+      games: [{ slug: "hollowmere", data: { title: "Hollowmere", tagline: "From the CMS", system: "Daggerheart", pitch: [{ _type: "block", style: "normal", children: [{ text: "Fog." }] }] } }],
+      characters: [{ slug: "c", data: { name: "Vess", game: "hollowmere", player: "ada", sheet: "https://sheets.example/vess" } }],
+      pages: [{ slug: "house-rules", data: { title: "House rules", game: "hollowmere", visibility: "public", content: [{ _type: "block", style: "normal", children: [{ text: "Dice." }] }] } }],
+      links: [{ slug: "l", data: { label: "Foundry", url: "https://vtt.example", game: "hollowmere", kind: "vtt", visibility: "public" } }],
+      sections: [{ slug: "home", data: { title: "Every game we run", kicker: "Kith", body: [{ _type: "block", style: "normal", children: [{ text: "Pull up a chair." }] }] } }],
+    };
+    resetCmsCache();
+  });
+
+  afterEach(async () => {
+    cmsEntries = null;
+    resetCmsCache();
+    await env.DB.prepare("DELETE FROM pages").run();
+  });
+
+  for (const who of ["nobody", "a player", "an organiser"] as const) {
+    it(`answers ${who} the same as /api/hub did`, async () => {
+      if (who === "an organiser") roles["1003"] = [ORGANISER_ROLE];
+      const cookie = who === "nobody" ? undefined : await as(who === "a player" ? "1001" : "1003");
+      for (const [hub, v1] of pairs) {
+        // The signed-out agenda of your own is a 401 on /v1, as every /me is.
+        if (who === "nobody" && v1 === "/api/v1/me/agenda") continue;
+        const was = (await body(hub, cookie)) as { json: { rows?: { quorum: Record<string, unknown> }[] } };
+        // /v1 never says who is holding a session up (p10/2).
+        for (const row of was.json.rows ?? []) delete row.quorum.vetoes;
+        for (const game of (was.json as { home?: { upcoming?: { quorum?: Record<string, unknown> }[] } }).home?.upcoming ?? []) {
+          delete game.quorum?.vetoes;
+        }
+        expect(await body(v1, cookie), `${who}: ${v1}`).toEqual(was);
+      }
+    });
+  }
+
+  it("answers who is looking as /api/hub/me did", async () => {
+    expect(await (await call("GET", "/api/v1/session")).json()).toEqual(await (await call("GET", "/api/hub/me")).json());
+    roles["1003"] = [ORGANISER_ROLE];
+    const cookie = await as("1003");
+    expect(await (await call("GET", "/api/v1/session", cookie)).json()).toEqual(
+      await (await call("GET", "/api/hub/me", cookie)).json(),
+    );
+  });
+
+  it("finds what it compares: the CMS's words, a day card, a page", async () => {
+    const copy = (await body("/api/v1/copy")) as { json: { copy: Record<string, unknown> } };
+    expect(copy.json.copy.home).toMatchObject({ title: "Every game we run" });
+    const homes = (await body("/api/v1/homes")) as { json: { games: { kind: string; slug: string }[] } };
+    expect(homes.json.games).toContainEqual(expect.objectContaining({ kind: "day", slug: "picnic" }));
+    expect(await body("/api/v1/tables/game-day/arcs-afternoon/pages/seating")).toMatchObject({ status: 200 });
+    expect(await body("/api/v1/tables/campaign/hollowmere/pages/house-rules")).toMatchObject({ status: 200 });
+    expect(await body("/api/v1/tables/campaign/secret/pages/x")).toMatchObject({ status: 404 });
+  });
+
+  it("never hands a renewed session to a response any cache may keep", async () => {
+    const old = `${SESSION_COOKIE}=${await issueSession(hubEnv(), "1001", new Date(Date.now() - 8 * 86_400_000))}`;
+    const res = await call("GET", "/api/v1/directory/campaigns", old);
+    expect(res.headers.get("cache-control")).toContain("public");
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+});

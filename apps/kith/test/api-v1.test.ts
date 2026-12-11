@@ -185,20 +185,31 @@ describe("GET /api/v1/openapi.json", () => {
     const doc = (await res.json()) as { openapi: string; paths: Record<string, unknown>; components: { schemas: Record<string, unknown> } };
     expect(doc.openapi).toBe("3.1.0");
     expect(Object.keys(doc.paths).sort()).toEqual([
+      "/agenda",
       "/campaigns",
       "/campaigns/{id}",
       "/campaigns/{id}/roster",
       "/campaigns/{id}/sessions",
       "/circles/{id}",
+      "/copy",
+      "/directory/campaigns",
       "/game-days",
       "/game-days/{id}",
       "/game-days/{id}/seat",
+      "/games",
+      "/homes",
+      "/homes/{slug}",
+      "/listings",
+      "/listings/{kind}/{id}",
       "/me",
       "/me/agenda",
       "/polls/{id}",
       "/polls/{id}/response",
+      "/session",
       "/sessions/{id}",
       "/sessions/{id}/rsvp",
+      "/tables/{kind}/{id}",
+      "/tables/{kind}/{id}/pages/{slug}",
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(expect.arrayContaining(["Me", "Circle", "Person", "Error"]));
   });

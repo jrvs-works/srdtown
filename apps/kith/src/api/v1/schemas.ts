@@ -253,3 +253,127 @@ export const Poll = z
 
 export type GameDay = z.infer<typeof GameDay>;
 export type Poll = z.infer<typeof Poll>;
+
+/*
+ * The site's own views (p10/5). They are what kith.town's pages read, in the
+ * shapes those pages already render, so moving the site onto `/v1` changes
+ * nothing anybody sees.
+ */
+
+export const CatalogEntry = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    category: z.enum(["ttrpg", "board"]),
+    summary: z.string().nullable(),
+    coverUrl: z.string().nullable(),
+    minPlayers: z.number().int().nullable(),
+    maxPlayers: z.number().int().nullable(),
+    defaultDurationMinutes: z.number().int().nullable(),
+  })
+  .openapi("CatalogEntry");
+
+export const Page = PageSummary.extend({
+  body: z.string().openapi({ description: "Markdown." }),
+  updatedBy: Person.nullable(),
+  source: z.enum(["cms", "kith"]),
+}).openapi("Page");
+
+export const TableView = z
+  .object({
+    listing: Listing,
+    member: z.boolean(),
+    canEdit: z.boolean(),
+    links: z.array(TableLink),
+    pages: z.array(PageSummary),
+  })
+  .openapi("TableView");
+
+export const Copy = z
+  .object({ title: z.string().nullable(), kicker: z.string().nullable(), body: z.string().nullable() })
+  .openapi("Copy");
+
+export const GameSummary = z
+  .object({
+    kind: z.enum(["campaign", "board", "day"]),
+    slug: z.string(),
+    name: z.string(),
+    state: z.string(),
+    label: z.string().nullable(),
+    tagline: z.string().nullable(),
+    pitch: z.string().nullable(),
+    imageUrl: z.string().nullable(),
+    logoUrl: z.string().nullable(),
+    lead: Person.nullable(),
+    soundUrl: z.string().nullable(),
+    players: z.number().int(),
+    capacity: z.number().int().nullable(),
+    next: z.number().int().nullable(),
+    mine: z.boolean(),
+    open: z.boolean(),
+  })
+  .openapi("GameSummary");
+
+const CampaignHome = z
+  .object({
+    kind: z.literal("campaign"),
+    slug: z.string(),
+    listing: Listing,
+    member: z.boolean(),
+    canEdit: z.boolean(),
+    roster: z.array(Seat),
+    upcoming: z.array(AgendaEntry),
+    past: z.array(PastSession),
+    canName: z.boolean(),
+    calendarUrl: z.string().nullable(),
+    links: z.array(TableLink),
+    pages: z.array(PageSummary),
+  })
+  .openapi("CampaignHome");
+
+const BoardHome = z
+  .object({
+    kind: z.literal("board"),
+    slug: z.string(),
+    game: CatalogEntry,
+    canEdit: z.boolean(),
+    upcoming: z.array(z.object({ listing: Listing, seats: z.array(Seat) })),
+    calendarUrl: z.string().nullable(),
+    played: z.number().int(),
+  })
+  .openapi("BoardHome");
+
+/** A game's home base: a campaign's roster and sessions, or a board game's days. */
+export const HomeBase = z.discriminatedUnion("kind", [CampaignHome, BoardHome]).openapi("HomeBase");
+
+export const PublicCampaign = z
+  .object({
+    slug: z.string(),
+    name: z.string(),
+    state: z.enum(["RUNNING", "FORMING"]),
+    open: z.boolean(),
+    system: z.string().nullable(),
+    tagline: z.string().nullable(),
+    description: z.string().nullable(),
+    url: z.string(),
+    imageUrl: z.string().nullable(),
+    logoUrl: z.string().nullable(),
+    next: z.number().int().nullable(),
+    players: z.number().int(),
+    capacity: z.number().int().nullable(),
+  })
+  .openapi("PublicCampaign");
+
+/** Who is looking, for the site's chrome: signed in or not, and where they stand at the server's door. */
+export const SiteSession = z
+  .discriminatedUnion("signedIn", [
+    z.object({ signedIn: z.literal(false) }),
+    z.object({
+      signedIn: z.literal(true),
+      user: Person,
+      organiser: z.boolean(),
+      server: z.enum(["member", "pending", "approved", "declined"]),
+      invite: z.string().nullable(),
+    }),
+  ])
+  .openapi("SiteSession");
