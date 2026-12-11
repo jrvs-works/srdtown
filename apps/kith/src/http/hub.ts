@@ -384,19 +384,27 @@ const organiserSeen = new Map<string, { value: boolean; until: number }>();
 export async function viewerOf(env: Env, cookie: string | undefined): Promise<Viewer> {
   const session = await sessionFrom(env, cookie, new Date());
   if (!session) return ANONYMOUS;
-  const seen = organiserSeen.get(session.userId);
-  if (seen && seen.until > Date.now()) return { userId: session.userId, organiser: seen.value };
+  return { userId: session.userId, organiser: await organiserSeenIn(env, session.userId, HOME_CIRCLE) };
+}
 
-  let organiser = false;
+/**
+ * Whether somebody may run a circle, for what a page *shows*, remembered for a
+ * minute per circle and person so the site and `/v1` give the same answer.
+ * Discord failing or being slow means "no" here, not a broken page for
+ * everybody, and is not remembered.
+ */
+export async function organiserSeenIn(env: Env, userId: string, circleId: string): Promise<boolean> {
+  const key = `${circleId}:${userId}`;
+  const seen = organiserSeen.get(key);
+  if (seen && seen.until > Date.now()) return seen.value;
   try {
-    organiser = await canAct(env, session.userId, { circleId: HOME_CIRCLE });
-    organiserSeen.set(session.userId, { value: organiser, until: Date.now() + ORGANISER_TTL_MS });
+    const value = await canAct(env, userId, { circleId });
+    organiserSeen.set(key, { value, until: Date.now() + ORGANISER_TTL_MS });
+    return value;
   } catch (error) {
-    // Discord failing or being slow means "not an organiser" here, not a
-    // broken page for everybody.
-    console.warn("organiser check failed on the site", error);
+    console.warn("organiser check failed on the site", circleId, error);
+    return false;
   }
-  return { userId: session.userId, organiser };
 }
 
 /** For tests: forget every remembered organiser flag. */
