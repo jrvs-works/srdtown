@@ -15,7 +15,19 @@ export interface RefuseOptions {
    * Every same-site link and asset (`href`, `src`) must reach a built file, a
    * redirect, an on-demand route or a path under `allow`. Default on.
    */
-  deadLinks?: boolean | { allow?: readonly string[] }
+  deadLinks?:
+    | boolean
+    | {
+        allow?: readonly string[]
+        /**
+         * Which paths the server answers, in place of the on-demand routes'
+         * own patterns: a catch-all route (a Worker's miss handler) would
+         * pass every link, and an app whose shell answers every path under
+         * its root tells a page from a miss only by its route tree. Gets the
+         * path without Astro's `base`. Redirects still count.
+         */
+        onDemand?: (path: string) => boolean
+      }
   /** No same-site link may name a UUID where a slug belongs. Default on. */
   uuidLinks?: boolean
   /** The home page must exist and link a stylesheet (and, with `script`, a module script). Default on. */
@@ -43,7 +55,18 @@ export interface SiteFacts {
   /** Redirect sources, as routes. */
   redirects: ReadonlySet<string>
   /** Routes served on demand by the server, which no file stands for. */
-  onDemand: readonly RegExp[]
+  onDemand: readonly PathMatcher[]
+  /**
+   * Other paths the site serves that no file stands for: redirects with
+   * params or a splat, and files written after the checks run (the sitemap).
+   * Unlike `onDemand`, a site's own `deadLinks.onDemand` never replaces these.
+   */
+  served?: readonly PathMatcher[]
+}
+
+/** A route's matcher: a `RegExp`, or anything with its `test`. */
+export interface PathMatcher {
+  test(path: string): boolean
 }
 
 /** Thrown by a refused build, with every problem found. */
@@ -215,6 +238,52 @@ const allowed = (path: string, allow: readonly string[]): boolean =>
     prefix => path === prefix || path.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`)
   )
 
+/** The sources of a `_redirects` file (Cloudflare's and Netlify's format), without the base. */
+export interface RedirectsFile {
+  /** Exact sources, as written. */
+  sources: Set<string>
+  /** Sources with a splat (`*`) or a placeholder (`:slug`). */
+  patterns: RegExp[]
+}
+
+/**
+ * Reads a `_redirects` file: one rule a line, `source destination [status]`,
+ * `#` comments. Only redirects (a 3xx status, or none) count: a rewrite or a
+ * not-found rule says nothing about whether a page is there. A source outside
+ * Astro's `base` is left out, as is one that is not a path.
+ */
+export function redirectsFile(text: string, base?: string): RedirectsFile {
+  const sources = new Set<string>()
+  const patterns: RegExp[] = []
+  for (const line of text.split('\n')) {
+    const [source = '', destination = '', status = '301', ...rest] = line.trim().split(/\s+/)
+    if (!source.startsWith('/') || source.startsWith('//')) continue
+    // Only a plain redirect moves a path: not a rewrite (200, a shell that answers
+    // everything), a custom not-found page (404), or a rule with query or conditions.
+    if (!/^(?:\/|https?:)/.test(destination) || !/^30[12378]!?$/.test(status) || rest.length > 0)
+      continue
+    const path = withoutBase(source, base)
+    if (path === undefined) continue
+    if (!/[*:]/.test(path)) {
+      sources.add(path)
+      continue
+    }
+    const pattern = path
+      .split('/')
+      .map(segment =>
+        segment.startsWith(':')
+          ? '[^/]+'
+          : segment
+              .split('*')
+              .map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+              .join('.*')
+      )
+      .join('/')
+    patterns.push(new RegExp(`^${pattern}$`))
+  }
+  return { sources, patterns }
+}
+
 /** Whether a path is served by the build: a file, a folder's index, or a redirect. */
 export function reaches(path: string, facts: SiteFacts, allow: readonly string[] = []): boolean {
   const bare = path.replace(/\/+$/, '')
@@ -224,7 +293,7 @@ export function reaches(path: string, facts: SiteFacts, allow: readonly string[]
   if (facts.redirects.has(path) || facts.redirects.has(bare) || facts.redirects.has(`${bare}/`))
     return true
   if (allowed(path, allow)) return true
-  return facts.onDemand.some(
+  return [...facts.onDemand, ...(facts.served ?? [])].some(
     pattern => pattern.test(path) || pattern.test(bare) || pattern.test(`${bare}/`)
   )
 }
@@ -311,7 +380,7 @@ export function uuidLinks(
 export function homeProblems(
   pages: readonly BuiltPage[],
   { stylesheet = true, script = false }: { stylesheet?: boolean; script?: boolean } = {},
-  onDemand: readonly RegExp[] = []
+  onDemand: readonly PathMatcher[] = []
 ): string[] {
   const home = pages.find(page => page.route === '/')
   if (home && isRedirectPage(home.html)) return []
@@ -380,6 +449,17 @@ export function headProblems(
   return problems
 }
 
+/**
+ * The facts the dead-link checks read: with `deadLinks.onDemand`, the site's
+ * own answer stands for the on-demand routes. It gets a path (`/a/`, `/a`),
+ * never an empty one.
+ */
+export function linkFacts(facts: SiteFacts, deadLinks: RefuseOptions['deadLinks']): SiteFacts {
+  const answers = typeof deadLinks === 'object' ? deadLinks.onDemand : undefined
+  if (!answers) return facts
+  return { ...facts, onDemand: [{ test: path => path !== '' && answers(path) }] }
+}
+
 /** Every refusal the options turn on, over a read build. */
 export function refusals(
   pages: readonly BuiltPage[],
@@ -395,7 +475,9 @@ export function refusals(
     problems.push(...headProblems(pages, require, ignore))
   }
   if (dead !== false)
-    problems.push(...deadLinks(pages, facts, dead === true ? [] : (dead.allow ?? [])))
+    problems.push(
+      ...deadLinks(pages, linkFacts(facts, dead), dead === true ? [] : (dead.allow ?? []))
+    )
   if (uuid)
     problems.push(
       ...uuidLinks(pages, facts, dead === true || dead === false ? [] : (dead.allow ?? []))
