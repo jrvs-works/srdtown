@@ -8,6 +8,9 @@
  * shows others (its private notes left out) is the site's to decide, and so
  * is whether the item still exists: a site calls `stop` when it deletes one,
  * and reads the item itself after `resolve`.
+ *
+ * The other model, a Public flag with a link derived from the item's id and
+ * name and nothing stored, is `@srdtown/core`'s `sharePath`.
  */
 
 import type { Identity } from '../auth/auth'
