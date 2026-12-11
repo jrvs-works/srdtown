@@ -27,7 +27,9 @@ import srdtown, {
   sitePath,
   srcsetUrls,
   uuidLinks,
-  withoutBase
+  withoutBase,
+  llmsFile,
+  sitemapUrls
 } from '../src'
 import { collectFiles, filePathProblems, reusable, writeFiles, writePreviews } from '../src/files'
 import { headTags, renderHead } from '../src/head'
@@ -941,5 +943,98 @@ describe('refusals with a site that answers its own on-demand paths', () => {
     ])
     expect(seen).not.toContain('')
     expect(refusals(pages, all, { home: false })).toEqual([])
+  })
+})
+
+describe('llmsFile', () => {
+  test('writes hand-kept text as it is, with one closing newline', () => {
+    expect(llmsFile('# Tool\n\nText.\n\n\n')).toBe('# Tool\n\nText.\n')
+  })
+
+  test('lists the pages under a last section, or leaves it out when there are none', () => {
+    const llms = { text: '# Tool\n', pages: 'Documentation\nPages' }
+    expect(llmsFile(llms, ['https://tool.example/a/', 'https://tool.example/b/'])).toBe(
+      '# Tool\n\n## Documentation Pages\n\n- https://tool.example/a/\n- https://tool.example/b/\n'
+    )
+    expect(llmsFile(llms, [])).toBe('# Tool\n')
+    expect(llmsFile(llms)).toBe('# Tool\n')
+  })
+
+  test('takes llmstxt.org parts, with or without pages', () => {
+    const doc = { title: 'Tool', summary: 'A tool.', sections: [] }
+    expect(llmsFile(doc, ['https://tool.example/'])).toBe('# Tool\n\n> A tool.\n')
+    expect(llmsFile({ text: doc, pages: 'Pages' }, ['https://tool.example/'])).toBe(
+      '# Tool\n\n> A tool.\n\n## Pages\n\n- https://tool.example/\n'
+    )
+  })
+})
+
+describe('refusals with ignore', () => {
+  test('reads no page under an ignored prefix, but still checks links to it', () => {
+    const pages = [
+      {
+        route: '/',
+        html: '<html><head><title>Home</title><link rel="stylesheet" href="/a.css"></head><body><a href="/elsewhere/">x</a></body></html>'
+      },
+      {
+        route: '/elsewhere/',
+        html: '<html><head></head><body><a href="/badge.svg">b</a></body></html>'
+      }
+    ]
+    const known: SiteFacts = {
+      files: new Set(['/index.html', '/a.css', '/elsewhere/index.html']),
+      redirects: new Set(),
+      onDemand: []
+    }
+    expect(refusals(pages, known)).toEqual([
+      'head of /elsewhere/ has no title',
+      'dead link: /elsewhere/ → /badge.svg'
+    ])
+    expect(refusals(pages, known, { ignore: ['/elsewhere'] })).toEqual([])
+    expect(
+      refusals(
+        pages.slice(0, 1),
+        { ...known, files: new Set(['/index.html', '/a.css']) },
+        { ignore: ['/elsewhere'] }
+      )
+    ).toEqual(['dead link: / → /elsewhere/'])
+  })
+})
+
+describe('sitemapUrls', () => {
+  test('reads every chunk in order, entities decoded, and nothing else', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    try {
+      const chunk = (locs: string[]): string =>
+        `<?xml version="1.0"?><urlset>${locs.map(loc => `<url><loc>${loc}</loc></url>`).join('')}</urlset>`
+      await writeFile(join(dir, 'sitemap-10.xml'), chunk(['https://tool.example/it&#39;s/']))
+      await writeFile(join(dir, 'sitemap-2.xml'), chunk(['https://tool.example/b/?a=1&amp;b=2']))
+      await writeFile(join(dir, 'sitemap-index.xml'), chunk(['https://tool.example/sitemap-2.xml']))
+      expect(await sitemapUrls(dir)).toEqual([
+        'https://tool.example/b/?a=1&b=2',
+        "https://tool.example/it's/"
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('llms.txt setup', () => {
+  test('refuses a page list with no sitemap, or with no heading', async () => {
+    const setup = srdtown({
+      game,
+      llms: { text: '# Tool', pages: ' ' },
+      sitemap: false
+    }).hooks['astro:config:setup'] as unknown as (o: unknown) => Promise<void>
+    const error = await setup({
+      config: { integrations: [], base: '/' },
+      updateConfig: () => {},
+      logger: { error() {}, warn() {}, info() {} }
+    }).catch((e: unknown) => e)
+    expect((error as BuildRefusal).problems).toEqual([
+      'llms.pages lists the pages the sitemap lists, and sitemap is false',
+      'llms.pages is the heading of the page list: it is empty'
+    ])
   })
 })
