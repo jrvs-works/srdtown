@@ -1502,6 +1502,117 @@ describe('account, app and footer', () => {
     expect(signedIn.open).toBe(false)
   })
 
+  describe('st-account-menu native', () => {
+    type Menu = LitElement & { open: boolean }
+    const MARKUP = `<st-account-menu native label="Account for Rook">
+      <button slot="trigger" type="button">Rook</button>
+      <div role="menuitem" tabindex="-1">Your games</div>
+      <div role="menuitem" tabindex="-1">Training bay</div>
+      <div role="separator"></div>
+      <div role="menuitem" tabindex="-1" aria-disabled="true">Nothing yet</div>
+      <div role="menuitem" tabindex="-1">Sign out</div>
+    </st-account-menu>`
+    const key = (target: Element, name: string): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        composed: true,
+        cancelable: true
+      })
+      target.dispatchEvent(event)
+      return event
+    }
+    const settle = async (menu: Menu): Promise<void> => {
+      await menu.updateComplete
+      await new Promise(resolve => setTimeout(resolve, 0))
+    }
+    const parts = async () => {
+      const menu = await mount<Menu>(MARKUP)
+      const trigger = menu.querySelector('button') as HTMLButtonElement
+      const rows = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      const panel = shadow(menu).querySelector('[part="panel"]') as HTMLElement
+      return { menu, trigger, rows, panel }
+    }
+    const lit = (rows: HTMLElement[]): string[] =>
+      rows.filter(row => row.hasAttribute('data-highlighted')).map(row => row.textContent ?? '')
+
+    test('the trigger says it opens a menu, and the panel is a named menu of the rows', async () => {
+      const { menu, trigger, panel } = await parts()
+      expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(panel.getAttribute('role')).toBe('menu')
+      expect(panel.getAttribute('aria-label')).toBe('Account for Rook')
+      expect(panel.hidden).toBe(true)
+      trigger.click()
+      await settle(menu)
+      expect(menu.open).toBe(true)
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      expect(panel.hidden).toBe(false)
+    })
+
+    test('keys open it on the first or last row, move, loop, type ahead and close', async () => {
+      const { menu, trigger, rows } = await parts()
+      key(trigger, 'ArrowDown')
+      await settle(menu)
+      expect(lit(rows)).toEqual(['Your games'])
+      key(rows[0] as HTMLElement, 'ArrowUp')
+      expect(lit(rows)).toEqual(['Sign out'])
+      key(rows[3] as HTMLElement, 'ArrowDown')
+      expect(lit(rows)).toEqual(['Your games'])
+      key(rows[0] as HTMLElement, 'End')
+      key(rows[3] as HTMLElement, 'Home')
+      key(rows[0] as HTMLElement, 't')
+      expect(lit(rows)).toEqual(['Training bay'])
+      // A new word once the last one lapses.
+      await new Promise(resolve => setTimeout(resolve, 550))
+      key(rows[1] as HTMLElement, 'y')
+      expect(lit(rows)).toEqual(['Your games'])
+      const esc = key(rows[1] as HTMLElement, 'Escape')
+      await settle(menu)
+      expect(esc.defaultPrevented).toBe(true)
+      expect(menu.open).toBe(false)
+      expect(lit(rows)).toEqual([])
+      key(trigger, 'ArrowUp')
+      await settle(menu)
+      expect(lit(rows)).toEqual(['Sign out'])
+    })
+
+    test('choosing a row runs its click and closes; a disabled row does nothing', async () => {
+      const { menu, trigger, rows } = await parts()
+      const chosen: string[] = []
+      for (const row of rows)
+        row.addEventListener('click', () => chosen.push(row.textContent ?? ''))
+      const toggles: boolean[] = []
+      menu.addEventListener('st-toggle', event =>
+        toggles.push((event as CustomEvent<{ open: boolean }>).detail.open)
+      )
+      key(trigger, 'Enter')
+      await settle(menu)
+      key(rows[0] as HTMLElement, 'ArrowDown')
+      key(rows[1] as HTMLElement, 'ArrowDown')
+      key(rows[2] as HTMLElement, 'Enter')
+      await settle(menu)
+      expect(menu.open).toBe(true)
+      ;(rows[2] as HTMLElement).click()
+      await settle(menu)
+      expect(menu.open).toBe(true)
+      ;(rows[3] as HTMLElement).click()
+      await settle(menu)
+      expect(menu.open).toBe(false)
+      expect(chosen).toEqual(['Sign out'])
+      expect(toggles).toEqual([true, false])
+    })
+
+    test('a click outside closes it', async () => {
+      const { menu, trigger } = await parts()
+      trigger.click()
+      await settle(menu)
+      document.body.click()
+      await settle(menu)
+      expect(menu.open).toBe(false)
+    })
+  })
+
   test('st-offline-banner shows only while offline', async () => {
     const banner = await mount('<st-offline-banner></st-offline-banner>')
     expect(shadow(banner).querySelector('[role="status"]')?.hasAttribute('hidden')).toBe(

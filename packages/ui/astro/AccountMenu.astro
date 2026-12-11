@@ -13,6 +13,8 @@ interface Props {
   readonly unavailable?: boolean | undefined
   readonly unavailableLabel?: string | undefined
   readonly open?: boolean | undefined
+  readonly native?: boolean | undefined
+  readonly label?: string | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined
@@ -20,6 +22,8 @@ interface Props {
 
 const { class: className, ...properties } = Astro.props
 let inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
+if (Astro.slots.has('trigger'))
+  inner += `<span slot="trigger">${await Astro.slots.render('trigger')}</span>`
 if (Astro.slots.has('sign-in'))
   inner += `<span slot="sign-in">${await Astro.slots.render('sign-in')}</span>`
 const html = await renderElement('st-account-menu', { ...properties, class: className }, inner)
