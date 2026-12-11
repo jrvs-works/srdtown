@@ -351,3 +351,24 @@ describe("the GM hears it by DM", () => {
     expect(posted.find((p) => p.channel === "dm-1003")?.body.content).toContain("Ada left this");
   });
 });
+
+describe("the stop sign and the suggestion box under /api/v1", () => {
+  it("posts the alert, keeps the words, and refuses as the hub does", async () => {
+    const ada = await as("1001");
+    const stop = await call("POST", "/api/v1/homes/umbra/stop", ada, {});
+    expect(stop.status).toBe(200);
+    expect(await stop.json()).toMatchObject({ posted: true, emailed: true });
+    expect(posted).toHaveLength(1);
+    expect((await call("POST", "/api/v1/homes/umbra/stop", undefined, {})).status).toBe(401);
+    expect((await call("POST", "/api/v1/homes/hidden/stop", ada, {})).status).toBe(404);
+    expect((await call("POST", "/api/v1/homes/test-game/stop", ada, {})).status).toBe(404);
+    expect((await call("POST", "/api/v1/homes/umbra/stop", ada)).status).toBe(415);
+
+    expect((await call("POST", "/api/v1/homes/umbra/suggestions", ada, { body: "Shorter sessions?", anonymous: true })).status).toBe(200);
+    expect(await suggestions()).toMatchObject([{ body: "Shorter sessions?", authorUserId: null }]);
+    expect((await call("POST", "/api/v1/homes/umbra/suggestions", ada, { body: "   " })).status).toBe(400);
+    expect((await call("POST", "/api/v1/homes/umbra/suggestions", ada, { body: "x".repeat(2001) })).status).toBe(400);
+    expect((await call("POST", "/api/v1/homes/hidden/suggestions", ada, { body: "hi" })).status).toBe(404);
+    expect(await suggestions()).toHaveLength(1);
+  });
+});

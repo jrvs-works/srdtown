@@ -179,6 +179,20 @@ describe("leaving a username", () => {
     expect(await claims()).toEqual([]);
   });
 
+  it("takes the same name under /api/v1, signed out, and refuses there as the hub does", async () => {
+    const res = await claim("/api/v1/campaigns/colossus/interest", "@Newcomer_42");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, username: "newcomer_42" });
+    expect(await claims()).toMatchObject([{ username: "newcomer_42", confirmedBy: null }]);
+    const bad = await claim("/api/v1/campaigns/colossus/interest", "name#1234");
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe("invalid");
+    expect((await claim("/api/v1/campaigns/colossus/interest", "someone", "https://evil.example")).status).toBe(403);
+    await db(env).update(schema.campaigns).set({ visibility: "members" }).where(eq(schema.campaigns.id, "colossus"));
+    expect((await claim("/api/v1/campaigns/colossus/interest", "someone")).status).toBe(404);
+    expect(await claims()).toHaveLength(1);
+  });
+
   it("tells the GM and the admin it's unconfirmed when nobody in the server has that name", async () => {
     await claim("/api/hub/campaigns/colossus/interest", "newcomer_42");
     const [c] = await claims();
@@ -208,6 +222,9 @@ describe("leaving a username", () => {
         .run();
     }
     expect((await claim("/api/hub/campaigns/colossus/interest", "newcomer_42")).status).toBe(429);
+    const v1 = await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
+    expect(v1.status).toBe(429);
+    expect(((await v1.json()) as { error: { code: string } }).error.code).toBe("rate_limited");
   });
 
   it("stays unconfirmed when Discord won't search members", async () => {

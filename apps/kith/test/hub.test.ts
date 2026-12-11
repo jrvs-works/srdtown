@@ -767,6 +767,7 @@ describe("the site's views under /api/v1", () => {
     ["/api/hub/homes/arcs", "/api/v1/homes/arcs"],
     ["/api/hub/agenda?scope=public", "/api/v1/agenda"],
     ["/api/hub/agenda?scope=mine", "/api/v1/me/agenda"],
+    ["/api/hub/agenda?scope=mine", "/api/v1/agenda?scope=mine"],
     ["/api/hub/campaigns", "/api/v1/directory/campaigns"],
     ["/api/hub/tables/game-day/arcs-afternoon", "/api/v1/tables/game-day/arcs-afternoon"],
     ["/api/hub/tables/game-day/arcs-afternoon/pages/seating", "/api/v1/tables/game-day/arcs-afternoon/pages/seating"],
@@ -865,5 +866,118 @@ describe("the site's views under /api/v1", () => {
     const res = await call("GET", "/api/v1/directory/campaigns", old);
     expect(res.headers.get("cache-control")).toContain("public");
     expect(res.headers.get("set-cookie")).toBeNull();
+  });
+});
+
+describe("the site's writes under /api/v1", () => {
+  type V1Error = { error: { code: string; message: string } };
+  const earlier = Math.floor(Date.now() / 1000) - 14 * 86_400;
+
+  it("signs up for a forming campaign, In as seat, and refuses what the hub refused", async () => {
+    const first = await call("PUT", "/api/v1/campaigns/hollowmere/signup", await as("1001"), { action: "seat" });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ outcome: "seated", listing: { taken: 1, mine: "in" } });
+    const second = await call("PUT", "/api/v1/campaigns/hollowmere/signup", await as("1002"), { action: "seat" });
+    expect(await second.json()).toMatchObject({ outcome: "waitlisted", listing: { waitlist: 1, mine: "waitlisted" } });
+
+    expect((await call("PUT", "/api/v1/campaigns/hollowmere/signup", undefined, { action: "seat" })).status).toBe(401);
+    expect((await call("PUT", "/api/v1/campaigns/hollowmere/signup", await as("1003"), { action: "in" })).status).toBe(400);
+    const hidden = await call("PUT", "/api/v1/campaigns/secret/signup", await as("1003"), { action: "seat" });
+    expect(hidden.status).toBe(404);
+    expect(((await hidden.json()) as V1Error).error.code).toBe("not_found");
+    const foreign = await app.fetch(
+      new Request("https://kith.test/api/v1/campaigns/hollowmere/signup", {
+        method: "PUT",
+        headers: { cookie: await as("1003"), "content-type": "application/json", origin: "https://other.example" },
+        body: JSON.stringify({ action: "seat" }),
+      }),
+      hubEnv(),
+    );
+    expect(foreign.status).toBe(403);
+    expect((await db(env).select().from(schema.signups).all()).map((r) => r.userId).sort()).toEqual(["1001", "1002"]);
+  });
+
+  it("refuses a campaign that has stopped taking signups", async () => {
+    await env.DB.prepare(`UPDATE campaigns SET state = 'RUNNING' WHERE id = 'hollowmere'`).run();
+    const res = await call("PUT", "/api/v1/campaigns/hollowmere/signup", await as("1001"), { action: "seat" });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as V1Error).error.code).toBe("conflict");
+  });
+
+  it("answers a session and lists it on your own agenda", async () => {
+    await db(env).update(schema.campaigns).set({ state: "RUNNING", recurrenceAnchor: later, intervalWeeks: 2 });
+    await db(env).insert(schema.campaignMembers).values({ campaignId: "hollowmere", userId: "1001" });
+    await db(env).insert(schema.sessions).values({ id: "s1", kind: "campaign_session", campaignId: "hollowmere", startsAt: later, endsAt: later + 3600 });
+    expect((await call("PUT", "/api/v1/sessions/s1/rsvp", await as("1001"), { intent: "maybe" })).status).toBe(200);
+    const agenda = (await (await call("GET", "/api/v1/agenda?scope=mine", await as("1001"))).json()) as {
+      rows: { sessionId: string; myIntent: string }[];
+    };
+    expect(agenda.rows).toMatchObject([{ sessionId: "s1", myIntent: "maybe" }]);
+    expect((await call("GET", "/api/v1/agenda?scope=everyone")).status).toBe(400);
+  });
+
+  it("names a played session for its GM, and nobody else", async () => {
+    await env.DB.prepare(`UPDATE campaigns SET state = 'RUNNING' WHERE id = 'hollowmere'`).run();
+    await db(env).insert(schema.campaignMembers).values([
+      { campaignId: "hollowmere", userId: "1003", role: "gm" },
+      { campaignId: "hollowmere", userId: "1001", role: "player" },
+    ]);
+    await db(env).insert(schema.sessions).values([
+      { id: "last", kind: "campaign_session", campaignId: "hollowmere", startsAt: earlier, endsAt: earlier + 3600, state: "PLAYED" },
+      { id: "next", kind: "campaign_session", campaignId: "hollowmere", startsAt: later, endsAt: later + 3600 },
+    ]);
+    const gm = await as("1003");
+    expect((await call("PUT", "/api/v1/sessions/last/title", gm, { title: " Smoke " })).status).toBe(200);
+    expect((await db(env).select().from(schema.sessions).where(eq(schema.sessions.id, "last")).get())?.title).toBe("Smoke");
+    expect((await call("PUT", "/api/v1/sessions/last/title", gm, { title: null })).status).toBe(200);
+    expect((await db(env).select().from(schema.sessions).where(eq(schema.sessions.id, "last")).get())?.title).toBeNull();
+    expect((await call("PUT", "/api/v1/sessions/last/title", await as("1001"), { title: "Mine" })).status).toBe(403);
+    expect((await call("PUT", "/api/v1/sessions/next/title", gm, { title: "Soon" })).status).toBe(409);
+    expect((await call("PUT", "/api/v1/sessions/last/title", gm, { title: "x".repeat(201) })).status).toBe(400);
+    // A body with no title is refused rather than read as "clear it".
+    expect((await call("PUT", "/api/v1/sessions/last/title", gm, { name: "Oops" })).status).toBe(400);
+    // The old verb is the hub's; under /v1 it is no route.
+    expect((await call("PATCH", "/api/v1/sessions/last/title", gm, { title: "Patch" })).status).toBe(404);
+  });
+
+  it("saves a player's own character and refuses anybody off the roster", async () => {
+    await env.DB.prepare(`UPDATE campaigns SET state = 'RUNNING' WHERE id = 'hollowmere'`).run();
+    await db(env).insert(schema.campaignMembers).values([
+      { campaignId: "hollowmere", userId: "1003", role: "gm" },
+      { campaignId: "hollowmere", userId: "1001", role: "player" },
+    ]);
+    const put = async (who: string | undefined, input: unknown) =>
+      call("PUT", "/api/v1/homes/hollowmere/character", who ? await as(who) : undefined, input);
+    expect((await put("1001", { name: " Vess ", sheetUrl: "https://sheets.example/vess" })).status).toBe(200);
+    const row = await db(env).select().from(schema.campaignMembers).where(eq(schema.campaignMembers.userId, "1001")).get();
+    expect(row?.characterName).toBe("Vess");
+    const bad = await put("1001", { name: "Vess", sheetUrl: "javascript:alert(1)" });
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as V1Error).error.message).toMatch(/https/);
+    expect((await put(undefined, { name: "Vess" })).status).toBe(401);
+    expect((await put("1003", { name: "Vess" })).status).toBe(403);
+    expect((await call("PUT", "/api/v1/homes/secret/character", await as("1001"), { name: "Vess" })).status).toBe(404);
+  });
+
+  it("asks afresh, in the table's own circle, before a write", async () => {
+    // An organiser of the home circle only: another circle's members-only table stays out of reach.
+    await db(env).insert(schema.circles).values({ id: "other", name: "Other", slug: "other" });
+    await db(env).insert(schema.campaigns).values({ id: "elsewhere", name: "Elsewhere", kind: "run", visibility: "members", circleId: "other" });
+    roles["1003"] = [ORGANISER_ROLE];
+    const rowan = await as("1003");
+    expect((await call("PUT", "/api/v1/campaigns/elsewhere/signup", rowan, { action: "interested" })).status).toBe(404);
+    expect((await call("POST", "/api/v1/homes/elsewhere/suggestions", rowan, { body: "hi" })).status).toBe(404);
+    // At home the same organiser may reach an organisers-only table, and losing the role stops it at once.
+    expect((await call("POST", "/api/v1/homes/secret/suggestions", rowan, { body: "hi" })).status).toBe(200);
+    roles["1003"] = [];
+    expect((await call("POST", "/api/v1/homes/secret/suggestions", rowan, { body: "hi again" })).status).toBe(404);
+    await env.DB.prepare("DELETE FROM campaigns WHERE id = 'elsewhere'").run();
+    await env.DB.prepare("DELETE FROM circles WHERE id = 'other'").run();
+  });
+
+  it("seats somebody at a game day", async () => {
+    const res = await call("PUT", "/api/v1/game-days/arcs-afternoon/seat", await as("1001"), { action: "seat" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ day: { listing: { id: "arcs-afternoon", taken: 1, mine: "in" } } });
   });
 });

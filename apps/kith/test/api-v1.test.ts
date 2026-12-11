@@ -188,17 +188,23 @@ describe("GET /api/v1/openapi.json", () => {
       "/agenda",
       "/campaigns",
       "/campaigns/{id}",
+      "/campaigns/{id}/interest",
       "/campaigns/{id}/roster",
       "/campaigns/{id}/sessions",
+      "/campaigns/{id}/signup",
       "/circles/{id}",
       "/copy",
       "/directory/campaigns",
       "/game-days",
       "/game-days/{id}",
+      "/game-days/{id}/interest",
       "/game-days/{id}/seat",
       "/games",
       "/homes",
       "/homes/{slug}",
+      "/homes/{slug}/character",
+      "/homes/{slug}/stop",
+      "/homes/{slug}/suggestions",
       "/listings",
       "/listings/{kind}/{id}",
       "/me",
@@ -208,8 +214,10 @@ describe("GET /api/v1/openapi.json", () => {
       "/session",
       "/sessions/{id}",
       "/sessions/{id}/rsvp",
+      "/sessions/{id}/title",
       "/tables/{kind}/{id}",
       "/tables/{kind}/{id}/pages/{slug}",
+      "/views",
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(expect.arrayContaining(["Me", "Circle", "Person", "Error"]));
   });
@@ -388,7 +396,8 @@ describe("campaigns and sessions", () => {
   it("takes an answer from somebody at the table, through the same lock as the buttons", async () => {
     const res = await put("/sessions/u-next/rsvp", { intent: "in", note: "  running   late " }, await as("1003"));
     expect(res.status).toBe(200);
-    const session = (await res.json()) as { attendance: { person: { id: string }; intent: string }[] };
+    const { intent, session } = (await res.json()) as { intent: string; session: { attendance: { person: { id: string }; intent: string }[] } };
+    expect(intent).toBe("in");
     expect(session.attendance.find((a) => a.person.id === "1003")?.intent).toBe("in");
     const row = await env.DB.prepare("SELECT note FROM attendance WHERE session_id = 'u-next' AND user_id = '1003'").first<{ note: string }>();
     expect(row?.note).toBe("running late");
@@ -450,12 +459,16 @@ describe("game days and polls", () => {
   it("seats somebody at a day and gives it back", async () => {
     const taken = await put("/game-days/arcs-day/seat", { action: "seat" }, await as("1002"));
     expect(taken.status).toBe(200);
-    const day = (await taken.json()) as { listing: { mine: string | null; taken: number }; seats: { mine: boolean }[] };
+    const { day } = (await taken.json()) as { day: { listing: { mine: string | null; taken: number }; seats: { mine: boolean }[] } };
     expect(day.listing).toMatchObject({ mine: "in", taken: 2 });
     expect(day.seats.filter((seat) => seat.mine)).toHaveLength(1);
 
-    const left = (await (await put("/game-days/arcs-day/seat", { action: "out" }, await as("1002"))).json()) as { listing: { mine: string | null } };
-    expect(left.listing.mine).toBeNull();
+    const left = (await (await put("/game-days/arcs-day/seat", { action: "out" }, await as("1002"))).json()) as { day: { listing: { mine: string | null } } };
+    expect(left.day.listing.mine).toBeNull();
+    // A body that is not JSON at all is the caller's mistake.
+    const garbled = await put("/game-days/arcs-day/seat", "{not json", await as("1002"));
+    expect(garbled.status).toBe(400);
+    expect(await garbled.json()).toMatchObject({ error: { code: "invalid" } });
     expect((await put("/game-days/proto-day/seat", { action: "seat" }, await as("1002"))).status).toBe(404);
     expect((await put("/game-days/arcs-day/seat", { action: "sit" }, await as("1002"))).status).toBe(400);
   });

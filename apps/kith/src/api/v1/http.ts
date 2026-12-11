@@ -15,6 +15,7 @@ const STATUS = {
   not_found: 404,
   conflict: 409,
   unsupported: 415,
+  rate_limited: 429,
   internal: 500,
 } as const;
 
@@ -34,6 +35,18 @@ export const json = <T extends z.ZodTypeAny>(schema: T, description: string) => 
   description,
 });
 export const Id = z.object({ id: z.string().min(1).max(80) });
+
+/**
+ * Only this origin's JSON, signed in or not: for the one write a stranger may
+ * make (a typed username on a public listing). On the route, not global, so an
+ * unknown path or method still answers 404 first.
+ */
+export const originGuard: MiddlewareHandler<V1Env> = async (c, next) => {
+  const refusedWrite = foreignWrite(c);
+  if (refusedWrite) return refusedWrite;
+  await next();
+  return undefined;
+};
 
 /** Put on every write route, so an unknown path or method still answers 404 first. */
 export const writeGuard: MiddlewareHandler<V1Env> = async (c, next) => {

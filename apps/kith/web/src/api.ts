@@ -105,21 +105,26 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const text = await response.text();
   const parsed = text ? (JSON.parse(text) as unknown) : {};
   if (!response.ok) {
-    const message =
-      parsed && typeof parsed === "object" && "error" in parsed && typeof parsed.error === "string"
-        ? parsed.error
-        : `Kith answered ${response.status}.`;
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, errorMessage(parsed) ?? `Kith answered ${response.status}.`);
   }
   return parsed as T;
 }
 
-export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/hub/me") });
+/** `/v1` says `{ error: { code, message } }`; the console's routes still say `{ error: "..." }`. */
+function errorMessage(parsed: unknown): string | undefined {
+  if (!parsed || typeof parsed !== "object" || !("error" in parsed)) return undefined;
+  const error = parsed.error;
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") return error.message;
+  return undefined;
+}
+
+export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/v1/session") });
 
 export const useListing = (kind: string, id: string) =>
   useQuery({
     queryKey: ["listing", kind, id],
-    queryFn: () => api<{ asOf: number; listing: Listing }>(`/api/hub/listings/${kind}/${encodeURIComponent(id)}`),
+    queryFn: () => api<{ asOf: number; listing: Listing }>(`/api/v1/listings/${kind}/${encodeURIComponent(id)}`),
     retry: false,
   });
 
@@ -134,36 +139,35 @@ export interface Copy {
 export const useCopy = () =>
   useQuery({
     queryKey: ["copy"],
-    queryFn: () => api<{ copy: Record<string, Copy> }>("/api/hub/copy"),
+    queryFn: () => api<{ copy: Record<string, Copy> }>("/api/v1/copy"),
     staleTime: 60_000,
     select: (data) => data.copy,
   });
 
 export const useGames = () =>
-  useQuery({ queryKey: ["games"], queryFn: () => api<{ games: CatalogEntry[] }>("/api/hub/games") });
+  useQuery({ queryKey: ["games"], queryFn: () => api<{ games: CatalogEntry[] }>("/api/v1/games") });
 
 export const useAgenda = (scope: "mine" | "public") =>
   useQuery({
     queryKey: ["agenda", scope],
-    queryFn: () => api<{ asOf: number; rows: AgendaRow[] }>(`/api/hub/agenda?scope=${scope}`),
+    queryFn: () => api<{ asOf: number; rows: AgendaRow[] }>(`/api/v1/agenda?scope=${scope}`),
   });
 
 /** Sign up In or Interested, or un-sign up. In on a full table is the waitlist. */
 export function useSignup(listing: Pick<Listing, "kind" | "id">) {
   const client = useQueryClient();
   return useMutation({
+    // In is `seat` to the API; In on a full table is the waitlist.
     mutationFn: (action: "in" | "interested" | "out") =>
-      api<{ listing: Listing }>(
+      api<unknown>(
         listing.kind === "campaign"
-          ? `/api/hub/campaigns/${encodeURIComponent(listing.id)}/signup`
-          : `/api/hub/game-days/${encodeURIComponent(listing.id)}/seat`,
-        { method: "POST", body: { action } },
+          ? `/api/v1/campaigns/${encodeURIComponent(listing.id)}/signup`
+          : `/api/v1/game-days/${encodeURIComponent(listing.id)}/seat`,
+        { method: "PUT", body: { action: action === "in" ? "seat" : action } },
       ),
-    onSuccess: (data) => {
-      client.setQueryData(["listing", listing.kind, listing.id], (old: { asOf: number } | undefined) => ({
-        asOf: old?.asOf ?? Math.floor(Date.now() / 1000),
-        listing: data.listing,
-      }));
+    onSuccess: () => {
+      // Read the listing again rather than trust the answer: a write sees its table's own circle, the page the site's.
+      void client.invalidateQueries({ queryKey: ["listing", listing.kind, listing.id] });
       void client.invalidateQueries({ queryKey: ["agenda"] });
       void client.invalidateQueries({ queryKey: ["table", listing.kind, listing.id] });
       void client.invalidateQueries({ queryKey: ["home"] });
@@ -179,7 +183,7 @@ export function useInterestClaim(listing: Pick<Listing, "kind" | "id">) {
   return useMutation({
     mutationFn: (username: string) =>
       api<{ ok: true; username: string }>(
-        `/api/hub/${listing.kind === "campaign" ? "campaigns" : "game-days"}/${encodeURIComponent(listing.id)}/interest`,
+        `/api/v1/${listing.kind === "campaign" ? "campaigns" : "game-days"}/${encodeURIComponent(listing.id)}/interest`,
         { method: "POST", body: { username } },
       ),
   });
@@ -189,7 +193,7 @@ export function useIntent() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ sessionId, intent }: { sessionId: string; intent: Intent }) =>
-      api(`/api/hub/sessions/${encodeURIComponent(sessionId)}/intent`, { method: "POST", body: { intent } }),
+      api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/rsvp`, { method: "PUT", body: { intent } }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["agenda"] });
       void client.invalidateQueries({ queryKey: ["home"] });
@@ -259,14 +263,14 @@ export interface Table {
 export const useTable = (kind: string, id: string) =>
   useQuery({
     queryKey: ["table", kind, id],
-    queryFn: () => api<Table>(`/api/hub/tables/${kind}/${encodeURIComponent(id)}`),
+    queryFn: () => api<Table>(`/api/v1/tables/${kind}/${encodeURIComponent(id)}`),
     retry: false,
   });
 
 export const usePage = (kind: string, id: string, slug: string, enabled = true) =>
   useQuery({
     queryKey: ["page", kind, id, slug],
-    queryFn: () => api<{ page: Page }>(`/api/hub/tables/${kind}/${encodeURIComponent(id)}/pages/${encodeURIComponent(slug)}`),
+    queryFn: () => api<{ page: Page }>(`/api/v1/tables/${kind}/${encodeURIComponent(id)}/pages/${encodeURIComponent(slug)}`),
     retry: false,
     enabled,
   });
@@ -378,13 +382,13 @@ export type HomeBase = CampaignHome | BoardHome;
 export const useHomes = () =>
   useQuery({
     queryKey: ["homes"],
-    queryFn: () => api<{ asOf: number; games: GameSummary[] }>("/api/hub/homes"),
+    queryFn: () => api<{ asOf: number; games: GameSummary[] }>("/api/v1/homes"),
   });
 
 export const useHome = (slug: string) =>
   useQuery({
     queryKey: ["home", slug],
-    queryFn: () => api<{ asOf: number; home: HomeBase }>(`/api/hub/homes/${encodeURIComponent(slug)}`),
+    queryFn: () => api<{ asOf: number; home: HomeBase }>(`/api/v1/homes/${encodeURIComponent(slug)}`),
     retry: false,
   });
 
@@ -406,7 +410,7 @@ export function useNameSession() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ sessionId, title }: { sessionId: string; title: string }) =>
-      api(`/api/hub/sessions/${encodeURIComponent(sessionId)}/title`, { method: "PATCH", body: { title } }),
+      api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/title`, { method: "PUT", body: { title } }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["home"] });
     },
@@ -418,7 +422,7 @@ export function useStopSign(slug: string) {
   return useMutation({
     mutationFn: () =>
       api<{ id: string; posted: boolean; unconfirmed: boolean; emailed: boolean }>(
-        `/api/hub/homes/${encodeURIComponent(slug)}/stop`,
+        `/api/v1/homes/${encodeURIComponent(slug)}/stop`,
         { method: "POST", body: {} },
       ),
   });
@@ -428,7 +432,7 @@ export function useStopSign(slug: string) {
 export function useSuggestion(slug: string) {
   return useMutation({
     mutationFn: (input: { body: string; anonymous: boolean }) =>
-      api<{ ok: true }>(`/api/hub/homes/${encodeURIComponent(slug)}/suggestions`, { method: "POST", body: input }),
+      api<{ ok: true }>(`/api/v1/homes/${encodeURIComponent(slug)}/suggestions`, { method: "POST", body: input }),
   });
 }
 
@@ -437,7 +441,7 @@ export function useCharacter(slug: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: { name: string; sheetUrl: string; description: string }) =>
-      api<{ ok: true }>(`/api/hub/homes/${encodeURIComponent(slug)}/character`, { method: "PUT", body: input }),
+      api<{ ok: true }>(`/api/v1/homes/${encodeURIComponent(slug)}/character`, { method: "PUT", body: input }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["home", slug] });
     },
