@@ -11,6 +11,7 @@ import '../src/theme-toggle'
 import '../src/tab'
 import '../src/box'
 import '../src/button'
+import type { StCitation } from '../src/citation'
 import '../src/citation'
 import { confirmDialog } from '../src/confirm'
 import type { StDialog } from '../src/dialog'
@@ -747,6 +748,36 @@ describe('states and reference', () => {
   test('st-citation with no page names the book alone, never a made-up page', async () => {
     const citation = await mount('<st-citation book="Core"></st-citation>')
     expect(shadow(citation).querySelector('[aria-hidden="true"]')?.textContent).toBe('Core')
+  })
+
+  test('st-citation with printings sets them on one line, a bold separator between two', async () => {
+    const line = await mount<StCitation>(
+      '<st-citation printings="3"><a slot="printing-1" href="/core/">Core p.12</a><span slot="printing-2">Errata p.3</span><span slot="printing-3">Zine p.1</span></st-citation>'
+    )
+    const root = shadow(line)
+    expect([...root.querySelectorAll('slot')].map(slot => slot.name)).toEqual([
+      'printing-1',
+      'printing-2',
+      'printing-3'
+    ])
+    expect([...root.querySelectorAll('[part="separator"]')].map(s => s.textContent)).toEqual([
+      '//',
+      '//'
+    ])
+    // No chip: the words are the page's own children.
+    expect(root.querySelector('.chip')).toBeNull()
+    expect(root.textContent?.replace(/\s+/g, ' ').trim()).toBe('// //')
+    line.separator = '·'
+    await line.updateComplete
+    expect(root.querySelector('[part="separator"]')?.textContent).toBe('·')
+  })
+
+  test('st-citation with one printing draws no separator', async () => {
+    const line = await mount(
+      '<st-citation printings="1"><span slot="printing-1">Core p.12</span></st-citation>'
+    )
+    expect(shadow(line).querySelector('[part="separator"]')).toBeNull()
+    expect(shadow(line).querySelectorAll('slot')).toHaveLength(1)
   })
 
   test('st-stat-block draws a definition list', async () => {
