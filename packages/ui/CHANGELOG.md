@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.23.0
+
+### Minor Changes
+
+- [#77](https://github.com/jrvs-works/srdtown/pull/77) [`6bc8d4f`](https://github.com/jrvs-works/srdtown/commit/6bc8d4fa324e4d4f276f608f311f30ef43ee6de6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-segmented` holding a site's own buttons is itself the named group (`role="group"`, `aria-label` from `label`), so server-rendered markup that writes those attributes has its group before any script, and tests find it without reaching into a shadow root.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.23.0
+
 ## 0.22.0
 
 ### Minor Changes
