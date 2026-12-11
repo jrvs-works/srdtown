@@ -45,6 +45,7 @@ import { monthGrid } from "../console/month.ts";
 import { deleteGame, gameRows } from "../console/games.ts";
 import { InvalidSetting, putSetting, settingsView } from "../console/settings.ts";
 import { hubRoutes } from "./hub.ts";
+import { v1Routes } from "../api/v1/routes.ts";
 import { gameAppRoutes, squareIcon } from "./game-apps.ts";
 import { cardImage } from "./social-card.ts";
 import { media } from "../cms/client.ts";
@@ -328,9 +329,12 @@ export function createApp() {
    * sees in `src/hub/visibility.ts`.
    */
   app.route("/api/hub", hubRoutes());
+  /** Kith's API (`src/api/v1`). Like the site's, it answers everybody, for themselves. */
+  app.route("/api/v1", v1Routes());
+  app.all("/api/v1", (c) => c.json({ error: { code: "not_found", message: "No such route." } }, 404));
 
   app.use("/api/*", async (c, next) => {
-    if (c.req.path.startsWith("/api/hub/")) return next();
+    if (c.req.path.startsWith("/api/hub/") || c.req.path.startsWith("/api/v1/") || c.req.path === "/api/v1") return next();
     const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
     if (!session) return c.json({ error: "Not signed in. Sign in with Discord on the front page." }, 401);
 

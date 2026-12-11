@@ -1,0 +1,41 @@
+# Phase 10: the `/v1` service layer, as a stack
+
+Phase 10 gives Kith one API, `src/api/v1/`, which every door reads and writes
+through (the plan:
+[Kith for power GMs](https://claude.ai/artifact/4d1rstRsEW9QXZA8A9h2ZS)). There are
+three doors, and this phase builds the first:
+
+- `kith.town/api/v1`, behind the sign-in cookie, for the site and the dashboard;
+- the KithGateway service binding, for the sites (phase 12);
+- `api.kith.town/v1`, with bearer tokens (phase 13).
+
+Every door passes a viewer (a Discord id) to the same functions, and
+`canSee`/`canAct` (`src/hub/visibility.ts`) decide what each person gets.
+
+Users see no change in this phase. The gate is that the site's pages read through
+`/v1` and look exactly as they do today.
+
+## Rules
+
+- Routes are `@hono/zod-openapi` routes. Each route's schema validates its request
+  and describes its answer, and `/api/v1/openapi.json` is generated from those
+  schemas.
+- Every refusal has one shape: `{ error: { code, message } }`. The codes are
+  `invalid` (400), `unauthenticated` (401), `forbidden` (403) and
+  `not_found` (404). Somebody else's circle, table or session answers 404, the
+  same as one that does not exist.
+- `/v1` changes only by addition. Removing anything means `/v2`.
+- Reads first. In v1 the only writes are the ones a player already makes with
+  a button. Each write goes through the same function that button calls, so
+  send-only messages, the veto rule and the audit log hold whoever calls.
+- Kith returns people, time and words only. It returns no rules or game state.
+
+## The slices
+
+| Slice | What lands |
+| --- | --- |
+| `p10/1-skeleton` | `/api/v1` is mounted above the organiser gate, with the viewer read off the cookie, the error shape and `/openapi.json`. Adds `GET /me` (you, plus your circles with your role in each: `owner`, `organiser` or `member`) and `GET /circles/{id}`. |
+| `p10/2-reads` | `GET /me/agenda`, `/campaigns`, `/campaigns/{id}`, `/campaigns/{id}/sessions`, `/campaigns/{id}/roster`, `/sessions/{id}`, `/game-days`, `/game-days/{id}` and `/polls/{id}`. These are lifted out of `src/hub/*` and `src/console/*` rather than written twice. |
+| `p10/3-player-writes` | `PUT /sessions/{id}/rsvp`, `/game-days/{id}/seat` and `/polls/{id}/response`, each through the function its Discord button calls. |
+| `p10/4-site-on-v1` | The site's own views move under `/v1`: listings, tables, pages, homes, the catalog, the copy, and the writes the site makes. `web/` then reads `/api/v1`. `/api/hub` stays as an alias for one deploy, so pages already open keep working, and is then removed. |
+| `p10/5-contract` | Adds `@srdtown/kith`, holding the schemas, their types and a small typed client. Kith imports its schemas from there. A test fails when the generated OpenAPI drifts from the checked-in copy. |
