@@ -27,7 +27,7 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
 3. **Merge:** squash, once green. The stack workflow (`.claude/skills/stack`)
    still applies: bottom PR first, and a human reads it.
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
-   `deploy-kith.yml` deploys the commit if it touches Kith and is still main's
+   `deploy-kith.yml` deploys the commit if anything since Kith's last deploy touches Kith and it is still main's
    head (`bin/deploy`: kith-cms, build, D1 migrations, `wrangler deploy`), then
    checks `https://kith.town/healthz` answers.
 5. **Release:** a verified deploy is tagged `kith-vYYYY.MM.DD` (UTC; a second deploy
@@ -82,11 +82,11 @@ health URL is fixed in `deploy-kith.yml`.
    `OP_SERVICE_ACCOUNT_TOKEN` (the `jrvs-works-ci` service account, read-only on
    that Environment) and the variable `OP_ENVIRONMENT_ID`, both set on the
    jrvs-works org. The deploy runs in the `kith` environment and checks
-   `https://kith.town/healthz`, fixed in `deploy-kith.yml`. `.github/scripts/op-env.sh` loads
-   the values into a job, masked. The Worker's runtime secrets live there too,
+   `https://kith.town/healthz`, fixed in `deploy-kith.yml`, which runs the shared Deploy from
+   jrvs-works/ci; its `op-env` action loads the values into the job, masked. The Worker's runtime secrets live there too,
    prefixed `KITH_` (`KITH_DISCORD_BOT_TOKEN` is the Worker's
    `DISCORD_BOT_TOKEN`); each deploy pushes them with
-   `.github/scripts/sync-worker-secrets.sh`. Edit them in 1Password, never with
+   the shared Deploy's `worker-secrets` action. Edit them in 1Password, never with
    `wrangler secret put`, or the next deploy overwrites the change.
 3. **Red-main alerts.** Add `SLACK_ALERTS_WEBHOOK_URL` to the `jrvs-works-ci`
    Environment. A Discord channel works: create a webhook on it and append
