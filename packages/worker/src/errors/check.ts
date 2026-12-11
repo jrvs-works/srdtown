@@ -74,38 +74,85 @@ export interface CspOptions {
   webAnalytics?: boolean | undefined
 }
 
+/** CSP directive names, for telling a comma that joins two policies from one inside a source. */
+const DIRECTIVES =
+  'base-uri|block-all-mixed-content|child-src|connect-src|default-src|fenced-frame-src|font-src|form-action|frame-ancestors|frame-src|img-src|manifest-src|media-src|navigate-to|object-src|prefetch-src|report-sha256|report-to|report-uri|require-trusted-types-for|sandbox|script-src|script-src-attr|script-src-elem|style-src|style-src-attr|style-src-elem|trusted-types|upgrade-insecure-requests|webrtc|worker-src'
+
 /**
- * Problems with a `_headers` file's Content-Security-Policy: its `connect-src`
- * must name `'self'` (where reports post; the check asks for the keyword itself), and (unless turned off) admit the
- * Web Analytics beacon, which the edge injects so nothing in the source names it.
+ * Problems with a `_headers` file's Content-Security-Policy. A browser enforces
+ * every policy a response carries at once (each matching block's, and each part
+ * of a comma-joined header), and a policy that leaves a directive out (with no
+ * `default-src`) restricts nothing there. So:
+ *
+ * - a policy that restricts `connect-src` must name `'self'`, where reports post
+ *   (the check asks for the keyword itself), and one that restricts where the
+ *   Web Analytics beacon loads or posts must admit it, unless turned off (the
+ *   edge injects it, so nothing in the source names it);
+ * - some policy must restrict `connect-src`, or reports are unguarded: the
+ *   site-wide `/*` block's, which reaches every path, or else each listed
+ *   block's own (only `/*` counts as covering another block, and without it a
+ *   path no block lists is not checked);
+ * - a block that detaches the site-wide policy (`! Content-Security-Policy`)
+ *   must restrict `connect-src` itself.
+ *
+ * Path lines start in the first column and header lines are indented, as
+ * Cloudflare reads them; sources are matched exactly, so name the origins.
  */
 export function cspProblems(path: string, headers: string, options: CspOptions = {}): string[] {
-  const policies = headers
-    .split('\n')
-    .filter(line => !line.trim().startsWith('#'))
-    .map(line => line.match(/^\s*Content-Security-Policy\s*:\s*(.*)$/i)?.[1])
-    .filter((policy): policy is string => policy !== undefined)
-  if (policies.length === 0)
-    return [`${path} declares no Content-Security-Policy: error reports are unguarded`]
-  const problems = new Set<string>()
-  for (const policy of policies) {
-    const connectSrc = cspDirective(policy, 'connect-src')
-    if (connectSrc === null) {
-      problems.add(
-        `${path}: a Content-Security-Policy has no connect-src: error reports are unguarded`
-      )
+  // Path → its policies. Header lines before any path line (a bare policy, as
+  // a test writes one) form the '' block.
+  const blocks = new Map<string, string[]>()
+  const detached = new Set<string>()
+  let block = ''
+  for (const line of headers.split(/\r?\n/)) {
+    if (line.trim() === '' || line.trim().startsWith('#')) continue
+    if (/^(\/|https?:\/\/)/.test(line)) {
+      block = line.trim()
       continue
     }
-    if (!connectSrc.includes("'self'"))
+    if (/^\s*!\s*Content-Security-Policy\s*$/i.test(line)) detached.add(block)
+    const value = line.match(/^\s*Content-Security-Policy\s*:\s*(.*)$/i)?.[1]
+    if (value === undefined) continue
+    const policies = blocks.get(block) ?? []
+    policies.push(
+      ...value
+        .split(new RegExp(`,(?=\\s*(?:${DIRECTIVES})(?:\\s|;|$))`, 'i'))
+        .map(part => part.trim())
+        .filter(Boolean)
+    )
+    blocks.set(block, policies)
+  }
+  const all = [...blocks.values()].flat()
+  if (all.length === 0)
+    return [`${path} declares no Content-Security-Policy: error reports are unguarded`]
+  /** A directive's sources, lower-cased (keywords and hosts are case-insensitive). */
+  const sourcesOf = (policy: string, name: string): string[] | null =>
+    cspDirective(policy, name)?.map(source => source.toLowerCase()) ?? null
+  const guards = (name: string): boolean =>
+    (blocks.get(name) ?? []).some(policy => sourcesOf(policy, 'connect-src') !== null)
+  const problems = new Set<string>()
+  for (const policy of all) {
+    const connectSrc = sourcesOf(policy, 'connect-src')
+    if (connectSrc !== null && !connectSrc.includes("'self'"))
       problems.add(`${path}: CSP connect-src does not allow 'self', so error reports are blocked`)
     if (options.webAnalytics ?? true) {
       for (const [name, source] of WEB_ANALYTICS_SOURCES) {
-        if (!(cspDirective(policy, name) ?? []).includes(source))
+        const sources = sourcesOf(policy, name)
+        if (sources !== null && !sources.includes(source))
           problems.add(
             `${path}: CSP ${name} does not allow ${source}, so Web Analytics records nothing`
           )
       }
     }
+  }
+  const siteWide = guards('/*')
+  for (const name of new Set([...blocks.keys(), ...detached])) {
+    if (guards(name) || (siteWide && !detached.has(name))) continue
+    problems.add(
+      name === ''
+        ? `${path}: a Content-Security-Policy has no connect-src: error reports are unguarded`
+        : `${path}: ${name} gets no Content-Security-Policy with a connect-src${detached.has(name) && siteWide ? ' (it detaches the /* one)' : ''}: error reports there are unguarded`
+    )
   }
   return [...problems]
 }
