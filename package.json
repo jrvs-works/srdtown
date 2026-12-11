@@ -16,6 +16,10 @@
     "jrvs-works-ci": "github:jrvs-works/ci#v1",
     "typescript": "7.1.0-dev.20261130.1"
   },
+  "overrides": {
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
   "engines": {
     "node": ">=22.14",
     "bun": ">=1.4.4"
