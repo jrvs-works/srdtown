@@ -27,6 +27,12 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       }
+    },
+    "./workers-builds": {
+      "import": {
+        "types": "./dist/workers-builds.d.ts",
+        "default": "./dist/workers-builds.js"
+      }
     }
   },
   "scripts": {

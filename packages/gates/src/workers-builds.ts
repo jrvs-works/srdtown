@@ -1,0 +1,244 @@
+/**
+ * The commands Cloudflare Workers Builds runs for a site's Workers. The
+ * dashboard holds one line per command, each a call to the site's own script,
+ * so what a build does is reviewed in git; this module is the part every site
+ * repeats: knowing the branch and commit, refusing to deploy off the
+ * production branch or from another Worker's build, naming a branch's
+ * Preview, and running a command table as a CLI.
+ *
+ * ```ts
+ * // tools/workers-builds.ts
+ * import { onlyOn, branchOf, nodeShell, workersBuilds } from '@srdtown/gates/workers-builds'
+ *
+ * const sh = nodeShell(ROOT)
+ * const run = workersBuilds({
+ *   deploy: (env, sh) => { onlyOn(branchOf(env, sh), 'main', true, 'deploy'); sh.run(['bunx', 'wrangler', 'deploy'], { cwd: WEB }) }
+ * }, { script: 'bun tools/workers-builds.ts' })
+ * process.exit(run(process.argv.slice(2), process.env, sh))
+ * ```
+ */
+
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+/** The build's variables (`process.env`, or a test's stand-in). */
+export type BuildEnv = Record<string, string | undefined>
+
+/** What the commands touch outside themselves, so a site's tests can stand in for it. */
+export interface Shell {
+  /** Run a command with the build's output; throws when it fails. */
+  run(cmd: readonly string[], opts?: { cwd?: string; env?: BuildEnv }): void
+  /** A command's output, or null when it fails. */
+  read(cmd: readonly string[], cwd?: string): string | null
+  /** A file's text. */
+  file(path: string): string
+}
+
+/** The real shell: child processes run from `root`, their output the build's. */
+export function nodeShell(root: string): Shell {
+  return {
+    run(cmd, opts = {}) {
+      process.stdout.write(`$ ${cmd.join(' ')}\n`)
+      const [bin = '', ...args] = cmd
+      const proc = spawnSync(bin, args, {
+        cwd: opts.cwd ?? root,
+        env: { ...process.env, ...opts.env },
+        stdio: 'inherit'
+      })
+      if (proc.status !== 0) throw new Error(`${cmd.join(' ')} ${why(proc)}`)
+    },
+    read(cmd, cwd = root) {
+      const [bin = '', ...args] = cmd
+      const proc = spawnSync(bin, args, { cwd, encoding: 'utf8' })
+      if (proc.status === 0) return proc.stdout
+      if (proc.error) process.stderr.write(`${cmd.join(' ')} ${why(proc)}\n`)
+      return null
+    },
+    file: path => readFileSync(path, 'utf8')
+  }
+}
+
+/** Why a process failed: its exit code, the signal that killed it, or why it never started. */
+function why(proc: {
+  status: number | null
+  signal: NodeJS.Signals | null
+  error?: Error
+}): string {
+  if (proc.error) return `could not run: ${proc.error.message}`
+  if (proc.signal) return `was killed by ${proc.signal}`
+  return `exited ${proc.status}`
+}
+
+function git(sh: Shell, args: readonly string[]): string {
+  const out = sh.read(['git', ...args])
+  if (out === null) throw new Error(`git ${args.join(' ')} failed`)
+  return out.trim()
+}
+
+/** The branch being built: Workers Builds names it (`WORKERS_CI_BRANCH`), else git does. */
+export function branchOf(env: BuildEnv, sh: Shell): string {
+  return env.WORKERS_CI_BRANCH || git(sh, ['rev-parse', '--abbrev-ref', 'HEAD'])
+}
+
+/** The commit being built: Workers Builds names it (`WORKERS_CI_COMMIT_SHA`), else git does. */
+export function commitOf(env: BuildEnv, sh: Shell): string {
+  return env.WORKERS_CI_COMMIT_SHA || git(sh, ['rev-parse', 'HEAD'])
+}
+
+/**
+ * Refuse a command on the wrong branch: `want` true runs it only on the
+ * production branch (a deploy), false never on it (a Preview).
+ */
+export function onlyOn(branch: string, production: string, want: boolean, what: string): void {
+  if ((branch === production) !== want) {
+    throw new Error(
+      `${what} runs ${want ? 'only on' : 'never on'} ${production} (this is ${branch})`
+    )
+  }
+}
+
+/**
+ * Refuse to deploy one Worker from another Worker's build. Workers Builds
+ * renames every `wrangler deploy` in a build to that build's Worker
+ * (`WRANGLER_CI_OVERRIDE_NAME`), so a bot deployed from the site's build
+ * would replace the site.
+ */
+export function refuseOtherBuild(env: BuildEnv, worker: string, what: string): void {
+  const building = env.WRANGLER_CI_OVERRIDE_NAME
+  if (building && building !== worker) {
+    throw new Error(`${what} belongs to the ${worker} build, not ${building}'s`)
+  }
+}
+
+/**
+ * A branch's Preview name: a DNS label, so `<name>-<worker>.<subdomain>` is
+ * its host and the build can link to it before it exists. A label holds 63
+ * characters, less the `-<worker>` after it.
+ */
+export function previewName(branch: string, worker: string): string {
+  const room = 63 - `-${worker}`.length
+  if (room < 1) throw new Error(`the Worker name '${worker}' leaves no room for a Preview name`)
+  const name = branch
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, room)
+    .replace(/-+$/, '')
+  if (!name) throw new Error(`branch '${branch}' names no Preview`)
+  return name
+}
+
+/** Where a Preview answers: `https://<name>-<worker>.<subdomain>` (subdomain like `you.workers.dev`). */
+export function previewOrigin(name: string, worker: string, subdomain: string): string {
+  return `https://${name}-${worker}.${subdomain}`
+}
+
+/** The names in `wrangler … secret list --json` output, sorted. */
+export function secretNames(json: string): string[] {
+  return (JSON.parse(json) as { name: string }[]).map(s => s.name).sort()
+}
+
+/** The URL a `wrangler preview` output file (`WRANGLER_OUTPUT_FILE_PATH`) reports, without its trailing slash. */
+export function previewUrlOf(ndjson: string): string | null {
+  let url: string | null = null
+  for (const line of ndjson.split('\n')) {
+    if (!line.trim()) continue
+    const entry = JSON.parse(line) as { type?: string; preview_urls?: (string | { url: string })[] }
+    const first = entry.type === 'preview' ? entry.preview_urls?.[0] : undefined
+    if (first) url = (typeof first === 'string' ? first : first.url).replace(/\/+$/, '')
+  }
+  return url
+}
+
+export interface PreviewOptions {
+  /** The Preview's name (`previewName`). */
+  name: string
+  /** The commit, for the Preview's message (`<name>@<sha>`). */
+  commit: string
+  /** The site's directory, where its wrangler config is. */
+  cwd: string
+  /** Where the build linked to (`previewOrigin`): the Preview must answer there. */
+  origin: string
+}
+
+/**
+ * Upload a branch's Preview with `wrangler preview` and return its URL.
+ * A Preview copies the base config's secrets when it is made, never after,
+ * so one that lacks a secret the base has is deleted and made again first.
+ * Throws when the Preview answers anywhere but `origin`.
+ */
+export function deployPreview(sh: Shell, opts: PreviewOptions): string {
+  const { name, cwd } = opts
+  const own = sh.read(
+    ['bunx', 'wrangler', 'preview', 'secret', 'list', '--name', name, '--json'],
+    cwd
+  )
+  if (own !== null) {
+    const base = sh.read(
+      ['bunx', 'wrangler', 'preview', 'base-config', 'secret', 'list', '--json'],
+      cwd
+    )
+    if (base === null) {
+      throw new Error("could not list the base config's secrets, to check the Preview has them all")
+    }
+    const have = new Set(secretNames(own))
+    const missing = secretNames(base).filter(s => !have.has(s))
+    if (missing.length > 0) {
+      process.stdout.write(`${name} lacks ${missing.join(' ')}: recreating it.\n`)
+      sh.run(['bunx', 'wrangler', 'preview', 'delete', '--name', name, '-y'], { cwd })
+    }
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'preview-'))
+  let report = ''
+  try {
+    const out = join(dir, 'preview.ndjson')
+    const message = `${name}@${opts.commit.slice(0, 12)}`
+    sh.run(['bunx', 'wrangler', 'preview', '--name', name, '--message', message], {
+      cwd,
+      env: { WRANGLER_OUTPUT_FILE_PATH: out }
+    })
+    try {
+      report = sh.file(out)
+    } catch {
+      // No file: wrangler reported nothing, as below.
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  const url = previewUrlOf(report)
+  if (url === null) throw new Error('wrangler preview reported no Preview URL')
+  if (url !== opts.origin) {
+    throw new Error(`the Preview is at ${url}, but its links were built for ${opts.origin}`)
+  }
+  return url
+}
+
+/** One Workers Builds command. */
+export type BuildCommand = (env: BuildEnv, sh: Shell) => void
+
+/**
+ * A CLI over a site's command table: the first argument names the command.
+ * Returns the exit code (2 for an unknown command, 1 when it throws), and
+ * prints the error as `FATAL: …`, which is what the build log shows.
+ */
+export function workersBuilds(
+  commands: Readonly<Record<string, BuildCommand>>,
+  options: { script: string }
+): (argv: readonly string[], env: BuildEnv, sh: Shell) => number {
+  return (argv, env, sh) => {
+    const command = Object.hasOwn(commands, argv[0] ?? '') ? commands[argv[0] ?? ''] : undefined
+    if (!command) {
+      console.error(`usage: ${options.script} <${Object.keys(commands).join('|')}>`)
+      return 2
+    }
+    try {
+      command(env, sh)
+      return 0
+    } catch (error) {
+      console.error(`FATAL: ${error instanceof Error ? error.message : String(error)}`)
+      return 1
+    }
+  }
+}
