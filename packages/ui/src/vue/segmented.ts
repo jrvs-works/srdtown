@@ -7,6 +7,10 @@ import '../segmented'
 export type SegmentedProps = {
   readonly options?: readonly SegmentedOption[]
   readonly value?: string
+  readonly multiple?: boolean
+  readonly values?: readonly string[]
+  readonly fill?: boolean
+  readonly wrap?: boolean
   readonly label?: string
   readonly name?: string
   readonly disabled?: boolean
@@ -15,5 +19,5 @@ export type SegmentedProps = {
 export const Segmented: VueWrapper<SegmentedProps> = wrapVue<SegmentedProps>(
   'StSegmented',
   'st-segmented',
-  ['options', 'value', 'label', 'name', 'disabled']
+  ['options', 'value', 'multiple', 'values', 'fill', 'wrap', 'label', 'name', 'disabled']
 )

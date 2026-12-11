@@ -9,6 +9,10 @@ export type { SegmentedOption } from '../segmented'
 export interface SegmentedProps {
   readonly options?: readonly SegmentedOption[]
   readonly value?: string
+  readonly multiple?: boolean
+  readonly values?: readonly string[]
+  readonly fill?: boolean
+  readonly wrap?: boolean
   readonly label?: string
   readonly name?: string
   readonly disabled?: boolean

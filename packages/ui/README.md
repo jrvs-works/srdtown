@@ -26,14 +26,14 @@ an Astro site installs `@lit-labs/ssr` too.
 | Group | Elements |
 | --- | --- |
 | Layout | `st-page` (shell: header, main column, footer), `st-box`, `st-stack`, `st-cluster`, `st-grid` |
-| Controls | `st-button`, `st-field`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`), `st-segmented`, `st-tooltip` |
+| Controls | `st-button`, `st-field`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
 | Overlays | `st-dialog`, `st-confirm` (+ `confirmDialog()`), `st-popover`, `st-toaster` (+ `toast()`) |
 | States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable` |
 | Reference | `st-entity-card` (header-only row that expands), `st-stat-block`, `st-citation` ("SRD 2.0 p.12") |
 | Search | `st-search` (combobox; `variant="hero"` for the landing box) |
-| Prose | `st-prose` (light DOM; also `@srdtown/ui/prose.css`), `st-note` (errata, notes, warnings) |
+| Prose | `st-prose` (light DOM; also `@srdtown/ui/prose.css`), `st-note` (errata, notes, warnings; `inline` for one line with a tag) |
 | Account | `st-account-menu` (sign-in link, or the signed-in player's menu) |
-| App | `st-install-prompt`, `st-offline-banner` |
+| App | `st-install-prompt`, `st-offline-banner`, `st-backup-tools` (Import and Export all for a list kept in the browser), `st-discord-reply` (a picture of the site's bot answering, in Discord's own colours) |
 | Footer | `st-footer` with the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice (it comes first: Rolls by RANDSUM, then JRVS.works) |
 
 `st-button` with `toggle` is a toggle button: it announces whether it is
@@ -49,6 +49,12 @@ or the kit's from `@srdtown/ui/button.css` (by `variant` and `size`, every
 selector in `:where()`), so a site keeps its current button styles by keeping
 its classes. `st-jrvs-works-stamp` takes `target` (and
 `st-footer` passes its `stamp-target` on), for a screen a click must not leave.
+
+Tabs drawn by `st-tabs` live in its shadow root, so a panel cannot name its
+tab by id. Where a screen reader must follow that link (`aria-labelledby`,
+`aria-controls`), write the tabs as `<st-tab>`s inside the `st-tab-list`, one
+per panel in order: they stay in the page, and are server-rendered as tabs; once the
+script runs, each tab and its panel name each other by id.
 
 Events are `st-*` (`st-change`, `st-select`, `st-close`, …), bubbling and
 composed, except `st-toggle`, which stays on the element that opened or closed

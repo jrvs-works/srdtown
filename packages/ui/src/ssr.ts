@@ -25,6 +25,7 @@ import './field'
 import './switch'
 import './tabs'
 import './tab-list'
+import './tab'
 import './tab-panel'
 import './segmented'
 import './tooltip'
@@ -44,6 +45,9 @@ import './install-prompt'
 import './offline-banner'
 import './footer'
 import './jrvs-works-stamp'
+import './theme-toggle'
+import './discord-reply'
+import './backup-tools'
 
 /**
  * Renders HTML that contains `<st-*>` tags. Attributes carry the properties
