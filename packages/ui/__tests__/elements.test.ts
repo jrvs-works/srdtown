@@ -27,6 +27,7 @@ import '../src/jrvs-works-stamp'
 import '../src/note'
 import '../src/offline-banner'
 import type { StPopover } from '../src/popover'
+import type { StToaster } from '../src/toaster'
 import '../src/popover'
 import '../src/prose'
 import type { StRadio } from '../src/radio'
@@ -1069,6 +1070,60 @@ describe('overlays', () => {
       const panel = shadow(popover).querySelector('[part="panel"]')
       expect(panel?.getAttribute('popover')).toBe('manual')
     }))
+
+  test('st-toaster replaces a notice by id, carries a line, an action and icons', async () => {
+    const toaster = await mount<StToaster>('<st-toaster position="bottom-right"></st-toaster>')
+    toaster.icons = { success: '<svg data-icon="ok"></svg>', close: '<svg data-icon="x"></svg>' }
+    const closed: string[] = []
+    toaster.post('Saved', { id: 'save', tone: 'success', duration: 0 })
+    toaster.post('Deleted Wren', {
+      id: 'save',
+      tone: 'success',
+      description: 'From your table.',
+      duration: 0,
+      action: { label: 'Undo', onClick: () => closed.push('undo') },
+      onDismiss: toast => closed.push(`gone ${toast.id}`)
+    })
+    await toaster.updateComplete
+    expect(toaster.list().map(item => item.message)).toEqual(['Deleted Wren'])
+    const root = shadow(toaster)
+    expect(root.querySelector('[part="description"]')?.textContent).toBe('From your table.')
+    expect(root.querySelector('[part="icon"] [data-icon="ok"]')).not.toBeNull()
+    expect(root.querySelector('[part="close"] [data-icon="x"]')).not.toBeNull()
+    ;(root.querySelector('[part="action"]') as HTMLButtonElement).click()
+    await toaster.updateComplete
+    expect(closed).toEqual(['undo', 'gone save'])
+    expect(toaster.list()).toEqual([])
+    toaster.post('Plain', { icon: false, closable: false, duration: 0 })
+    await toaster.updateComplete
+    expect(root.querySelector('[part="icon"]')).toBeNull()
+    expect(root.querySelector('[part="close"]')).toBeNull()
+    toaster.dismiss()
+    await toaster.updateComplete
+    expect(toaster.list()).toEqual([])
+  })
+
+  test('st-toaster native draws its notices in the page', async () => {
+    const toaster = await mount<StToaster>('<st-toaster native></st-toaster>')
+    toaster.post('Copied', { duration: 0, description: 'The link is yours.' })
+    await toaster.updateComplete
+    expect(toaster.shadowRoot).toBeNull()
+    expect(toaster.querySelector('[part="title"]')?.textContent).toBe('Copied')
+    expect(toaster.querySelector('[part="description"]')?.textContent).toBe('The link is yours.')
+  })
+
+  test('st-toaster waits while the pointer is on it, then times out', async () => {
+    const toaster = await mount<StToaster>('<st-toaster></st-toaster>')
+    const why: string[] = []
+    toaster.post('Copied', { duration: 40, onAutoClose: () => why.push('timeout') })
+    toaster.dispatchEvent(new Event('pointerenter'))
+    await new Promise(resolve => setTimeout(resolve, 80))
+    expect(toaster.list()).toHaveLength(1)
+    toaster.dispatchEvent(new Event('pointerleave'))
+    await new Promise(resolve => setTimeout(resolve, 80))
+    expect(toaster.list()).toEqual([])
+    expect(why).toEqual(['timeout'])
+  })
 
   test('toast() adds a toaster and posts to it', async () => {
     const dismiss = toast('Copied', { tone: 'success', duration: 0 })

@@ -160,7 +160,10 @@ declare module 'svelte/elements' {
       readonly label?: string
       readonly 'onst-toggle'?: (event: StToggleEvent) => void
     }
-    'st-toaster': Base & { readonly 'close-label'?: string }
+    'st-toaster': Base & {
+      readonly 'close-label'?: string
+      readonly position?: 'bottom-center' | 'bottom-left' | 'bottom-right' | 'top-center'
+    }
     'st-state': Base & {
       readonly kind?: StateKind
       readonly heading?: string
