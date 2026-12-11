@@ -1,7 +1,7 @@
 {
   "name": "@srdtown/gates",
   "description": "One registry for every check an SRD site runs: profiles, parallel runs and a pass/fail table, scan floors, rule sets with written exemptions, and the kit's hygiene gates",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "type": "module",
   "license": "MIT",
   "repository": {
