@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import type { Env } from "../../env.ts";
 import { sessionFrom } from "../../console/session.ts";
 import {
@@ -16,6 +16,9 @@ import {
   Session,
 } from "./schemas.ts";
 import { gameDayOf, gameDaysOf, pollOf } from "./days-polls.ts";
+import { actorOf, answerDates, answerSession, seatAtDay, type Refused } from "./writes.ts";
+import { freshViewerIn } from "./viewer.ts";
+import { circleOfGameDay } from "../../circles/index.ts";
 import { circleFor, meFor } from "./me.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
@@ -32,7 +35,15 @@ import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } fr
 export type V1Env = { Bindings: Env; Variables: { userId: string | undefined } };
 
 type Code = z.infer<typeof ErrorBody>["error"]["code"];
-const STATUS = { invalid: 400, unauthenticated: 401, forbidden: 403, not_found: 404, internal: 500 } as const;
+const STATUS = {
+  invalid: 400,
+  unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  unsupported: 415,
+  internal: 500,
+} as const;
 
 /** A refusal in the one shape every `/v1` route answers with. */
 export function refuse<C extends Code>(c: Context<V1Env>, code: C, message: string) {
@@ -159,6 +170,105 @@ const pollRoute = createRoute({
   responses: { 200: json(Poll, "The poll"), 400: refusal("A malformed id"), 404: refusal("Not one you can see") },
 });
 
+/** Put on every write route, so an unknown path or method still answers 404 first. */
+const writeGuard: MiddlewareHandler<V1Env> = async (c, next) => {
+  const refusedWrite = foreignWrite(c);
+  if (refusedWrite) return refusedWrite;
+  if (!c.get("userId")) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+  await next();
+  return undefined;
+};
+
+const body = <T extends z.ZodTypeAny>(schema: T) => ({ body: { content: { "application/json": { schema } }, required: true } });
+
+const rsvpRoute = createRoute({
+  method: "put",
+  path: "/sessions/{id}/rsvp",
+  middleware: [writeGuard] as const,
+  summary: "Say whether you can make a session, as its attendance buttons do",
+  request: {
+    params: Id,
+    ...body(
+      z.object({
+        intent: z.enum(["in", "out", "maybe"]),
+        note: z.string().max(500).optional().openapi({ description: "A line beside your answer; empty takes it off." }),
+      }),
+    ),
+  },
+  responses: {
+    200: json(Session, "The session, with your answer"),
+    400: refusal("Not an answer"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a session at your table"),
+    409: refusal("It has stopped taking answers"),
+    415: refusal("Not JSON"),
+  },
+});
+
+const seatRoute = createRoute({
+  method: "put",
+  path: "/game-days/{id}/seat",
+  middleware: [writeGuard] as const,
+  summary: "Take a seat at a game day, queue for one, say you're interested, or give it back",
+  request: { params: Id, ...body(z.object({ action: z.enum(["seat", "waitlist", "interested", "out"]) })) },
+  responses: {
+    200: json(GameDay, "The day, with your seat"),
+    400: refusal("Not an action"),
+    401: refusal("Not signed in"),
+    403: refusal("Not let into the circle's server, or not sent from Kith"),
+    404: refusal("Not one you can see"),
+    409: refusal("Seating is closed"),
+    415: refusal("Not JSON"),
+  },
+});
+
+const pollResponseRoute = createRoute({
+  method: "put",
+  path: "/polls/{id}/response",
+  middleware: [writeGuard] as const,
+  summary: "The dates you can make, all at once; an empty list is none of them",
+  request: { params: Id, ...body(z.object({ dates: z.array(z.string().max(80)).max(50) })) },
+  responses: {
+    200: json(Poll, "The poll, with your answers"),
+    400: refusal("Not a list of dates"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a poll asked of you"),
+    409: refusal("It has stopped taking answers"),
+    415: refusal("Not JSON"),
+  },
+});
+
+/** A shared write's refusal, in `/v1`'s words: somebody else's table is not found, as on every read. */
+function refused(c: Context<V1Env>, outcome: Refused) {
+  switch (outcome.refused) {
+    case "closed":
+      return refuse(c, "conflict", outcome.message);
+    case "door":
+      return refuse(c, "forbidden", outcome.message);
+    default:
+      return refuse(c, "not_found", outcome.message);
+  }
+}
+
+/**
+ * Writes come only from this origin. The cookie is SameSite=Lax, which a
+ * sibling subdomain still gets sent, so a write must be exactly JSON (no page
+ * sends that cross-origin without a preflight this origin never answers) and,
+ * when the browser says where it came from, from here.
+ */
+function foreignWrite(c: Context<V1Env>) {
+  const mediaType = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+  if (mediaType !== "application/json") return refuse(c, "unsupported", "Send JSON.");
+  const fetchSite = c.req.header("sec-fetch-site");
+  const from = c.req.header("origin");
+  if ((fetchSite && fetchSite !== "same-origin") || (from && from !== new URL(c.req.url).origin)) {
+    return refuse(c, "forbidden", "That did not come from Kith.");
+  }
+  return undefined;
+}
+
 export function v1Routes() {
   const v1 = new OpenAPIHono<V1Env>({
     defaultHook: (result, c) => {
@@ -247,6 +357,41 @@ export function v1Routes() {
 
   v1.openapi(pollRoute, async (c) => {
     const poll = await pollOf(c.env, c.req.valid("param").id, c.get("userId"));
+    if (!poll) return refuse(c, "not_found", "No such poll.");
+    return c.json(poll, 200);
+  });
+
+  v1.openapi(rsvpRoute, async (c) => {
+    const actor = await actorOf(c.env, c.get("userId")!);
+    if (!actor) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    const { id } = c.req.valid("param");
+    const { intent, note } = c.req.valid("json");
+    const outcome = await answerSession(c.env, id, actor, intent, note);
+    if ("refused" in outcome) return refused(c, outcome);
+    const session = await sessionOf(c.env, id, actor.id);
+    if (!session) return refuse(c, "not_found", "No such session.");
+    return c.json(session, 200);
+  });
+
+  v1.openapi(seatRoute, async (c) => {
+    const actor = await actorOf(c.env, c.get("userId")!);
+    if (!actor) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    const { id } = c.req.valid("param");
+    const viewer = await freshViewerIn(c.env, actor.id, await circleOfGameDay(c.env, id));
+    const outcome = await seatAtDay(c.env, id, actor, c.req.valid("json").action, viewer);
+    if ("refused" in outcome) return refused(c, outcome);
+    const day = await gameDayOf(c.env, id, actor.id);
+    if (!day) return refuse(c, "not_found", "No such game day.");
+    return c.json(day, 200);
+  });
+
+  v1.openapi(pollResponseRoute, async (c) => {
+    const actor = await actorOf(c.env, c.get("userId")!);
+    if (!actor) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    const { id } = c.req.valid("param");
+    const outcome = await answerDates(c.env, id, actor, c.req.valid("json").dates);
+    if ("refused" in outcome) return refused(c, outcome);
+    const poll = await pollOf(c.env, id, actor.id);
     if (!poll) return refuse(c, "not_found", "No such poll.");
     return c.json(poll, 200);
   });

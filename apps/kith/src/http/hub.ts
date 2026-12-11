@@ -1,9 +1,10 @@
 import { Hono, type Context } from "hono";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { sessionFrom } from "../console/session.ts";
-import { canAct } from "../hub/visibility.ts";
+import { organiserSeenIn } from "../hub/organiser-seen.ts";
+export { forgetOrganisers, organiserSeenIn } from "../hub/organiser-seen.ts";
 import { HOME_CIRCLE } from "../circles/index.ts";
 import { personFrom } from "../hub/people.ts";
 import { ANONYMOUS, type Viewer } from "../hub/visibility.ts";
@@ -15,11 +16,10 @@ import { agendaFor } from "../hub/agenda.ts";
 import { isMemberOf } from "../hub/membership.ts";
 import { linksFor, pageFor, pagesFor } from "../hub/knowledge.ts";
 import { joinForming, leaveForming } from "../campaigns/forming-signup.ts";
-import { loadProjectionTarget } from "../projection/target.ts";
-import { takesIntent } from "../sessions/lifecycle.ts";
+import { answerSession, doorRefusal, seatAtDay, type Refused } from "../api/v1/writes.ts";
 import type { InteractionUser } from "../discord/types.ts";
 import { cmsSections, toMarkdown } from "../cms/content.ts";
-import { atTheDoor, checkLater, isProvisional, serverStatusFor } from "../hub/server-door.ts";
+import { isProvisional, serverStatusFor } from "../hub/server-door.ts";
 import { roleJob } from "../hub/game-role.ts";
 import { addClaim, normaliseUsername } from "../hub/interest-claims.ts";
 import { campaignTarget, dayTarget, track } from "../obs/funnel.ts";
@@ -186,8 +186,8 @@ export function hubRoutes() {
     if (!action) return c.json({ error: "action is in, interested or out" }, 400);
     if (action !== "out") {
       if (!listing.open) return c.json({ error: "That campaign has stopped taking signups." }, 409);
-      const refused = await atTheDoorOrRefusal(c, actor.id);
-      if (refused) return refused;
+      const refused = await doorRefusal(c.env, actor.id);
+      if (refused) return refusedHere(c, refused);
     }
     const outcome =
       action === "out" ? await leaveForming(c.env, id, actor.id) : await joinForming(c.env, id, actor.id, action);
@@ -239,30 +239,16 @@ export function hubRoutes() {
     if (actor instanceof Response) return actor;
     const action = signupAction((await body(c)).action);
     const id = c.req.param("id");
-
-    const listing = await listingFor(c.env, "game-day", id, c.get("viewer"));
-    if (!listing) return c.json({ error: "Kith has no listing here, or it is not public." }, 404);
-    if (!listing.open) return c.json({ error: "Seating for that day is closed." }, 409);
-    if (!action) return c.json({ error: "action is in, interested or out" }, 400);
-    if (action !== "out") {
-      const refused = await atTheDoorOrRefusal(c, actor.id);
-      if (refused) return refused;
+    // Visibility answers before the action is read, as it always has.
+    if (!action) {
+      const listing = await listingFor(c.env, "game-day", id, c.get("viewer"));
+      if (!listing) return c.json({ error: "Kith has no listing here, or it is not public." }, 404);
+      if (!listing.open) return c.json({ error: "Seating for that day is closed." }, 409);
+      return c.json({ error: "action is in, interested or out" }, 400);
     }
-
-    // Through the day's lock, the same one the Discord buttons use, so a click
-    // here and a click there cannot both take the last seat.
-    const lock = c.env.SESSION_LOCK.get(c.env.SESSION_LOCK.idFromName(id));
-    if (action === "out") await lock.leaveSeat({ gameDayId: id, actor });
-    else {
-      const before = await daySignup(c.env, id, actor.id);
-      await lock.takeSeat({ gameDayId: id, actor, prefer: action });
-      const after = await daySignup(c.env, id, actor.id);
-      // Only a signup that wasn't there before: a repeat click is not another.
-      if (after && after !== "out" && (!before || before === "out")) {
-        await track(c.env, "signup.made", { userId: actor.id, target: dayTarget(id), detail: after });
-      }
-    }
-    return c.json({ listing: await listingFor(c.env, "game-day", id, c.get("viewer")) });
+    const outcome = await seatAtDay(c.env, id, actor, action, c.get("viewer"));
+    if ("refused" in outcome) return refusedHere(c, outcome);
+    return c.json({ listing: outcome.listing });
   });
 
   hub.post("/sessions/:id/intent", async (c) => {
@@ -272,21 +258,8 @@ export function hubRoutes() {
     if (intent !== "in" && intent !== "out" && intent !== "maybe") {
       return c.json({ error: "intent is in, out or maybe" }, 400);
     }
-
-    const sessionId = c.req.param("id");
-    const target = await loadProjectionTarget(c.env, sessionId);
-    if (!target) return c.json({ error: "Kith does not know that session." }, 404);
-    if (!(await onTable(c.env, target, actor.id))) {
-      return c.json({ error: "That is for the people at that table." }, 403);
-    }
-    if (!takesIntent(target.session)) {
-      return c.json({ error: "That session has stopped taking answers." }, 409);
-    }
-
-    // The lock the attendance post's buttons go through: the click here that
-    // crosses quorum confirms the session exactly as a click in Discord would.
-    const lock = c.env.SESSION_LOCK.get(c.env.SESSION_LOCK.idFromName(sessionId));
-    await lock.setIntent({ sessionId, actor, intent });
+    const outcome = await answerSession(c.env, c.req.param("id"), actor, intent);
+    if ("refused" in outcome) return refusedHere(c, outcome);
     return c.json({ ok: true, intent });
   });
 
@@ -370,46 +343,16 @@ export function hubRoutes() {
   return hub;
 }
 
-/**
- * The site's organiser flag, remembered for a minute per person.
- *
- * One page load asks the hub three or four things, and each answer would
- * otherwise be a guild-member fetch. The flag here only decides what the site
- * *shows* (hidden listings, edit buttons); every organiser *write* goes through
- * the console's gate, which still reads the role fresh on every request.
- */
-const ORGANISER_TTL_MS = 60_000;
-const organiserSeen = new Map<string, { value: boolean; until: number }>();
-
 export async function viewerOf(env: Env, cookie: string | undefined): Promise<Viewer> {
   const session = await sessionFrom(env, cookie, new Date());
   if (!session) return ANONYMOUS;
   return { userId: session.userId, organiser: await organiserSeenIn(env, session.userId, HOME_CIRCLE) };
 }
 
-/**
- * Whether somebody may run a circle, for what a page *shows*, remembered for a
- * minute per circle and person so the site and `/v1` give the same answer.
- * Discord failing or being slow means "no" here, not a broken page for
- * everybody, and is not remembered.
- */
-export async function organiserSeenIn(env: Env, userId: string, circleId: string): Promise<boolean> {
-  const key = `${circleId}:${userId}`;
-  const seen = organiserSeen.get(key);
-  if (seen && seen.until > Date.now()) return seen.value;
-  try {
-    const value = await canAct(env, userId, { circleId });
-    organiserSeen.set(key, { value, until: Date.now() + ORGANISER_TTL_MS });
-    return value;
-  } catch (error) {
-    console.warn("organiser check failed on the site", circleId, error);
-    return false;
-  }
-}
-
-/** For tests: forget every remembered organiser flag. */
-export function forgetOrganisers(): void {
-  organiserSeen.clear();
+/** A refusal from the shared writes (`src/api/v1/writes.ts`), in this door's old words and statuses. */
+function refusedHere(c: Context<HubEnv>, refusal: Refused) {
+  const status = { unknown: 404, "not-yours": 403, closed: 409, door: 403 } as const;
+  return c.json({ error: refusal.message }, status[refusal.refused]);
 }
 
 /**
@@ -420,43 +363,6 @@ function signupAction(raw: unknown): "seat" | "waitlist" | "interested" | "out" 
   if (raw === "in" || raw === "seat") return "seat";
   if (raw === "waitlist" || raw === "interested" || raw === "out") return raw;
   return undefined;
-}
-
-/**
- * Somebody signing up who isn't in the Kith server is asked about, and their
- * signup goes ahead, held for them. Only a "not this time" refuses it.
- */
-async function atTheDoorOrRefusal(c: Context<HubEnv>, userId: string): Promise<Response | undefined> {
-  let standing;
-  try {
-    standing = await atTheDoor(c.env, userId);
-  } catch (error) {
-    // Discord being slow must not cost a member their seat. The signup goes
-    // ahead, and a job asks again in a minute; somebody who turns out not to
-    // be in the server is asked about then.
-    console.warn("server membership check failed; checking again later", error);
-    await checkLater(c.env, userId);
-    return undefined;
-  }
-  if (standing === "declined") {
-    return c.json({ error: "Kith can't sign you up here, because you haven't been let into the Kith server." }, 403);
-  }
-  return undefined;
-}
-
-async function daySignup(env: Env, gameDayId: string, userId: string): Promise<string | undefined> {
-  const row = await db(env)
-    .select({ state: schema.signups.state })
-    .from(schema.signups)
-    .where(
-      and(
-        eq(schema.signups.targetType, "game_day"),
-        eq(schema.signups.targetId, gameDayId),
-        eq(schema.signups.userId, userId),
-      ),
-    )
-    .get();
-  return row?.state;
 }
 
 function userRow(env: Env, userId: string) {
@@ -489,33 +395,6 @@ async function body(c: Context<HubEnv>): Promise<Record<string, unknown>> {
   } catch {
     return {};
   }
-}
-
-/** On the roster of the session's campaign, or holding a seat at (or hosting) its game day. */
-async function onTable(
-  env: Env,
-  target: NonNullable<Awaited<ReturnType<typeof loadProjectionTarget>>>,
-  userId: string,
-): Promise<boolean> {
-  const d = db(env);
-  if (target.campaign) {
-    const member = await d
-      .select({ userId: schema.campaignMembers.userId })
-      .from(schema.campaignMembers)
-      .where(eq(schema.campaignMembers.campaignId, target.campaign.id))
-      .all();
-    return member.some((m) => m.userId === userId);
-  }
-  if (target.gameDay) {
-    if (target.gameDay.hostUserId === userId) return true;
-    const seats = await d
-      .select({ userId: schema.signups.userId, state: schema.signups.state, type: schema.signups.targetType })
-      .from(schema.signups)
-      .where(eq(schema.signups.targetId, target.gameDay.id))
-      .all();
-    return seats.some((s) => s.type === "game_day" && s.userId === userId && s.state === "in");
-  }
-  return false;
 }
 
 function unixNow(): number {

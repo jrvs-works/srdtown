@@ -3,7 +3,7 @@ import type { Env } from "../../env.ts";
 import { db, schema } from "../../db/index.ts";
 import { SETTING_KEYS, SETTING_DEFAULTS, settingOr } from "../../db/settings.ts";
 import { HOME_CIRCLE, circleOf } from "../../circles/index.ts";
-import { organiserSeenIn } from "../../http/hub.ts";
+import { organiserSeenIn } from "../../hub/organiser-seen.ts";
 import { personFrom } from "../../hub/people.ts";
 import type { Circle, CircleRole, Me } from "./schemas.ts";
 
