@@ -1,6 +1,8 @@
 // <st-tab>: one tab of an <st-tabs>, written in the page rather than drawn
 // from a panel's label. Put them inside the tabs' <st-tab-list>, one per
-// panel, in the panels' order: the nth tab shows the nth panel.
+// panel, in the panels' order: the nth tab shows the nth panel. With no
+// panels at all, the tabs stand alone and the page shows its own regions,
+// named by each tab's own `aria-controls`.
 //
 // A tab in the page is in the same tree as its panel, so the two name each
 // other by id: the tab controls its panel (`aria-controls`) and the panel is
@@ -62,7 +64,8 @@ export class StTab extends StElement {
   /** Whether it is the row's one tab in the tab order (the selected one, or else the first); set by the tabs. */
   declare reachable: boolean
   /**
-   * Set by the tabs once they pair it with a panel. Until then it keeps the
+   * Set by the tabs once they pair it with a panel, or once they stand alone
+   * with no panels. Until then it keeps the
    * state the server wrote, so a row whose tabs have not upgraded stays usable.
    */
   managed = false

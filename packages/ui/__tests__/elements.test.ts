@@ -407,6 +407,48 @@ describe('kit additions', () => {
     expect(second?.hasAttribute('aria-controls')).toBe(false)
   })
 
+  test('written st-tabs with no panels stand alone and keep the page’s aria-controls', async () => {
+    const tabs = await mount<StTabs>(
+      '<st-tabs selected="1"><st-tab-list label="Play"><st-tab aria-controls="pane-a">A</st-tab><st-tab aria-controls="pane-b">B</st-tab><st-tab aria-controls="pane-c">C</st-tab></st-tab-list></st-tabs>'
+    )
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tabs.updateComplete
+    const written = [...tabs.querySelectorAll<LitElement>('st-tab')]
+    await Promise.all(written.map(tab => tab.updateComplete))
+    expect(written.map(tab => tab.getAttribute('aria-controls'))).toEqual([
+      'pane-a',
+      'pane-b',
+      'pane-c'
+    ])
+    expect(written.map(tab => tab.getAttribute('aria-selected'))).toEqual([
+      'false',
+      'true',
+      'false'
+    ])
+    expect(written.map(tab => tab.tabIndex)).toEqual([-1, 0, -1])
+    const changed = nextEvent<CustomEvent<{ index: number; label: string }>>(tabs, 'st-change')
+    written[2]?.click()
+    const detail = (await changed).detail
+    expect(detail).toEqual({ index: 2, label: 'C' })
+    written[2]?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true })
+    )
+    await tabs.updateComplete
+    expect(tabs.selected).toBe(0)
+    await written[0]?.updateComplete
+    expect(written[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(written[0]?.getAttribute('aria-controls')).toBe('pane-a')
+    // A panel that comes and goes hands the page's aria-controls back.
+    const panel = document.createElement('st-tab-panel')
+    panel.id = 'kit-panel'
+    tabs.append(panel)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(written[0]?.getAttribute('aria-controls')).toBe('kit-panel')
+    panel.remove()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(written[0]?.getAttribute('aria-controls')).toBe('pane-a')
+  })
+
   test('an inline st-note is a line with a tag, linked when given an href', async () => {
     const note = await mount<LitElement>(
       '<st-note inline tone="errata" heading="Errata applied" href="/changelog/#e1">Fixed.</st-note>'

@@ -14,6 +14,11 @@
 // panel name each other by id (`aria-controls`, `aria-labelledby`, set once
 // the script runs), which a tab drawn in a shadow root cannot do, and a
 // server-rendered page shows them before any script runs.
+//
+// Written tabs with no <st-tab-panel> at all stand alone: the page draws and
+// shows its own regions (a layout whose panes are columns on a wide screen),
+// so each tab keeps the `aria-controls` the page gave it, and the tabs only
+// keep `selected`, the tab order and the keyboard.
 import { css, html } from 'lit'
 import type {
   CSSResult,
@@ -88,6 +93,11 @@ export function tabRow(tabs: StTabs, label: string | undefined, host: StElement)
 
 /** Panels the tabs labelled with a written tab, so they can take their own label back. */
 const labelled = new WeakSet<StTabPanel>()
+/** Written tabs paired with a panel: by which tabs, and the `aria-controls` the page gave them. */
+const paired = new WeakMap<
+  StTab,
+  { readonly owner: StTabs; readonly controls: string | null; readonly panel: string }
+>()
 
 export class StTabs extends StElement {
   static override styles: CSSResultGroup = [
@@ -107,7 +117,7 @@ export class StTabs extends StElement {
     tabs: { state: true }
   }
 
-  /** The index of the panel that shows. */
+  /** The index of the panel that shows (of the tab, when written tabs stand alone). */
   declare selected: number
   /** The tablist's accessible name. */
   declare label: string | undefined
@@ -132,6 +142,11 @@ export class StTabs extends StElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     this.#stop?.()
+    // Its tabs may move on: give them back the page's aria-controls, and
+    // collect afresh if it comes back.
+    for (const tab of this.tabs) this.#unpair(tab)
+    this.tabs = []
+    this.panels = []
   }
 
   /** The <st-tab-list> inside this element that draws its tabs, if there is one (read-only: the element keeps it). */
@@ -163,7 +178,7 @@ export class StTabs extends StElement {
       return
     for (const dropped of this.tabs)
       if (!tabs.includes(dropped)) {
-        dropped.removeAttribute('aria-controls')
+        this.#unpair(dropped)
         dropped.selected = false
         dropped.reachable = false
       }
@@ -177,10 +192,47 @@ export class StTabs extends StElement {
     this.#sync()
   }
 
+  /** Gives a tab this element paired with a panel back the `aria-controls` the page gave it. */
+  #unpair(tab: StTab): void {
+    const pairing = paired.get(tab)
+    if (pairing?.owner !== this) return
+    paired.delete(tab)
+    // The page has since written its own: keep that.
+    if (tab.getAttribute('aria-controls') !== pairing.panel) return
+    if (pairing.controls === null) tab.removeAttribute('aria-controls')
+    else tab.setAttribute('aria-controls', pairing.controls)
+  }
+
+  /** Written tabs and no panels: the page shows its own regions. */
+  get #standalone(): boolean {
+    return this.panels.length === 0 && this.tabs.length > 0
+  }
+
+  /** How many tabs can be chosen. */
+  get #count(): number {
+    if (this.#standalone) return this.tabs.length
+    return this.tabs.length > 0
+      ? Math.min(this.tabs.length, this.panels.length)
+      : this.panels.length
+  }
+
   #sync(): void {
     // One written tab is always in the tab order: the selected one, or else the first.
-    const reachable =
-      this.selected < Math.min(this.tabs.length, this.panels.length) ? this.selected : 0
+    const reachable = this.selected >= 0 && this.selected < this.#count ? this.selected : 0
+    if (this.#standalone) {
+      this.tabs.forEach((tab, index) => {
+        if (!tab.managed) {
+          tab.managed = true
+          tab.requestUpdate('selected')
+          tab.requestUpdate('reachable')
+        }
+        // Its `aria-controls` is the page's.
+        this.#unpair(tab)
+        tab.selected = index === this.selected
+        tab.reachable = index === reachable
+      })
+      return
+    }
     this.tabs.forEach((tab, index) => {
       if (!tab.managed) {
         // From now on the tab writes its own state.
@@ -192,7 +244,7 @@ export class StTabs extends StElement {
       // A tab with no panel is never the selected one, and controls nothing.
       if (index >= this.panels.length) {
         tab.selected = false
-        tab.removeAttribute('aria-controls')
+        this.#unpair(tab)
       }
     })
     this.panels.forEach((panel, index) => {
@@ -212,6 +264,14 @@ export class StTabs extends StElement {
       // Written tabs and their panels name each other, in the page's own tree.
       if (tab.id === '') tab.id = nextId('st-tab')
       if (panel.id === '') panel.id = nextId('st-tab-panel')
+      const pairing = paired.get(tab)
+      const current = tab.getAttribute('aria-controls')
+      paired.set(tab, {
+        owner: this,
+        // What the page gave it, unless what is there is a pairing's own.
+        controls: pairing !== undefined && current === pairing.panel ? pairing.controls : current,
+        panel: panel.id
+      })
       tab.setAttribute('aria-controls', panel.id)
       panel.setAttribute('aria-labelledby', tab.id)
       panel.removeAttribute('aria-label')
@@ -224,12 +284,13 @@ export class StTabs extends StElement {
     this.list?.requestUpdate()
   }
 
-  /** Shows panel `index` and fires `st-change`, as choosing its tab does. */
+  /** Shows panel `index` (selects tab `index`, standing alone) and fires `st-change`, as choosing its tab does. */
   select(index: number): void {
-    const panel = this.panels[index]
-    if (panel === undefined || index === this.selected) return
+    // A panel shows whether or not it has a written tab; standalone tabs have no panels.
+    const choosable = this.#standalone ? index < this.tabs.length : this.panels[index] !== undefined
+    if (index < 0 || !choosable || index === this.selected) return
     this.selected = index
-    const label = panel.label || (this.tabs[index]?.textContent ?? '').trim()
+    const label = this.panels[index]?.label || (this.tabs[index]?.textContent ?? '').trim()
     emit(this, 'st-change', { index, label })
   }
 
@@ -241,9 +302,7 @@ export class StTabs extends StElement {
 
   /** Moves between tabs from the keyboard, in the tab row drawn by `host` (called by the row itself). */
   key(event: KeyboardEvent, host: StElement): void {
-    const count =
-      this.tabs.length > 0 ? Math.min(this.tabs.length, this.panels.length) : this.panels.length
-    const last = count - 1
+    const last = this.#count - 1
     const moves: Record<string, number> = {
       ArrowRight: this.selected >= last ? 0 : this.selected + 1,
       ArrowLeft: this.selected <= 0 ? last : this.selected - 1,

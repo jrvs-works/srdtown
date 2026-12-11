@@ -54,7 +54,9 @@ Tabs drawn by `st-tabs` live in its shadow root, so a panel cannot name its
 tab by id. Where a screen reader must follow that link (`aria-labelledby`,
 `aria-controls`), write the tabs as `<st-tab>`s inside the `st-tab-list`, one
 per panel in order: they stay in the page, and are server-rendered as tabs; once the
-script runs, each tab and its panel name each other by id.
+script runs, each tab and its panel name each other by id. Written tabs with
+no `st-tab-panel` stand alone: the page shows its own regions (each tab's own
+`aria-controls`), and `selected` and `st-change` count tabs.
 
 Events are `st-*` (`st-change`, `st-select`, `st-close`, …), bubbling and
 composed, except `st-toggle`, which stays on the element that opened or closed
