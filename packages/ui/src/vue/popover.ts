@@ -5,12 +5,20 @@ import '../popover'
 
 export type PopoverProps = {
   readonly open?: boolean
-  readonly align?: 'start' | 'end'
+  readonly side?: 'bottom' | 'top'
+  readonly align?: 'start' | 'center' | 'end'
+  readonly offset?: number
+  readonly hover?: boolean
+  readonly arrow?: boolean
   readonly label?: string
 }
 
 export const Popover: VueWrapper<PopoverProps> = wrapVue<PopoverProps>('StPopover', 'st-popover', [
   'open',
+  'side',
   'align',
+  'offset',
+  'hover',
+  'arrow',
   'label'
 ])

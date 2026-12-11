@@ -684,6 +684,114 @@ describe('overlays', () => {
     expect(popover.open).toBe(false)
   })
 
+  /** happy-dom has no popover API: give it one for a test, as a browser would. */
+  const withPopovers = async (run: () => Promise<void>): Promise<void> => {
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>
+    const had = 'showPopover' in proto
+    if (!had) {
+      proto.showPopover = () => undefined
+      proto.hidePopover = () => undefined
+    }
+    try {
+      await run()
+    } finally {
+      if (!had) {
+        delete proto.showPopover
+        delete proto.hidePopover
+      }
+    }
+  }
+
+  test('st-popover opens its panel in the top layer, on its side and alignment', () =>
+    withPopovers(async () => {
+      const popover = await mount<StPopover>(
+        '<st-popover side="top" align="center" offset="6"><button slot="trigger">Max Grit</button><p>Ledger</p></st-popover>'
+      )
+      const panel = shadow(popover).querySelector<HTMLElement>('[part="panel"]')
+      if (panel === null) throw new Error('no panel')
+      expect(panel.getAttribute('popover')).toBe('manual')
+      let shown = false
+      panel.showPopover = () => {
+        shown = true
+      }
+      panel.hidePopover = () => {
+        shown = false
+      }
+      Reflect.set(panel, 'matches', (selector: string) =>
+        selector === ':popover-open' ? shown : false
+      )
+      const trigger = popover.querySelector('button') as HTMLButtonElement
+      trigger.getBoundingClientRect = () => new DOMRect(100, 300, 40, 20)
+      panel.getBoundingClientRect = () => new DOMRect(0, 0, 120, 50)
+      trigger.click()
+      await popover.updateComplete
+      expect(shown).toBe(true)
+      expect(panel.dataset.side).toBe('top')
+      // Above the trigger by the offset, centred on it.
+      expect(panel.style.top).toBe(`${300 - 6 - 50}px`)
+      expect(panel.style.left).toBe(`${100 + (40 - 120) / 2}px`)
+      trigger.click()
+      await popover.updateComplete
+      expect(shown).toBe(false)
+    }))
+
+  test('st-popover with hover opens under the pointer and a click keeps it open', async () => {
+    const popover = await mount<StPopover>(
+      '<st-popover hover><button slot="trigger">Supplies</button><p>Meaning</p></st-popover>'
+    )
+    const trigger = popover.querySelector('button') as HTMLButtonElement
+    const over = () => trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    const out = () =>
+      trigger.dispatchEvent(
+        new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })
+      )
+    // A pointer's click (a key's has no detail, and toggles as ever).
+    const press = () => trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    const settle = async (ms = 0) => {
+      await new Promise(resolve => setTimeout(resolve, ms))
+      await popover.updateComplete
+    }
+    over()
+    await settle()
+    expect(popover.open).toBe(true)
+    // It waits a moment after the pointer leaves, so the pointer can cross the gap to the panel.
+    out()
+    await settle()
+    expect(popover.open).toBe(true)
+    await settle(200)
+    expect(popover.open).toBe(false)
+    over()
+    press()
+    out()
+    await settle(200)
+    expect(popover.open).toBe(true)
+    // A click closes it; hovering inside again does not reopen it until the pointer has left.
+    over()
+    press()
+    over()
+    await settle()
+    expect(popover.open).toBe(false)
+  })
+
+  test('st-popover without the popover API shows its panel in place', async () => {
+    const popover = await mount<StPopover>(
+      '<st-popover open><button slot="trigger">More</button><p>Panel</p></st-popover>'
+    )
+    expect(popover.live).toBe(false)
+    expect(shadow(popover).querySelector('[part="panel"]')?.hasAttribute('popover')).toBe(false)
+  })
+
+  test('st-popover puts its panel in the top layer only once script runs', () =>
+    withPopovers(async () => {
+      const popover = await mount<StPopover>(
+        '<st-popover open><button slot="trigger">More</button><p>Panel</p></st-popover>'
+      )
+      await popover.updateComplete
+      expect(popover.live).toBe(true)
+      const panel = shadow(popover).querySelector('[part="panel"]')
+      expect(panel?.getAttribute('popover')).toBe('manual')
+    }))
+
   test('toast() adds a toaster and posts to it', async () => {
     const dismiss = toast('Copied', { tone: 'success', duration: 0 })
     const toaster = document.querySelector('st-toaster') as LitElement
