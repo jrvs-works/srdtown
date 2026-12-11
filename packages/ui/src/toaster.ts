@@ -265,7 +265,7 @@ export class StToaster extends StElement {
   }
 
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
-    return this.hasAttribute('native') ? this : super.createRenderRoot()
+    return this.native || this.hasAttribute('native') ? this : super.createRenderRoot()
   }
 
   override disconnectedCallback(): void {
