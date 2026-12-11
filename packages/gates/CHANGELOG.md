@@ -1,5 +1,11 @@
 # @srdtown/gates
 
+## 0.15.0
+
+### Minor Changes
+
+- [#59](https://github.com/jrvs-works/srdtown/pull/59) [`aceabf7`](https://github.com/jrvs-works/srdtown/commit/aceabf74c402105ff6747d69707a77c2702d6644) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A `first` check can say `blocks: false`, so its failure no longer skips the other checks: every check reports in one run when the files the rest read are still in place. A failing blocking `first` check now also skips the `first` checks after it (before, they still ran against what it failed to write).
+
 ## 0.14.0
 
 ### Minor Changes
