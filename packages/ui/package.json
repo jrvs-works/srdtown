@@ -43,6 +43,12 @@
         "default": "./dist/button.js"
       }
     },
+    "./checkbox": {
+      "import": {
+        "types": "./dist/checkbox.d.ts",
+        "default": "./dist/checkbox.js"
+      }
+    },
     "./citation": {
       "import": {
         "types": "./dist/citation.d.ts",
@@ -139,6 +145,18 @@
         "default": "./dist/prose.js"
       }
     },
+    "./radio": {
+      "import": {
+        "types": "./dist/radio.d.ts",
+        "default": "./dist/radio.js"
+      }
+    },
+    "./radio-group": {
+      "import": {
+        "types": "./dist/radio-group.d.ts",
+        "default": "./dist/radio-group.js"
+      }
+    },
     "./react/account-menu": {
       "import": {
         "types": "./dist/react/account-menu.d.ts",
@@ -161,6 +179,12 @@
       "import": {
         "types": "./dist/react/button.d.ts",
         "default": "./dist/react/button.js"
+      }
+    },
+    "./react/checkbox": {
+      "import": {
+        "types": "./dist/react/checkbox.d.ts",
+        "default": "./dist/react/checkbox.js"
       }
     },
     "./react/citation": {
@@ -257,6 +281,18 @@
       "import": {
         "types": "./dist/react/prose.d.ts",
         "default": "./dist/react/prose.js"
+      }
+    },
+    "./react/radio": {
+      "import": {
+        "types": "./dist/react/radio.d.ts",
+        "default": "./dist/react/radio.js"
+      }
+    },
+    "./react/radio-group": {
+      "import": {
+        "types": "./dist/react/radio-group.d.ts",
+        "default": "./dist/react/radio-group.js"
       }
     },
     "./react/search": {
@@ -451,6 +487,12 @@
         "default": "./dist/vue/button.js"
       }
     },
+    "./vue/checkbox": {
+      "import": {
+        "types": "./dist/vue/checkbox.d.ts",
+        "default": "./dist/vue/checkbox.js"
+      }
+    },
     "./vue/citation": {
       "import": {
         "types": "./dist/vue/citation.d.ts",
@@ -545,6 +587,18 @@
       "import": {
         "types": "./dist/vue/prose.d.ts",
         "default": "./dist/vue/prose.js"
+      }
+    },
+    "./vue/radio": {
+      "import": {
+        "types": "./dist/vue/radio.d.ts",
+        "default": "./dist/vue/radio.js"
+      }
+    },
+    "./vue/radio-group": {
+      "import": {
+        "types": "./dist/vue/radio-group.d.ts",
+        "default": "./dist/vue/radio-group.js"
       }
     },
     "./vue/search": {
@@ -658,9 +712,14 @@
     "./astro/theme-toggle": "./astro/ThemeToggle.astro",
     "./astro/discord-reply": "./astro/DiscordReply.astro",
     "./astro/backup-tools": "./astro/BackupTools.astro",
+    "./astro/checkbox": "./astro/Checkbox.astro",
+    "./astro/radio": "./astro/Radio.astro",
+    "./astro/radio-group": "./astro/RadioGroup.astro",
     "./themes/sage.css": "./themes/sage.css",
     "./prose.css": "./css/prose.css",
     "./button.css": "./css/button.css",
+    "./field.css": "./css/field.css",
+    "./choice.css": "./css/choice.css",
     "./package.json": "./package.json"
   },
   "scripts": {

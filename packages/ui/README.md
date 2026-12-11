@@ -26,7 +26,7 @@ an Astro site installs `@lit-labs/ssr` too.
 | Group | Elements |
 | --- | --- |
 | Layout | `st-page` (shell: header, main column, footer), `st-box`, `st-stack`, `st-cluster`, `st-grid` |
-| Controls | `st-button`, `st-field`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number; no `options` to group the site's own pressed buttons), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
+| Controls | `st-button`, `st-field`, `st-checkbox`, `st-radio-group` + `st-radio`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number; no `options` to group the site's own pressed buttons), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
 | Overlays | `st-dialog`, `st-confirm` (+ `confirmDialog()`), `st-popover`, `st-toaster` (+ `toast()`) |
 | States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable` |
 | Reference | `st-entity-card` (header-only row that expands), `st-stat-block`, `st-citation` ("SRD 2.0 p.12") |
@@ -49,6 +49,15 @@ or the kit's from `@srdtown/ui/button.css` (by `variant` and `size`, every
 selector in `:where()`), so a site keeps its current button styles by keeping
 its classes. `st-jrvs-works-stamp` takes `target` (and
 `st-footer` passes its `stamp-target` on), for a screen a click must not leave.
+
+`st-field`, `st-checkbox` and `st-radio` take `native` the same way: the
+site's own label and `<input>` (or `<textarea>`, `<select>`) go in the slot and
+stay in the page, the host draws nothing and joins no form, and the browser
+groups native radios by `name`. Their kit look is `@srdtown/ui/field.css` and
+`@srdtown/ui/choice.css`, every selector in `:where()`. Drawn by the kit,
+`st-radio`s sit in an `st-radio-group`, which is the radiogroup: it holds the
+`value`, joins the form under its `name`, moves the choice with the arrow keys
+and fires `change`.
 
 Tabs drawn by `st-tabs` live in its shadow root, so a panel cannot name its
 tab by id. Where a screen reader must follow that link (`aria-labelledby`,

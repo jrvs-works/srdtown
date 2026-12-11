@@ -18,6 +18,7 @@ export interface FieldProps {
   readonly disabled?: boolean
   readonly multiline?: boolean
   readonly autocomplete?: string
+  readonly native?: boolean
   readonly onInput?: (event: Event) => void
   readonly onChange?: (event: Event) => void
 }

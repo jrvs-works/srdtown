@@ -16,6 +16,7 @@ export type FieldProps = {
   readonly disabled?: boolean
   readonly multiline?: boolean
   readonly autocomplete?: string
+  readonly native?: boolean
 }
 
 export const Field: VueWrapper<FieldProps> = wrapVue<FieldProps>('StField', 'st-field', [
@@ -29,5 +30,6 @@ export const Field: VueWrapper<FieldProps> = wrapVue<FieldProps>('StField', 'st-
   'required',
   'disabled',
   'multiline',
-  'autocomplete'
+  'autocomplete',
+  'native'
 ])
