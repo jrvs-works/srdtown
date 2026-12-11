@@ -11,8 +11,8 @@ set -euo pipefail
 
 target="${1:-production}"
 [ "$target" = "production" ] || { echo "bin/deploy: Kith has only production, not '$target'" >&2; exit 2; }
-: "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (a secret of the production environment)}"
-: "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID (a secret of the production environment)}"
+: "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (a key in the jrvs-works-ci 1Password Environment, loaded by the shared Deploy)}"
+: "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID (a key in the jrvs-works-ci 1Password Environment, loaded by the shared Deploy)}"
 
 # kith-cms deploys once bin/cms-setup and the Access app have filled in its ids
 # (docs/CMS.md). Until then it is skipped, loudly, and Kith runs without it.

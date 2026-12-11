@@ -105,7 +105,7 @@ slicing, and `bun run stack -- status p1` is where the chain's state lives.
 
 - Ruleset: factory:repo-ruleset (this block wins where it differs)
 - Merge: pr. Every change reaches main by a squash-merged PR with `test / Test`, `audit / Audit` and `review / Review` green (jrvs-works/ci@v1)
-- Deploy: production. A green main commit that touches Kith deploys (`.github/workflows/deploy-kith.yml`) and is tagged `kith-vYYYY.MM.DD[.N]` as a GitHub release
+- Deploy: production. A green main commit deploys when anything since Kith's last deploy touches Kith (`.github/workflows/deploy-kith.yml`) and is tagged `kith-vYYYY.MM.DD[.N]` as a GitHub release
 - Always a PR: everything, including `.github/`
 - Before pushing: `bun run kith:check` at the repo root, main green, /code-review, then the
   stamp the repo root's `AGENTS.md` names. Never stamp without the review
