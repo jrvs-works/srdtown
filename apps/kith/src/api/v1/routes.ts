@@ -12,6 +12,7 @@ import {
   Poll,
   Seat,
   Session,
+  orNull,
 } from "./schemas.ts";
 import { gameDayOf, gameDaysOf, pollOf } from "./days-polls.ts";
 import { actorOf, answerDates, answerSession, seatAtDay } from "./writes.ts";
@@ -159,12 +160,11 @@ const rsvpRoute = createRoute({
     200: json(
       z.object({
         intent: z.enum(["in", "out", "maybe"]),
-        session: Session.nullable().openapi({
-          description:
-            "The session with your answer, or null when you may answer it but not read it back: a seat still held at the door, or a test game's roster.",
+        session: orNull(Session).openapi({
+          description: "Null when you may answer it but not read it back: a seat still held at the door, or a test game's roster.",
         }),
       }),
-      "Your answer, saved",
+      "Your answer, saved, and the session with it",
     ),
     400: refusal("Not an answer"),
     401: refusal("Not signed in"),
@@ -184,11 +184,9 @@ const seatRoute = createRoute({
   responses: {
     200: json(
       z.object({
-        day: GameDay.nullable().openapi({
-          description: "The day with your seat, or null when you may take a seat but not read the day back.",
-        }),
+        day: orNull(GameDay).openapi({ description: "Null when you may take a seat but not read the day back." }),
       }),
-      "Your seat, saved",
+      "Your seat, saved, and the day with it",
     ),
     400: refusal("Not an action"),
     401: refusal("Not signed in"),
@@ -351,6 +349,7 @@ export function v1Routes() {
   v1.doc31("/openapi.json", {
     openapi: "3.1.0",
     info: { title: "Kith API", version: "1", description: "Your games on Kith: people, time and words." },
+    servers: [{ url: "https://kith.town/api/v1", description: "kith.town, signed in with its cookie" }],
   });
 
   // Anything else under /v1 is a JSON 404, never the site's page.

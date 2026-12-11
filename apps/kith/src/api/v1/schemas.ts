@@ -1,10 +1,18 @@
 import { z } from "@hono/zod-openapi";
 
 /**
- * The `/v1` contract: what each resource returns. Phase 10's last slice moves
- * these into `@srdtown/kith`, so the sites and the dashboard compile against
- * the same shapes Kith answers with. `/v1` changes only by addition.
+ * The `/v1` contract: what each resource returns. `scripts/contract.ts` turns
+ * them into `@srdtown/kith`'s OpenAPI file and types, so the sites and the
+ * dashboard compile against the same shapes Kith answers with. Once that is
+ * on npm, `/v1` changes only by addition.
  */
+
+/**
+ * A named schema or null. `.nullable()` on a named schema renders as
+ * `allOf: [$ref, {type: [object, null]}]`, which no null can match; a union
+ * renders as `anyOf: [$ref, {type: null}]`, which says what is meant.
+ */
+export const orNull = <T extends z.ZodTypeAny>(schema: T) => z.union([schema, z.null()]);
 
 /** Every refusal: a stable code to branch on and a sentence to show. */
 export const ErrorBody = z
@@ -73,7 +81,7 @@ export const Listing = z
     logoUrl: z.string().nullable(),
     system: z.string().nullable(),
     soundUrl: z.string().nullable(),
-    lead: Person.nullable().openapi({ description: "A campaign's GM, a day's host." }),
+    lead: orNull(Person).openapi({ description: "A campaign's GM, a day's host." }),
     capacity: z.number().int().nullable(),
     taken: z.number().int(),
     waitlist: z.number().int(),
@@ -171,7 +179,7 @@ export const CampaignSummary = z
 /** A seat: the person only for those at the table, the character for all. */
 export const Seat = z
   .object({
-    person: Person.nullable(),
+    person: orNull(Person),
     character: z.string().nullable(),
     sheetUrl: z.string().nullable(),
     description: z.string().nullable(),
@@ -275,7 +283,7 @@ export const CatalogEntry = z
 
 export const Page = PageSummary.extend({
   body: z.string().openapi({ description: "Markdown." }),
-  updatedBy: Person.nullable(),
+  updatedBy: orNull(Person),
   source: z.enum(["cms", "kith"]),
 }).openapi("Page");
 
@@ -304,7 +312,7 @@ export const GameSummary = z
     pitch: z.string().nullable(),
     imageUrl: z.string().nullable(),
     logoUrl: z.string().nullable(),
-    lead: Person.nullable(),
+    lead: orNull(Person),
     soundUrl: z.string().nullable(),
     players: z.number().int(),
     capacity: z.number().int().nullable(),

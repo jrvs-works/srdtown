@@ -12,7 +12,7 @@ import { viewTarget } from "../../obs/view-target.ts";
 import { countView } from "../../obs/views.ts";
 import { SESSION_TITLE_MAX, nameSession } from "../../sessions/title.ts";
 import { Id, body, json, originGuard, refusal, refuse, refused, writeGuard, type V1Env } from "./http.ts";
-import { Listing } from "./schemas.ts";
+import { Listing, orNull } from "./schemas.ts";
 import { freshViewerIn, viewerIn } from "./viewer.ts";
 import { actorOf, signUpForming } from "./writes.ts";
 
@@ -36,7 +36,7 @@ const signupRoute = createRoute({
     200: json(
       z.object({
         outcome: z.enum(["seated", "waitlisted", "interested", "unchanged", "withdrawn", "not-claimed"]),
-        listing: Listing.nullable(),
+        listing: orNull(Listing),
       }),
       "What happened, and the listing now",
     ),

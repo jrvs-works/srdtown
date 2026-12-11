@@ -26,7 +26,9 @@
     "build": "bun run --filter @kith/web build",
     "dev:web": "bun run --filter @kith/web dev",
     "build:cms": "bun run --filter @kith/cms build",
-    "dev:cms": "bun run --filter @kith/cms dev"
+    "dev:cms": "bun run --filter @kith/cms dev",
+    "contract": "bun scripts/contract.ts",
+    "contract:check": "bun scripts/contract.ts --check"
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",
@@ -39,6 +41,7 @@
     "@cloudflare/workers-types": "^5.20260911.1",
     "@types/node": "^26.6.11",
     "drizzle-kit": "^0.31.10",
+    "openapi-typescript": "7.13.0",
     "typescript": "^5.9.0",
     "vitest": "^4.1.11",
     "wrangler": "^4.131.1"
