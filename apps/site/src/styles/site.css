@@ -19,8 +19,16 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /* The page's own ground, read before the hero turns to night, for the town
+     at the hero's foot that rises out of it. */
+  :root {
+    --town: var(--st-ground);
+  }
+
   body {
     margin: 0;
+    /* The hero's band and town run to the screen's edges. */
+    overflow-x: clip;
     min-height: 100dvh;
     background: var(--st-texture), var(--st-ground);
   }
@@ -109,21 +117,100 @@
     text-decoration-thickness: 2px;
   }
 
+  /* The hero: a night band (Sage night, data-st-mode="dark") from the top of
+     the screen, masthead included, down to a town of book-houses that rises
+     out of the page's ground. It fills the first screen on a wide one. */
+  .masthead {
+    position: relative;
+    z-index: 1;
+  }
+
   .hero {
+    --skyline: clamp(5rem, 10vw, 9.5rem);
+    --band: color-mix(in oklab, var(--st-sunken) 90%, var(--st-brand));
+    position: relative;
     display: grid;
     gap: clamp(2rem, 5vw, 4rem);
     align-items: center;
-    padding: clamp(1.5rem, 6vw, 4rem) 0 clamp(1.5rem, 5vw, 3rem);
+    /* The town rises behind the foot of the content. */
+    padding: clamp(1rem, 3vw, 2rem) 0 calc(var(--skyline) * 0.6);
+    color: var(--st-ink);
+  }
+
+  .hero > :not(.skyline) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .hero::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset-block: -100vh 0;
+    inset-inline: calc(50% - 50vw);
+    background:
+      radial-gradient(
+        55% 60% at 80% 45%,
+        color-mix(in srgb, var(--st-brand) 24%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        40% 45% at 10% 75%,
+        color-mix(in srgb, var(--st-accent) 13%, transparent),
+        transparent 70%
+      ),
+      var(--st-texture), var(--band);
+    background-position:
+      0 100vh,
+      0 100vh,
+      0 0,
+      0 0;
+    /* The texture layer keeps Sage's 18px dot grid. */
+    background-size:
+      100% calc(100% - 100vh),
+      100% calc(100% - 100vh),
+      18px 18px,
+      auto;
+    background-repeat: no-repeat, no-repeat, repeat, no-repeat;
   }
 
   @media (min-width: 62rem) {
     .hero {
       grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+      min-block-size: calc(100svh - 5.5rem);
     }
   }
 
+  .skyline {
+    position: absolute;
+    z-index: 0;
+    inset-block-end: -1px;
+    inset-inline: calc(50% - 50vw);
+    display: block;
+    inline-size: 100vw;
+    block-size: var(--skyline);
+    overflow: visible;
+  }
+
+  .skyline-far {
+    fill: color-mix(in srgb, var(--town) 26%, transparent);
+  }
+
+  .skyline-near {
+    fill: var(--town);
+  }
+
+  .skyline .window {
+    fill: color-mix(in srgb, var(--town) 82%, var(--st-ground));
+  }
+
+  .skyline .window.lit {
+    fill: var(--st-accent);
+    filter: drop-shadow(0 0 2px var(--st-accent));
+  }
+
   .hero-copy {
-    max-width: 40rem;
+    max-width: 42rem;
   }
 
   .mark-under {
@@ -429,6 +516,57 @@
     .mark-under {
       animation: underline 900ms 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
     }
+
+    .skyline .flicker {
+      animation: flicker 9s steps(1, end) infinite;
+    }
+
+    .skyline-near {
+      animation: settle 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    .skyline-far {
+      animation: settle 1600ms 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    /* The far row drifts up as the page scrolls, a little slower than the near one. */
+    @supports (animation-timeline: scroll()) {
+      .skyline-far {
+        animation:
+          settle 1600ms 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+          drift linear both;
+        animation-timeline: auto, scroll(root);
+        animation-range:
+          normal,
+          0 100vh;
+      }
+    }
+  }
+
+  @keyframes flicker {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    47% {
+      opacity: 0.25;
+    }
+    53% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes settle {
+    from {
+      translate: 0 25%;
+      opacity: 0;
+    }
+  }
+
+  @keyframes drift {
+    to {
+      translate: 0 -18%;
+    }
   }
 
   @keyframes rise {
@@ -460,14 +598,17 @@
   }
 
   .hero h1 {
-    margin: 0 0 1rem;
-    font-size: clamp(2.25rem, 6vw, 3.75rem);
+    margin: 0 0 1.25rem;
+    font-size: clamp(2.9rem, 7.6vw, 6.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
   }
 
   .lede {
     margin: 0 0 1.5rem;
     color: var(--st-ink-muted);
-    font-size: 1.15rem;
+    font-size: clamp(1.1rem, 1.6vw, 1.3rem);
   }
 
   .install {

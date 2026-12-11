@@ -34,6 +34,7 @@ import Segmented from '@srdtown/ui/astro/segmented'
 import Stack from '@srdtown/ui/astro/stack'
 import StatBlock from '@srdtown/ui/astro/stat-block'
 import { marked } from 'marked'
+import Skyline from '../components/Skyline.astro'
 import Base from '../layouts/Base.astro'
 import { family, layers, placements } from '../data/family'
 import { packages, repo } from '../data/packages'
@@ -74,8 +75,8 @@ const map = layers.map(layer => ({
 }))
 ---
 
-<Base>
-  <section class="hero" aria-labelledby="title">
+<Base night>
+  <section class="hero" aria-labelledby="title" data-st-mode="dark">
     <div class="hero-copy">
       <h1 id="title">The kit behind the <span class="mark-under">SRD sites.</span></h1>
       <p class="lede">
@@ -124,6 +125,7 @@ const map = layers.map(layer => ({
         Live elements, not a picture. Pick a site: only its <code>--st-*</code> roles change.
       </figcaption>
     </figure>
+    <Skyline />
   </section>
 
   <section id="map" aria-labelledby="map-h">
