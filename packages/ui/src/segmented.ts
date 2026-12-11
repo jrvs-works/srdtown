@@ -9,10 +9,12 @@
 // `::part(option pressed)` (multiple).
 //
 // Given no `options`, it holds the site's own buttons instead, each with its
-// own `aria-pressed` and handler: it is then the named group around them
-// (`role="group"`, `label`) in the kit's frame, and the buttons, their state
-// and their look stay the site's, in the page (server-rendered, styled by the
-// site's own rules, found by its tests). `disabled`, `fill`, `name` and
+// own `aria-pressed` and handler: it is then the named group around them in
+// the kit's frame, and the buttons, their state and their look stay the
+// site's, in the page (server-rendered, styled by the site's own rules, found
+// by its tests). The element itself is the group (`role="group"`, named by
+// `label`), so a page that never loads its script still has one; write those
+// two attributes on it in server-rendered markup. `disabled`, `fill`, `name` and
 // `value` then do nothing: the site's buttons carry their own state.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
@@ -155,6 +157,14 @@ export class StSegmented extends StElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
+    // Holding the site's own buttons, the element itself is their named group.
+    if (this.#options.length === 0) {
+      this.setAttribute('role', 'group')
+      this.setAttribute('aria-label', this.label ?? 'Options')
+    } else if (changed.has('options') && this.getAttribute('role') === 'group') {
+      this.removeAttribute('role')
+      this.removeAttribute('aria-label')
+    }
     if (
       changed.has('value') ||
       changed.has('values') ||
@@ -243,8 +253,7 @@ export class StSegmented extends StElement {
   }
 
   protected override render(): TemplateResult {
-    if (this.#options.length === 0)
-      return html`<div role="group" part="group" aria-label=${this.label ?? 'Options'}><slot></slot></div>`
+    if (this.#options.length === 0) return html`<div part="group"><slot></slot></div>`
     if (this.multiple)
       return html`<div role="group" part="group" aria-label=${this.label ?? 'Options'}>
         ${this.#options.map(

@@ -349,9 +349,10 @@ describe('kit additions', () => {
     const segmented = await mount<StSegmented>(
       '<st-segmented label="View"><button aria-pressed="true">List</button><button aria-pressed="false">Cards</button></st-segmented>'
     )
-    const group = shadow(segmented).querySelector('[role="group"]')
-    expect(group?.getAttribute('aria-label')).toBe('View')
-    expect(group?.querySelector('slot')).not.toBeNull()
+    expect(segmented.getAttribute('role')).toBe('group')
+    expect(segmented.getAttribute('aria-label')).toBe('View')
+    expect(shadow(segmented).querySelector('[role]')).toBeNull()
+    expect(shadow(segmented).querySelector('slot')).not.toBeNull()
     expect(segmented.querySelectorAll('button').length).toBe(2)
   })
 
