@@ -3,6 +3,18 @@ export { currentEdition, defineGame, GameConfigError, gameConfigProblems } from 
 export type { EntityBase } from './entity'
 export type { GameEntry, GameRegistry } from './registry'
 export { createRegistry } from './registry'
+export type { ParsedSegment, Visibility } from './share'
+export {
+  isVisibility,
+  parseShareSegment,
+  SHORT_ID_LENGTH,
+  segmentNames,
+  shareSegment,
+  sharePath,
+  shareSlug,
+  VISIBILITIES,
+  visibilityOf
+} from './share'
 export { entityPath, isSlug, SLUG_PATTERN, slugify } from './slug'
 export type { Source } from './source'
 export { formatCitation, isSource } from './source'
