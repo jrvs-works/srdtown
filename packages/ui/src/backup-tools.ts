@@ -10,13 +10,18 @@
 // (as `@srdtown/worker/backup`'s), whose message the player reads. Anything
 // else it throws is a fault: the player reads `failed`, and the element fires
 // `st-import-error` with the error, for the site's error reports. The status
-// line is always there (empty until an import), so a screen reader hears it.
+// line is always there, so a screen reader hears it: empty and out of the
+// layout until the first import.
 //
-// Export all shows only while `count` is above zero. Style the pieces through
-// `::part(import)`, `::part(export)`, `::part(tools)` and `::part(status)`
+// Export all shows only while `count` is above zero. A site that keeps its
+// own buttons puts them in the `import` and `export` slots (a <button>, or an
+// <st-button native> around one): the element wires them up as its own and
+// hides the export slot while the count is zero. Its own buttons are
+// `::part(import)` and `::part(export)`; the row and the status line are
+// `::part(tools)` and `::part(status)`
 // (`::part(status bad)` when the import failed). Set `display: contents` on
 // the element to lay its pieces out in the row around it.
-import { css, html, nothing } from 'lit'
+import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
 import { control, tokens } from './internal/styles'
@@ -55,7 +60,8 @@ export class StBackupTools extends StElement {
       [part~='bad'] {
         color: var(--_danger);
       }
-      input {
+      input,
+      slot[hidden] {
         display: none;
       }
     `
@@ -84,6 +90,26 @@ export class StBackupTools extends StElement {
 
   constructor() {
     super()
+    // The site's own buttons, in the import and export slots.
+    this.addEventListener('click', event => {
+      const path = event.composedPath()
+      const slotted = path.find(
+        (node): node is Element => node instanceof Element && node.parentElement === this
+      )
+      if (slotted === undefined) return
+      // A disabled button (or one marked so) does nothing.
+      const off = path
+        .slice(0, path.indexOf(slotted) + 1)
+        .some(
+          node =>
+            node instanceof Element &&
+            (node.hasAttribute('disabled') || node.getAttribute('aria-disabled') === 'true')
+        )
+      if (off) return
+      const slot = slotted.getAttribute('slot')
+      if (slot === 'import') this.pick()
+      else if (slot === 'export') emit(this, 'st-export', null)
+    })
     this.noun = 'entries'
     this.count = 0
     this.large = false
@@ -123,26 +149,26 @@ export class StBackupTools extends StElement {
 
   protected override render(): TemplateResult {
     return html`<span part="tools">
-        <button
+        <slot name="import"><button
           type="button"
           class="control"
           part="import"
           title=${`Add ${this.noun} from a JSON file`}
           @click=${() => this.pick()}
-        >${this.large ? 'Import a file' : 'Import'}</button>
-        ${
-          this.count > 0
-            ? html`<button
-              type="button"
-              class="control"
-              part="export"
-              title=${`Save every one of these ${this.noun} to a JSON file`}
-              @click=${() => emit(this, 'st-export', null)}
-            >Export all</button>`
-            : nothing
-        }
+        >${this.large ? 'Import a file' : 'Import'}</button></slot>
+        <slot name="export" ?hidden=${!(this.count > 0)}><button
+          type="button"
+          class="control"
+          part="export"
+          title=${`Save every one of these ${this.noun} to a JSON file`}
+          @click=${() => emit(this, 'st-export', null)}
+        >Export all</button></slot>
         <input type="file" accept="application/json,.json" @change=${this.#picked} />
-      </span><span part=${this.said?.bad === true ? 'status bad' : 'status'} role="status">${this.said?.text ?? ''}</span>`
+      </span><span
+        part=${this.said?.bad === true ? 'status bad' : 'status'}
+        class=${this.said === undefined ? 'visually-hidden' : ''}
+        role="status"
+      >${this.said?.text ?? ''}</span>`
   }
 }
 

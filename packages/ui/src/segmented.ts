@@ -7,6 +7,13 @@
 // or off. `values` holds the picks, and a form gets one entry per pick.
 // Style a chosen option through `::part(option checked)` (one) or
 // `::part(option pressed)` (multiple).
+//
+// Given no `options`, it holds the site's own buttons instead, each with its
+// own `aria-pressed` and handler: it is then the named group around them
+// (`role="group"`, `label`) in the kit's frame, and the buttons, their state
+// and their look stay the site's, in the page (server-rendered, styled by the
+// site's own rules, found by its tests). `disabled`, `fill`, `name` and
+// `value` then do nothing: the site's buttons carry their own state.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -124,7 +131,7 @@ export class StSegmented extends StElement {
       typeof this.attachInternals === 'function' ? this.attachInternals() : undefined
   }
 
-  /** The options, or none while a wrapper has cleared them. */
+  /** The options; none means it groups the site's own buttons (see the top of this file). */
   get #options(): readonly SegmentedOption[] {
     return this.options ?? []
   }
@@ -236,6 +243,8 @@ export class StSegmented extends StElement {
   }
 
   protected override render(): TemplateResult {
+    if (this.#options.length === 0)
+      return html`<div role="group" part="group" aria-label=${this.label ?? 'Options'}><slot></slot></div>`
     if (this.multiple)
       return html`<div role="group" part="group" aria-label=${this.label ?? 'Options'}>
         ${this.#options.map(
