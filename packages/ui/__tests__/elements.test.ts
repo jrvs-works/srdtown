@@ -345,6 +345,16 @@ describe('kit additions', () => {
     expect(shadow(segmented).querySelectorAll('[part~="pressed"]').length).toBe(2)
   })
 
+  test('st-segmented with no options is the named group around the site’s own buttons', async () => {
+    const segmented = await mount<StSegmented>(
+      '<st-segmented label="View"><button aria-pressed="true">List</button><button aria-pressed="false">Cards</button></st-segmented>'
+    )
+    const group = shadow(segmented).querySelector('[role="group"]')
+    expect(group?.getAttribute('aria-label')).toBe('View')
+    expect(group?.querySelector('slot')).not.toBeNull()
+    expect(segmented.querySelectorAll('button').length).toBe(2)
+  })
+
   test('written st-tabs and their panels name each other by id', async () => {
     const tabs = await mount<StTabs>(
       '<st-tabs><st-tab-list label="View"><st-tab>One</st-tab><st-tab id="second">Two <b>3</b></st-tab></st-tab-list><st-tab-panel label="One" selected>1</st-tab-panel><st-tab-panel id="p2" label="Two">2</st-tab-panel></st-tabs>'
@@ -518,11 +528,32 @@ describe('kit additions', () => {
     ).toBe('#e8c26a')
   })
 
+  test('st-backup-tools wires the site’s own buttons in its slots', async () => {
+    const tools = await mount<StBackupTools>(
+      '<st-backup-tools count="1"><button slot="import" class="mine">Import</button><st-button native slot="export"><button class="mine">Export all</button></st-button></st-backup-tools>'
+    )
+    let picked = 0
+    tools.pick = () => {
+      picked += 1
+    }
+    tools.querySelector<HTMLButtonElement>('[slot="import"]')?.click()
+    expect(picked).toBe(1)
+    tools.querySelector('[slot="import"]')?.setAttribute('aria-disabled', 'true')
+    tools.querySelector<HTMLButtonElement>('[slot="import"]')?.click()
+    expect(picked).toBe(1)
+    const exported = nextEvent(tools, 'st-export')
+    tools.querySelector<HTMLButtonElement>('st-button button')?.click()
+    await exported
+    tools.count = Number.NaN
+    await tools.updateComplete
+    expect(shadow(tools).querySelector('slot[name="export"]')?.hasAttribute('hidden')).toBe(true)
+  })
+
   test('st-backup-tools imports a file, says what happened, and exports', async () => {
     const tools = await mount<StBackupTools>(
       '<st-backup-tools noun="characters" count="0"></st-backup-tools>'
     )
-    expect(shadow(tools).querySelector('[part="export"]')).toBeNull()
+    expect(shadow(tools).querySelector('slot[name="export"]')?.hasAttribute('hidden')).toBe(true)
     tools.count = 2
     await tools.updateComplete
     const exported = nextEvent(tools, 'st-export')

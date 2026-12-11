@@ -26,14 +26,14 @@ an Astro site installs `@lit-labs/ssr` too.
 | Group | Elements |
 | --- | --- |
 | Layout | `st-page` (shell: header, main column, footer), `st-box`, `st-stack`, `st-cluster`, `st-grid` |
-| Controls | `st-button`, `st-field`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
+| Controls | `st-button`, `st-field`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number; no `options` to group the site's own pressed buttons), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
 | Overlays | `st-dialog`, `st-confirm` (+ `confirmDialog()`), `st-popover`, `st-toaster` (+ `toast()`) |
 | States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable` |
 | Reference | `st-entity-card` (header-only row that expands), `st-stat-block`, `st-citation` ("SRD 2.0 p.12") |
 | Search | `st-search` (combobox; `variant="hero"` for the landing box) |
 | Prose | `st-prose` (light DOM; also `@srdtown/ui/prose.css`), `st-note` (errata, notes, warnings; `inline` for one line with a tag) |
 | Account | `st-account-menu` (sign-in link, or the signed-in player's menu) |
-| App | `st-install-prompt`, `st-offline-banner`, `st-backup-tools` (Import and Export all for a list kept in the browser), `st-discord-reply` (a picture of the site's bot answering, in Discord's own colours) |
+| App | `st-install-prompt`, `st-offline-banner`, `st-backup-tools` (Import and Export all for a list kept in the browser; the site's own buttons in its `import` and `export` slots), `st-discord-reply` (a picture of the site's bot answering, in Discord's own colours) |
 | Footer | `st-footer` with the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice (it comes first: Rolls by RANDSUM, then JRVS.works) |
 
 `st-button` with `toggle` is a toggle button: it announces whether it is
