@@ -1,5 +1,11 @@
 # @srdtown/core
 
+## 0.17.0
+
+### Minor Changes
+
+- [#65](https://github.com/jrvs-works/srdtown/pull/65) [`b07e0b8`](https://github.com/jrvs-works/srdtown/commit/b07e0b8fc43ce298967072a2bc01caacaa17f1bf) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Derived share links: a Public flag's `Visibility` (`private`, `game`, `link`, from `visibilityOf`) and a link worked out from a thing's id and name (`sharePath('pilot', id, 'Rook Vance')` is `/p/pilot/rook-vance-0a1b2c3d4e5f`), read back with `parseShareSegment` and `segmentNames`. The model SalvageUnion.io's public sheets use, alongside the worker's token shares.
+
 ## 0.16.0
 
 No changes in this release.
