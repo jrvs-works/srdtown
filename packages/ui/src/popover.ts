@@ -251,7 +251,8 @@ export class StPopover extends StElement {
       ? slotted
       : (slotted.querySelector<HTMLElement>(CONTROL) ?? slotted)
     // A native st-button draws nothing: the site's own control inside it is the trigger.
-    if (control.localName === 'st-button' && Reflect.get(control, 'native') === true) {
+    // Read the attribute: a site that never loads st-button's code still marks it native.
+    if (control.localName === 'st-button' && control.hasAttribute('native')) {
       const own =
         control.querySelector<HTMLElement>('button, a[href], [tabindex]') ??
         control.firstElementChild

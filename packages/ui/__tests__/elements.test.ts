@@ -969,6 +969,17 @@ describe('overlays', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true')
   })
 
+  test("st-popover finds a native st-button's own button inside a slot holder", async () => {
+    const popover = await mount<StPopover>(
+      '<st-popover><span slot="trigger" style="display: contents"><st-button native><button>More</button></st-button></span><p>Panel</p></st-popover>'
+    )
+    const button = popover.querySelector('button') as HTMLButtonElement
+    button.click()
+    await popover.updateComplete
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(popover.querySelector('st-button')?.hasAttribute('aria-expanded')).toBe(false)
+  })
+
   test('st-popover opens its panel in the top layer, on its side and alignment', () =>
     withPopovers(async () => {
       const popover = await mount<StPopover>(
