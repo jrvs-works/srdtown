@@ -2,7 +2,20 @@ import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { Env } from "../../env.ts";
 import { sessionFrom } from "../../console/session.ts";
-import { Agenda, Campaign, CampaignSessions, CampaignSummary, Circle, ErrorBody, Me, Seat, Session } from "./schemas.ts";
+import {
+  Agenda,
+  Campaign,
+  CampaignSessions,
+  CampaignSummary,
+  Circle,
+  ErrorBody,
+  GameDay,
+  Me,
+  Poll,
+  Seat,
+  Session,
+} from "./schemas.ts";
+import { gameDayOf, gameDaysOf, pollOf } from "./days-polls.ts";
 import { circleFor, meFor } from "./me.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
@@ -123,6 +136,29 @@ const sessionRoute = createRoute({
   },
 });
 
+const gameDaysRoute = createRoute({
+  method: "get",
+  path: "/game-days",
+  summary: "The game days still to come that you can see, soonest first",
+  responses: { 200: json(z.object({ gameDays: z.array(GameDay) }), "Game days") },
+});
+
+const gameDayRoute = createRoute({
+  method: "get",
+  path: "/game-days/{id}",
+  summary: "One game day and its seats",
+  request: { params: Id },
+  responses: { 200: json(GameDay, "The day"), 400: refusal("A malformed id"), 404: refusal("Not one you can see") },
+});
+
+const pollRoute = createRoute({
+  method: "get",
+  path: "/polls/{id}",
+  summary: "A date poll: its dates, how many can make each, and your answers",
+  request: { params: Id },
+  responses: { 200: json(Poll, "The poll"), 400: refusal("A malformed id"), 404: refusal("Not one you can see") },
+});
+
 export function v1Routes() {
   const v1 = new OpenAPIHono<V1Env>({
     defaultHook: (result, c) => {
@@ -199,6 +235,20 @@ export function v1Routes() {
     const session = await sessionOf(c.env, c.req.valid("param").id, userId);
     if (!session) return refuse(c, "not_found", "No such session.");
     return c.json(session, 200);
+  });
+
+  v1.openapi(gameDaysRoute, async (c) => c.json({ gameDays: await gameDaysOf(c.env, c.get("userId"), new Date()) }, 200));
+
+  v1.openapi(gameDayRoute, async (c) => {
+    const day = await gameDayOf(c.env, c.req.valid("param").id, c.get("userId"));
+    if (!day) return refuse(c, "not_found", "No such game day.");
+    return c.json(day, 200);
+  });
+
+  v1.openapi(pollRoute, async (c) => {
+    const poll = await pollOf(c.env, c.req.valid("param").id, c.get("userId"));
+    if (!poll) return refuse(c, "not_found", "No such poll.");
+    return c.json(poll, 200);
   });
 
   v1.doc31("/openapi.json", {
