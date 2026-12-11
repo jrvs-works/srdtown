@@ -2,7 +2,7 @@
  * srd.town's own layout. Colour, type and shape come from the Sage theme's
  * --st-* roles (@srdtown/ui/themes/sage.css); nothing here names a colour.
  */
-@layer base, site;
+@layer base, themes, site;
 
 @layer base {
   *,
@@ -19,8 +19,16 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /* The page's own ground, read before the hero turns to night, for the town
+     at the hero's foot that rises out of it. */
+  :root {
+    --town: var(--st-ground);
+  }
+
   body {
     margin: 0;
+    /* The hero's band and town run to the screen's edges. */
+    overflow-x: clip;
     min-height: 100dvh;
     background: var(--st-texture), var(--st-ground);
   }
@@ -109,9 +117,335 @@
     text-decoration-thickness: 2px;
   }
 
+  /* The hero: a night band (Sage night, data-st-mode="dark") from the top of
+     the screen, masthead included, down to a town of book-houses that rises
+     out of the page's ground. It fills the first screen on a wide one. */
+  .masthead {
+    position: relative;
+    z-index: 1;
+  }
+
   .hero {
-    padding: clamp(2rem, 8vw, 5rem) 0 clamp(1.5rem, 5vw, 3rem);
-    max-width: 44rem;
+    --skyline: clamp(5rem, 10vw, 9.5rem);
+    --band: color-mix(in oklab, var(--st-sunken) 90%, var(--st-brand));
+    position: relative;
+    display: grid;
+    gap: clamp(2rem, 5vw, 4rem);
+    align-items: center;
+    /* The town rises behind the foot of the content. */
+    padding: clamp(1rem, 3vw, 2rem) 0 calc(var(--skyline) * 0.6);
+    color: var(--st-ink);
+  }
+
+  .hero > :not(.skyline) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .hero::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset-block: -100vh 0;
+    inset-inline: calc(50% - 50vw);
+    background:
+      radial-gradient(
+        55% 60% at 80% 45%,
+        color-mix(in srgb, var(--st-brand) 24%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        40% 45% at 10% 75%,
+        color-mix(in srgb, var(--st-accent) 13%, transparent),
+        transparent 70%
+      ),
+      var(--st-texture), var(--band);
+    background-position:
+      0 100vh,
+      0 100vh,
+      0 0,
+      0 0;
+    /* The texture layer keeps Sage's 18px dot grid. */
+    background-size:
+      100% calc(100% - 100vh),
+      100% calc(100% - 100vh),
+      18px 18px,
+      auto;
+    background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+  }
+
+  @media (min-width: 62rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+      min-block-size: calc(100svh - 5.5rem);
+    }
+  }
+
+  .skyline {
+    position: absolute;
+    z-index: 0;
+    inset-block-end: -1px;
+    inset-inline: calc(50% - 50vw);
+    display: block;
+    inline-size: 100vw;
+    block-size: var(--skyline);
+    overflow: visible;
+  }
+
+  .skyline-far {
+    fill: color-mix(in srgb, var(--town) 26%, transparent);
+  }
+
+  .skyline-near {
+    fill: var(--town);
+  }
+
+  .skyline .window {
+    fill: color-mix(in srgb, var(--town) 82%, var(--st-ground));
+  }
+
+  .skyline .window.lit {
+    fill: var(--st-accent);
+    filter: drop-shadow(0 0 2px var(--st-accent));
+  }
+
+  .hero-copy {
+    max-width: 42rem;
+  }
+
+  .mark-under {
+    background: linear-gradient(var(--st-accent), var(--st-accent)) 0 92% / 100% 0.12em no-repeat;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  /* The specimen: live elements on a stage, with two tilted sheets behind it
+     in the theme's brand and accent, so the stack reads as one kit in many
+     dresses. The tilt is small enough that the sheets stay inside the page's
+     side margin, so they never widen the page. */
+  .dress {
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  .picker:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block-end: 1rem;
+  }
+
+  /* Six sites do not fit a phone's row: let the segments wrap. */
+  #theme-picker::part(group) {
+    flex-wrap: wrap;
+  }
+
+  .specimen-stage {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .specimen-stage::before,
+  .specimen-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-radius-lg);
+    box-shadow: var(--st-shadow);
+  }
+
+  .specimen-stage::before {
+    background: color-mix(in srgb, var(--st-brand) 70%, var(--st-ground));
+    rotate: 2deg;
+    translate: 0.3rem 0.4rem;
+  }
+
+  .specimen-stage::after {
+    background: color-mix(in srgb, var(--st-accent) 55%, var(--st-ground));
+    rotate: -1.5deg;
+    translate: -0.3rem 0.5rem;
+  }
+
+  /* A tall, narrow stage swings far for its angle: keep the sheets on a phone. */
+  @media (max-width: 40rem) {
+    .specimen-stage::before {
+      rotate: 1deg;
+      translate: 0.25rem 0.3rem;
+    }
+
+    .specimen-stage::after {
+      rotate: -0.8deg;
+      translate: -0.2rem 0.4rem;
+    }
+  }
+
+  /* Not clipped: the roller's result and keys open below it. Script sets its
+     height to the tallest theme's; until then (or without script) a floor. */
+  .specimen-stage:not([data-fitted]) .specimen {
+    min-block-size: 30rem;
+  }
+
+  .specimen {
+    background: var(--st-ground);
+    color: var(--st-ink);
+    font-family: var(--st-font-body);
+    border: 1px solid var(--st-line-strong);
+    border-radius: var(--st-radius-lg);
+    box-shadow: var(--st-shadow);
+  }
+
+  .specimen-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 1rem;
+    border-radius: calc(var(--st-radius-lg) - 1px) calc(var(--st-radius-lg) - 1px) 0 0;
+    background: var(--st-brand);
+    color: var(--st-on-brand);
+  }
+
+  .specimen-site {
+    font-family: var(--st-font-display);
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: -0.01em;
+  }
+
+  .specimen-body {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1rem;
+  }
+
+  /* The map: three layers, each a row of package tiles. */
+  .layers {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .layer {
+    display: grid;
+    gap: 0.75rem 1.5rem;
+    padding: 1rem;
+    background: color-mix(in srgb, var(--st-raised) 70%, transparent);
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-radius-lg);
+  }
+
+  @media (min-width: 48rem) {
+    .layer {
+      grid-template-columns: 6rem minmax(0, 1fr);
+      align-items: center;
+    }
+  }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tile {
+    display: grid;
+    gap: 0.15rem;
+    block-size: 100%;
+    padding: 0.7rem 0.85rem;
+    background: var(--st-ground);
+    color: var(--st-ink);
+    border: 1px solid var(--st-line);
+    border-inline-start: 4px solid var(--st-brand);
+    border-radius: var(--st-radius);
+    text-decoration: none;
+    transition:
+      translate 160ms ease,
+      box-shadow 160ms ease,
+      border-color 160ms ease;
+  }
+
+  .tile:hover {
+    border-color: var(--st-line-strong);
+    border-inline-start-color: var(--st-accent);
+    box-shadow: var(--st-shadow);
+  }
+
+  .tile-name {
+    font-family: var(--st-font-mono);
+    font-weight: 600;
+  }
+
+  .tile-name::before {
+    content: "@srdtown/";
+    color: var(--st-ink-subtle);
+    font-weight: 400;
+  }
+
+  .tile-does {
+    color: var(--st-ink-muted);
+    font-size: 0.875rem;
+  }
+
+  /* The family: each site's tile wears that site's theme (themes.css). */
+  .family {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site {
+    display: grid;
+    align-content: space-between;
+    gap: 1.5rem;
+    block-size: 100%;
+    padding: 1.1rem;
+    background: var(--st-ground);
+    color: var(--st-ink);
+    font-family: var(--st-font-body);
+    border: 1px solid var(--st-line-strong);
+    border-radius: var(--st-radius-lg);
+    text-decoration: none;
+    transition:
+      translate 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .site:hover {
+    box-shadow: var(--st-shadow);
+  }
+
+  .site-name {
+    font-family: var(--st-font-display);
+    font-weight: 700;
+    font-size: clamp(1.15rem, 3.5vw, 1.4rem);
+    overflow-wrap: anywhere;
+    line-height: 1.1;
+  }
+
+  .site-uses {
+    color: var(--st-ink-muted);
+    font-size: 0.9rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tile:hover {
+      translate: 0 -2px;
+    }
+
+    .site:hover {
+      translate: 0 -4px;
+    }
   }
 
   h1,
@@ -123,14 +457,17 @@
   }
 
   .hero h1 {
-    margin: 0 0 1rem;
-    font-size: clamp(2.25rem, 6vw, 3.75rem);
+    margin: 0 0 1.25rem;
+    font-size: clamp(2.9rem, 7.6vw, 6.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
   }
 
   .lede {
     margin: 0 0 1.5rem;
     color: var(--st-ink-muted);
-    font-size: 1.15rem;
+    font-size: clamp(1.1rem, 1.6vw, 1.3rem);
   }
 
   .install {
@@ -146,6 +483,11 @@
 
   section {
     padding: 1.5rem 0 2.5rem;
+  }
+
+  .layer-head h3 {
+    margin: 0;
+    font-size: 1.1rem;
   }
 
   section > h2 {

@@ -2,7 +2,7 @@
   "name": "srd.town",
   "private": true,
   "type": "module",
-  "description": "srd.town, the SrdTown showcase: one page with the packages, their docs and the @srdtown/ui Storybook",
+  "description": "srd.town, the SrdTown showcase: one page with a live themed specimen, a map of the packages and their docs, the sites built on the kit, and the @srdtown/ui Storybook",
   "scripts": {
     "dev": "bun run --filter srd.town-storybook build && astro dev",
     "build": "bun run --filter srd.town-storybook build && astro build",
@@ -10,8 +10,16 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/barlow-semi-condensed": "^5.3.0",
     "@fontsource/familjen-grotesk": "^5.3.0",
+    "@fontsource/gabarito": "^5.3.0",
+    "@fontsource/hanken-grotesk": "^5.3.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/league-spartan": "^5.3.0",
+    "@fontsource/montserrat": "^5.3.0",
+    "@fontsource/schibsted-grotesk": "^5.3.0",
     "@lit-labs/ssr": "4.1.0",
     "@randsum/ui": "0.5.1",
     "@srdtown/ui": "workspace:*",

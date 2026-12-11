@@ -1,0 +1,107 @@
+---
+// The town at the foot of srd.town's hero: two rows of the SrdTown
+// book-house (the logo's open-book roofline), the near row in the page's own
+// ground so the night band settles into the page, a few windows lit. Drawn
+// at build time from a fixed seed, so it is the same town on every visit.
+
+const WIDTH = 1600
+const HEIGHT = 220
+const GROUND = 206
+
+// The logo's house: two gables over an open book, in its 64-unit box.
+const HOUSE = 'M10 46V26l11-9 11 9 11-9 11 9v20c-7-3-15-3-22 2-7-5-15-5-22-2z'
+const CHIMNEY = 'M13 23.5V16h4v4.2z'
+const WINDOWS: readonly (readonly [number, number])[] = [
+  [15, 30],
+  [23, 30],
+  [15, 38],
+  [37, 30],
+  [45, 30],
+  [37, 38],
+  [45, 38]
+]
+
+/** mulberry32: a small seeded generator, so the town never changes between builds. */
+function seeded(seed: number): () => number {
+  const state = { a: seed }
+  return () => {
+    state.a = (state.a + 0x6d2b79f5) | 0
+    const t0 = Math.imul(state.a ^ (state.a >>> 15), 1 | state.a)
+    const t1 = (t0 + Math.imul(t0 ^ (t0 >>> 7), 61 | t0)) ^ t0
+    return ((t1 ^ (t1 >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+interface House {
+  readonly x: number
+  readonly y: number
+  readonly scale: number
+  readonly chimney: boolean
+  readonly windows: readonly {
+    readonly x: number
+    readonly y: number
+    readonly lit: boolean
+  }[]
+}
+
+function row(seed: number, min: number, max: number, overlap: number, litChance: number): House[] {
+  const random = seeded(seed)
+  const houses: House[] = []
+  const cursor = { x: -30 }
+  while (cursor.x < WIDTH) {
+    const scale = min + random() * (max - min)
+    const windows = WINDOWS.map(([x, y]) => {
+      const roll = random()
+      return { x, y, lit: roll < litChance }
+    })
+    houses.push({
+      x: cursor.x - 10 * scale,
+      // The book's base curves up to about 43 between its corners: sink it to there.
+      y: GROUND - 42 * scale,
+      scale,
+      chimney: random() < 0.45,
+      windows
+    })
+    cursor.x += 44 * scale * overlap + random() * 14
+  }
+  return houses
+}
+
+const far = row(7, 1.1, 1.9, 0.78, 0)
+const near = row(42, 1.5, 2.8, 0.9, 0.14)
+---
+
+<svg
+  class="skyline"
+  viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+  preserveAspectRatio="xMidYMax slice"
+  aria-hidden="true"
+  focusable="false">
+  <g class="skyline-far">
+    {far.map(house => (
+      <g transform={`translate(${house.x.toFixed(1)} ${(house.y - 18).toFixed(1)}) scale(${house.scale.toFixed(3)})`}>
+        <path d={HOUSE} />
+        {house.chimney && <path d={CHIMNEY} />}
+      </g>
+    ))}
+  </g>
+  <g class="skyline-near">
+    {near.map(house => (
+      <g transform={`translate(${house.x.toFixed(1)} ${house.y.toFixed(1)}) scale(${house.scale.toFixed(3)})`}>
+        <path d={HOUSE} />
+        {house.chimney && <path d={CHIMNEY} />}
+        {house.windows.map(window => (
+          <rect
+            class:list={['window', { lit: window.lit }]}
+            x={window.x}
+            y={window.y}
+            width="4"
+            height="5"
+            rx="0.6"
+          />
+        ))}
+      </g>
+    ))}
+    <rect class="skyline-ground" x="0" y={GROUND - 2} width={WIDTH} height={HEIGHT - GROUND + 2} />
+  </g>
+</svg>

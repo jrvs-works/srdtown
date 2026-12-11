@@ -1,13 +1,42 @@
 ---
-// srd.town is one page: what SrdTown is, every package (its README opens in
-// place), and the UI kit as an embedded Storybook.
+// srd.town is one page: what SrdTown is, a live specimen that wears every
+// family site's theme, where each package runs, every package (its README
+// opens in place), the sites on the kit, and the UI kit as an embedded Storybook.
+import '@fontsource/barlow/latin-400.css'
+import '@fontsource/barlow/latin-600.css'
+import '@fontsource/barlow/latin-700.css'
+import '@fontsource/barlow-semi-condensed/latin-600.css'
+import '@fontsource/barlow-semi-condensed/latin-700.css'
+import '@fontsource/barlow-condensed/latin-600.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/league-spartan/latin-600.css'
+import '@fontsource/league-spartan/latin-700.css'
+import '@fontsource/montserrat/latin-400.css'
+import '@fontsource/montserrat/latin-600.css'
+import '@fontsource/montserrat/latin-700.css'
+import '@fontsource/schibsted-grotesk/latin-600.css'
+import '@fontsource/schibsted-grotesk/latin-700.css'
+import '@fontsource/hanken-grotesk/latin-400.css'
+import '@fontsource/hanken-grotesk/latin-600.css'
+import '@fontsource/hanken-grotesk/latin-700.css'
+import '@fontsource/gabarito/latin-400.css'
+import '@fontsource/gabarito/latin-600.css'
+import '@fontsource/gabarito/latin-700.css'
+import '../styles/themes.css'
+import Roller from '@randsum/ui/astro/roller'
 import Button from '@srdtown/ui/astro/button'
+import Citation from '@srdtown/ui/astro/citation'
 import Cluster from '@srdtown/ui/astro/cluster'
 import EntityCard from '@srdtown/ui/astro/entity-card'
+import Note from '@srdtown/ui/astro/note'
 import Prose from '@srdtown/ui/astro/prose'
+import Segmented from '@srdtown/ui/astro/segmented'
 import Stack from '@srdtown/ui/astro/stack'
+import StatBlock from '@srdtown/ui/astro/stat-block'
 import { marked } from 'marked'
+import Skyline from '../components/Skyline.astro'
 import Base from '../layouts/Base.astro'
+import { family, layers, placements } from '../data/family'
 import { packages, repo } from '../data/packages'
 
 // Each README's own title is the card's name, so it starts at its first paragraph.
@@ -17,28 +46,103 @@ const docs = await Promise.all(
     html: await marked.parse(pkg.readme.replace(/^# .*\n/, ''), { gfm: true })
   }))
 )
+
+const themes = [
+  { value: 'sage', label: 'Sage' },
+  ...family.map(site => ({ value: site.theme, label: site.name.replace(/\.(io|town)$/, '') }))
+]
+
+// The invented game the specimen shows: SrdTown ships no game text.
+const keeper = [
+  { label: 'Grit', value: 3 },
+  { label: 'Wick', value: 2 },
+  { label: 'Ward', value: '+1' },
+  { label: 'Oil', value: 6 }
+]
+
+const map = layers.map(layer => ({
+  ...layer,
+  packages: packages
+    .map(pkg => ({ pkg, place: placements[pkg.slug] ?? { layer: 'under', does: pkg.description } }))
+    .filter(({ place }) => place.layer === layer.id)
+}))
 ---
 
-<Base>
-  <section class="hero" aria-labelledby="title">
-    <h1 id="title">The kit behind the SRD sites.</h1>
-    <p class="lede">
-      What every rules site in the family shares, as small npm packages: citations and slugs, the
-      checks a dataset passes, the server on Cloudflare Workers, the Discord bot, and one UI kit
-      that each site dresses in its own theme. No game ships in it.
-    </p>
-    <Cluster gap={3} align="center">
-      <pre class="install"><code>bun add @srdtown/core @srdtown/ui</code></pre>
-      <Button variant="primary" href={repo}>Source on GitHub</Button>
-    </Cluster>
+<Base night>
+  <section class="hero" aria-labelledby="title" data-st-mode="dark">
+    <div class="hero-copy">
+      <h1 id="title">The kit behind the <span class="mark-under">SRD sites.</span></h1>
+      <p class="lede">
+        The npm packages behind every SRD site: citations, data checks, the Worker, the Discord bot
+        and a themeable UI kit. No game content.
+      </p>
+      <Cluster gap={3} align="center">
+        <pre class="install"><code>bun add @srdtown/core @srdtown/ui</code></pre>
+        <Button variant="primary" href={repo}>Source on GitHub</Button>
+      </Cluster>
+    </div>
+
+    <figure class="dress" aria-label="The kit in each site's theme">
+      <div class="picker" id="theme-controls" hidden>
+        <Segmented id="theme-picker" label="Theme" value="sage" options={themes} />
+        <Button id="theme-walk" size="sm" toggle pressed>Cycle</Button>
+      </div>
+      <div
+        class="specimen-stage"
+        id="specimen"
+        data-theme="sage"
+        data-themes={themes.map(theme => theme.value).join(' ')}>
+        <div class="specimen">
+          <div class="specimen-bar">
+            <span class="specimen-site">Lanternfall SRD</span>
+          </div>
+          <div class="specimen-body">
+            <EntityCard name="Lantern Keeper" kicker="Calling" open>
+              <Citation slot="meta" book="Lanternfall SRD" page={12} />
+              <Stack gap={3}>
+                <StatBlock stats={keeper} />
+                <Prose>
+                  <p>Keepers carry the last light. Once a scene, spend one Oil to push the dark back a step.</p>
+                </Prose>
+                <Note tone="errata">Oil now refills at a long rest, not a short one.</Note>
+              </Stack>
+            </EntityCard>
+            <Roller size="mini" notation="2d6+1" history={false} />
+          </div>
+        </div>
+      </div>
+    </figure>
+    <Skyline />
+  </section>
+
+  <section id="map" aria-labelledby="map-h">
+    <h2 id="map-h">Packages</h2>
+    <ol class="layers">
+      {map.map(layer => (
+        <li class="layer">
+          <div class="layer-head">
+            <h3>{layer.name}</h3>
+          </div>
+          <ul class="tiles">
+            {layer.packages.map(({ pkg, place }) => (
+              <li>
+                <a class="tile" href={`#pkg-${pkg.slug}`} data-open={`pkg-${pkg.slug}`}>
+                  <span class="tile-name">{pkg.slug}</span>
+                  <span class="tile-does">{place.does}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
   </section>
 
   <section id="packages" aria-labelledby="packages-h">
-    <h2 id="packages-h">Packages</h2>
-    <p>One repository and one version for all of them, MIT, under @srdtown. Open one to read its docs.</p>
+    <h2 id="packages-h">Docs</h2>
     <Stack gap={2}>
       {docs.map(({ pkg, html }) => (
-        <EntityCard name={pkg.name} kicker={pkg.description}>
+        <EntityCard id={`pkg-${pkg.slug}`} name={pkg.name} kicker={pkg.description}>
           <span slot="meta" class="version">{pkg.version}</span>
           <Stack gap={4}>
             <pre class="install"><code>bun add {pkg.name}</code></pre>
@@ -55,17 +159,187 @@ const docs = await Promise.all(
     </Stack>
   </section>
 
+  <section id="family" aria-labelledby="family-h">
+    <h2 id="family-h">Built on it</h2>
+    <ul class="family">
+      {family.map(site => (
+        <li>
+          <a class="site" href={site.href} data-theme={site.theme}>
+            <span class="site-name">{site.name}</span>
+            <span class="site-uses">{site.uses}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
   <section id="ui" aria-labelledby="ui-h">
     <h2 id="ui-h">UI</h2>
-    <p>
-      @srdtown/ui is Lit web components with React, Vue, Svelte and Astro wrappers. Each site sets
-      the --st-* roles to its own theme; these stories wear srd.town's Sage, day or night.
-    </p>
     <iframe
       class="storybook"
       src="/storybook/?path=/story/reference--entity-card"
       title="@srdtown/ui Storybook"
       loading="lazy"></iframe>
-    <p><a href="/storybook/">Open the Storybook on its own</a></p>
+    <p><a href="/storybook/">Open Storybook</a></p>
   </section>
 </Base>
+
+<script>
+  // The specimen walks through the family's themes while it is on screen.
+  // The Cycle button pauses and resumes it, and picking a theme pauses it;
+  // using it, or focus in the picker, holds it while there. It is as tall as
+  // its tallest theme, so a change of theme never moves the page. Under reduced motion it
+  // starts paused. Without script it stays in Sage and its controls stay hidden.
+  const picker = document.querySelector<HTMLElement & { value: string }>('#theme-picker')
+  const walk = document.querySelector<HTMLElement & { pressed: boolean }>('#theme-walk')
+  const specimen = document.querySelector<HTMLElement>('#specimen')
+
+  if (picker && walk && specimen) {
+    const themes = (specimen.dataset.themes ?? 'sage').split(' ')
+    const state = { hovered: false, touched: false, focused: false, picking: false, seen: false, timer: 0 }
+
+    const show = (theme: string): void => {
+      specimen.dataset.theme = theme
+      if (picker.value !== theme) picker.value = theme
+    }
+
+    const tick = (): void => {
+      const held = state.hovered || state.touched || state.focused || state.picking
+      if (held || !state.seen || document.hidden) return
+      const next = themes[(themes.indexOf(specimen.dataset.theme ?? 'sage') + 1) % themes.length]
+      if (next) show(next)
+    }
+
+    const play = (on: boolean): void => {
+      window.clearInterval(state.timer)
+      walk.pressed = on
+      if (on) state.timer = window.setInterval(tick, 3200)
+    }
+
+    const controls = document.getElementById('theme-controls')
+    if (controls) controls.hidden = false
+    walk.addEventListener('click', () => {
+      state.picking = false
+      play(!walk.pressed)
+    })
+    picker.addEventListener('change', () => {
+      play(false)
+      show(picker.value)
+    })
+    // Hover, a touch or focus on the specimen itself holds it (not on the
+    // controls above, so pressing Cycle visibly resumes the walk). A touch has
+    // no hover to end, so it holds until the next touch lands elsewhere.
+    specimen.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') state.hovered = true
+    })
+    specimen.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'touch') state.hovered = false
+    })
+    document.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch')
+        state.touched = event.composedPath().includes(specimen)
+    })
+    specimen.addEventListener('focusin', () => {
+      state.focused = true
+    })
+    specimen.addEventListener('focusout', () => {
+      state.focused = false
+    })
+    // Never move the checked theme under a reader who is in the picker.
+    picker.addEventListener('focusin', () => {
+      state.picking = true
+    })
+    picker.addEventListener('focusout', () => {
+      state.picking = false
+    })
+    // Each theme's fonts set a different height: measure an unseen copy of
+    // the specimen in every theme and hold the stage at the tallest.
+    const sheet = specimen.querySelector<HTMLElement>('.specimen')
+    const runs = { latest: 0 }
+    const fit = async (): Promise<void> => {
+      if (!sheet) return
+      runs.latest += 1
+      const run = runs.latest
+      const width = `${specimen.offsetWidth}px`
+      const probes = themes.map(theme => {
+        const probe = specimen.cloneNode(true) as HTMLElement
+        probe.removeAttribute('id')
+        probe.dataset.theme = theme
+        probe.inert = true
+        probe.setAttribute('aria-hidden', 'true')
+        probe.dataset.fitted = ''
+        probe.querySelector<HTMLElement>('.specimen')?.style.removeProperty('min-block-size')
+        Object.assign(probe.style, {
+          position: 'absolute',
+          insetBlockStart: '0',
+          insetInlineStart: '0',
+          inlineSize: width,
+          visibility: 'hidden',
+          pointerEvents: 'none'
+        })
+        document.body.append(probe)
+        return probe
+      })
+      // Reading a height lays the probes out, which asks for their fonts;
+      // only then does fonts.ready wait for them.
+      for (const probe of probes) void probe.offsetHeight
+      await document.fonts.ready
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      const tallest = Math.max(
+        ...probes.map(probe => probe.querySelector<HTMLElement>('.specimen')?.offsetHeight ?? 0)
+      )
+      for (const probe of probes) probe.remove()
+      if (run !== runs.latest) return
+      specimen.dataset.fitted = ''
+      sheet.style.minBlockSize = `${Math.ceil(tallest)}px`
+    }
+    const resized = { width: specimen.offsetWidth, timer: 0 }
+    const refit = (): void => {
+      window.clearTimeout(resized.timer)
+      resized.timer = window.setTimeout(() => void fit(), 200)
+    }
+    // The first fit asks for every theme's fonts; refit only for fonts that
+    // arrive after it has measured.
+    void fit().finally(() => document.fonts.addEventListener('loadingdone', refit))
+    new ResizeObserver(() => {
+      if (specimen.offsetWidth === resized.width) return
+      resized.width = specimen.offsetWidth
+      refit()
+    }).observe(specimen)
+    new IntersectionObserver(entries => {
+      state.seen = entries.some(entry => entry.isIntersecting)
+    }).observe(specimen)
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+    still.addEventListener('change', () => {
+      if (still.matches) play(false)
+    })
+    play(!still.matches)
+  }
+
+  // A package's card opens when the address names it: from a tile on the
+  // map, or a shared /#pkg-<slug> link.
+  const openCard = (id: string): void => {
+    if (!id.startsWith('pkg-')) return
+    const card = document.getElementById(id) as
+      | (HTMLElement & { toggle?: (force?: boolean) => void })
+      | null
+    card?.toggle?.(true)
+  }
+  const openFromHash = (): void => {
+    try {
+      openCard(decodeURIComponent(location.hash.slice(1)))
+    } catch {
+      // A malformed hash names no card.
+    }
+  }
+  window.addEventListener('hashchange', openFromHash)
+  void customElements.whenDefined('st-entity-card').then(openFromHash)
+  // The same tile twice changes no hash, so a tile opens its card itself too.
+  for (const tile of document.querySelectorAll<HTMLAnchorElement>('[data-open]')) {
+    tile.addEventListener('click', event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return
+      openCard(tile.dataset.open ?? '')
+    })
+  }
+</script>
