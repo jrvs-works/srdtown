@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -137,6 +137,57 @@ describe('registry', () => {
     expect(await runGates(['--bad'], config, { root: process.cwd(), ...out })).toBe(2)
     expect(await runGates(['--list'], config, { root: process.cwd(), ...out })).toBe(0)
     expect(formatTable([{ id: 'a', code: 0, seconds: 1, output: '' }])).toContain('all 1 passed')
+  })
+
+  test('prepare runs once first, and its failure stops the run', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'srdtown-prepare-'))
+    const prepared = defineGates({
+      ...config,
+      prepare: { cmd: ['sh', '-c', 'echo x >> prepared'], does: 'mark the run' }
+    })
+    const out = capture()
+    expect(await runGates(['lint'], prepared, { root: dir, ci: false, ...out })).toBe(0)
+    expect(readFileSync(join(dir, 'prepared'), 'utf8')).toBe('x\n')
+    expect(await runGates(['--list'], prepared, { root: dir, ...out })).toBe(0)
+    expect(readFileSync(join(dir, 'prepared'), 'utf8')).toBe('x\n')
+    const broken = defineGates({
+      ...config,
+      prepare: { cmd: ['sh', '-c', 'echo nope; exit 3'], does: 'bring files current' }
+    })
+    const failed = capture()
+    expect(await runGates(['lint'], broken, { root: dir, ci: false, ...failed })).toBe(1)
+    const said = failed.lines.join('\n')
+    expect(said).toContain('✗ prepare failed (exit 3): bring files current')
+    expect(said).toContain('nope')
+    expect(said).not.toContain('━━━')
+    expect(() => defineGates({ ...config, prepare: { cmd: [''], does: 'x' } })).toThrow(
+      'prepare: cmd is empty'
+    )
+    expect(() => defineGates({ ...config, prepare: { cmd: ['x'], does: ' ' } })).toThrow(
+      'prepare: does is empty'
+    )
+    const ci = capture()
+    expect(await runGates(['lint'], broken, { root: dir, ci: true, ...ci })).toBe(1)
+    expect(ci.lines.join('\n')).toContain('::error title=prepare failed::bring files current')
+    const listed = capture()
+    await runGates(['--list'], prepared, { root: dir, ...listed })
+    expect(listed.lines.join('\n')).toContain('(before any check) mark the run: sh -c')
+  })
+
+  test('in CI a passing check with output prints in a group', async () => {
+    const out = capture()
+    expect(await runGates(['lint'], config, { root: process.cwd(), ci: true, ...out })).toBe(0)
+    const said = out.lines.join('\n')
+    expect(said).toMatch(
+      /::group::lint output\n::stop-commands::(\S+)\nlint ran\n::\1::\n::endgroup::/
+    )
+    const skipped = capture()
+    const blocked = defineGates({
+      ...config,
+      checks: [check('gen', 1, { first: true }), check('lint', 0)]
+    })
+    expect(await runGates([], blocked, { root: process.cwd(), ci: true, ...skipped })).toBe(1)
+    expect(skipped.lines.join('\n')).not.toContain('::group::lint output')
   })
 })
 

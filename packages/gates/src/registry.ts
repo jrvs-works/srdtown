@@ -28,6 +28,18 @@ export interface GatesConfig {
   readonly profiles: readonly string[]
   /** Known areas for `--areas=`; none by default. */
   readonly areas?: readonly string[]
+  /**
+   * Runs once before any check (never for `--list`), whatever is selected:
+   * work every check needs done first, such as bringing generated files
+   * current, so parallel checks never race to do it. A failure stops the run.
+   */
+  readonly prepare?: {
+    readonly cmd: readonly [string, ...string[]]
+    /** Working directory relative to the root; the root when absent. */
+    readonly cwd?: string
+    /** What it does, one line, printed when it fails. */
+    readonly does: string
+  }
 }
 
 /** A config that is wrong in itself: duplicate ids, unknown profiles or areas. */
@@ -64,6 +76,10 @@ export function gatesConfigProblems(config: GatesConfig): string[] {
     }
     if (check.cmd.length === 0 || check.cmd[0] === '') problems.push(`${check.id}: cmd is empty`)
   }
+  if (config.prepare && (config.prepare.cmd.length === 0 || config.prepare.cmd[0] === '')) {
+    problems.push('prepare: cmd is empty')
+  }
+  if (config.prepare && config.prepare.does.trim() === '') problems.push('prepare: does is empty')
   return problems
 }
 
@@ -281,6 +297,20 @@ export interface RunGatesOptions {
   readonly error?: (line: string) => void
 }
 
+/**
+ * A check's output in a collapsed Actions group. Workflow commands in it
+ * (`::endgroup::`, `::error::`) are switched off for its length, so a tool's
+ * own annotations cannot close the group or mark a passing check.
+ */
+function group(log: (line: string) => void, title: string, output: string): void {
+  const token = `srdtown-gates-${Math.random().toString(36).slice(2)}`
+  log(`::group::${title}`)
+  log(`::stop-commands::${token}`)
+  log(output)
+  log(`::${token}::`)
+  log('::endgroup::')
+}
+
 const indent = (text: string): string =>
   text
     .split('\n')
@@ -311,6 +341,8 @@ export async function runGates(
       log(`${' '.repeat(width)}  cmd: ${c.cmd.join(' ')}`)
       log(`${' '.repeat(width)}  fix: ${c.fix}`)
     }
+    if (config.prepare)
+      log(`(before any check) ${config.prepare.does}: ${config.prepare.cmd.join(' ')}`)
     return 0
   }
   const checks = selectChecks(config.checks, run)
@@ -321,12 +353,28 @@ export async function runGates(
   const label = run.ids.length > 0 ? run.ids.join(' ') : `profile ${run.profile}`
   const areas = run.areas === null ? '' : ` (areas: ${run.areas.join(', ') || 'none'})`
   log(`Running ${checks.length} check(s): ${label}${areas}`)
+  if (config.prepare) {
+    const { cmd, cwd, does } = config.prepare
+    const prepared = await runCheck(
+      { id: 'prepare', guards: does, fix: '', cmd, ...(cwd ? { cwd } : {}), profiles: [] },
+      options.root
+    )
+    if (prepared.code !== 0) {
+      if (ci) log(`::error title=prepare failed::${does}`)
+      error(`✗ prepare failed (exit ${prepared.code}): ${does}`)
+      if (prepared.output) error(indent(prepared.output))
+      return 1
+    }
+    if (prepared.output && ci) group(log, 'prepare output', prepared.output)
+    else if (prepared.output && run.verbose) log(`prepare:\n${indent(prepared.output)}`)
+  }
   const results = await runChecks(checks, {
     root: options.root,
     jobs: run.jobs,
     onDone: result => {
-      if (result.code !== 0 || !result.output) return
-      if (run.verbose) log(`${result.id}:\n${indent(result.output)}`)
+      if (result.code !== 0 || result.skipped || !result.output) return
+      if (ci) group(log, `${result.id} output`, result.output)
+      else if (run.verbose) log(`${result.id}:\n${indent(result.output)}`)
     }
   })
   const fixOf = new Map(checks.map(c => [c.id, c.fix]))
