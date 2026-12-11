@@ -2,13 +2,16 @@ export type {
   DatasetCollection,
   DatasetManifest,
   DatasetManifestInput,
-  DatasetUrls
+  DatasetUrls,
+  JsonFileOptions
 } from './dataset'
 export {
   datasetManifest,
+  datasetManifestWith,
   datasetPath,
   datasetUrls,
   jsonFile,
+  jsonResponse,
   sha256Hex,
   withSchemaId
 } from './dataset'

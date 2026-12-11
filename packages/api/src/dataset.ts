@@ -35,7 +35,8 @@ function checkedSlug(kind: string, value: string): string {
 }
 
 /**
- * Absolute URLs under a site's tree; with `edition` (`2.0a`), under that
+ * Absolute URLs under a site's tree, or root-relative ones for a `site` of
+ * `''`; with `edition` (`2.0a`), under that
  * edition's folder, `/api/v1/2.0a/`, for a site that serves each edition.
  */
 export function datasetUrls(site: string, version: number, edition?: string): DatasetUrls {
@@ -105,8 +106,21 @@ export async function sha256Hex(text: string): Promise<string> {
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
 }
 
-/** The manifest at `/api/v<N>/index.json`. */
+/** The manifest at `/api/v<N>/index.json`, hashing on WebCrypto. */
 export async function datasetManifest(input: DatasetManifestInput): Promise<DatasetManifest> {
+  const hashes = new Map<string, string>()
+  for (const c of input.collections) hashes.set(c.data, await sha256Hex(c.data))
+  return datasetManifestWith(input, data => hashes.get(data) ?? '')
+}
+
+/**
+ * The manifest built in one pass with the caller's `sha256`, for a build that
+ * cannot wait: `sha256HexSync` from `@srdtown/api/node`.
+ */
+export function datasetManifestWith(
+  input: DatasetManifestInput,
+  sha256: (text: string) => string
+): DatasetManifest {
   const urls = datasetUrls(input.site, input.version, input.edition)
   const ids = new Set<string>()
   for (const c of input.collections) {
@@ -121,18 +135,16 @@ export async function datasetManifest(input: DatasetManifestInput): Promise<Data
     docs: input.docs,
     licence,
     stability: input.stability,
-    collections: await Promise.all(
-      input.collections.map(async c => ({
-        id: c.id,
-        name: c.name,
-        description: c.description,
-        itemCount: c.itemCount,
-        sha256: await sha256Hex(c.data),
-        data: urls.data(c.id),
-        schema: urls.schema(c.id),
-        ...(c.dataOnly ? {} : { item: urls.item(c.id, '{slug}') })
-      }))
-    )
+    collections: input.collections.map(c => ({
+      id: c.id,
+      name: c.name,
+      description: c.description,
+      itemCount: c.itemCount,
+      sha256: sha256(c.data),
+      data: urls.data(c.id),
+      schema: urls.schema(c.id),
+      ...(c.dataOnly ? {} : { item: urls.item(c.id, '{slug}') })
+    }))
   }
 }
 
@@ -172,7 +184,27 @@ function rootIdAt(text: string): number | null {
   return null
 }
 
-/** A JSON file as every dataset file is served: two-space indent, closing newline. */
-export function jsonFile(body: unknown): string {
-  return `${JSON.stringify(body, null, 2)}\n`
+export interface JsonFileOptions {
+  /** Spaces per level; `0` writes one line. Default `2`. */
+  indent?: number | undefined
+  /** End with a newline. Default `true`. */
+  newline?: boolean | undefined
+}
+
+/**
+ * A JSON file's text: by default as every dataset file is served, two-space
+ * indent and a closing newline. A site whose published files differ says so,
+ * so its bytes do not move.
+ */
+export function jsonFile(body: unknown, options: JsonFileOptions = {}): string {
+  const { indent = 2, newline = true } = options
+  const text = indent > 0 ? JSON.stringify(body, null, indent) : JSON.stringify(body)
+  return newline ? `${text}\n` : text
+}
+
+/** A JSON file as a framework's endpoint answers it: {@link jsonFile} with its content type. */
+export function jsonResponse(body: unknown, options?: JsonFileOptions): Response {
+  return new Response(jsonFile(body, options), {
+    headers: { 'content-type': 'application/json; charset=utf-8' }
+  })
 }

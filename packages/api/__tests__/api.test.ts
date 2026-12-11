@@ -4,18 +4,21 @@ import {
   apiInfo,
   COMPAT_VERSION,
   datasetManifest,
+  datasetManifestWith,
   datasetPath,
   datasetUrls,
   INFO_PATH,
   infoResponse,
   isCompatible,
   jsonFile,
+  jsonResponse,
   llmsTxt,
   parseApiInfo,
   readInfo,
   sha256Hex,
   withSchemaId
 } from '../src'
+import { sha256HexSync } from '../src/node'
 
 /** An invented game: no real game text anywhere in these tests. */
 const game = defineGame({
@@ -205,6 +208,44 @@ describe('the dataset API', () => {
     await expect(
       datasetManifest({ ...input, licence: { name: '', url: '' }, collections: [c, c] })
     ).rejects.toThrow('listed twice')
+  })
+
+  test('datasetManifestWith builds the same manifest in one pass', async () => {
+    const input = {
+      site: 'https://lantern.example',
+      version: 1,
+      name: 'Lantern dataset API',
+      docs: 'https://lantern.example/api/',
+      licence: { name: 'L', url: 'https://lantern.example/l', note: 'n' },
+      stability: 'Adds only.',
+      collections: [{ id: 'lanterns', name: 'Lanterns', description: '', itemCount: 0, data: '[]' }]
+    }
+    expect(datasetManifestWith(input, sha256HexSync)).toEqual(await datasetManifest(input))
+    expect(() =>
+      datasetManifestWith(
+        { ...input, collections: [...input.collections, ...input.collections] },
+        sha256HexSync
+      )
+    ).toThrow('listed twice')
+  })
+
+  test('root-relative URLs for an empty site', () => {
+    expect(datasetUrls('', 1, 'latest').schema('lanterns')).toBe(
+      '/api/v1/latest/lanterns.schema.json'
+    )
+  })
+
+  test('jsonFile writes the shape a site already publishes', async () => {
+    expect(jsonFile({ a: [1] })).toBe('{\n  "a": [\n    1\n  ]\n}\n')
+    expect(jsonFile({ a: [1] }, { indent: 0, newline: false })).toBe('{"a":[1]}')
+    expect(jsonFile({ a: 1 }, { newline: false })).toBe('{\n  "a": 1\n}')
+    const res = jsonResponse({ a: 1 })
+    expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    expect(await res.text()).toBe('{\n  "a": 1\n}\n')
+  })
+
+  test('sha256HexSync matches sha256Hex', async () => {
+    expect(sha256HexSync('lantern')).toBe(await sha256Hex('lantern'))
   })
 
   test('sha256Hex', async () => {
