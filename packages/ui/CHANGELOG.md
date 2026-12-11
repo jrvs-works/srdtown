@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 0.21.0
+
+### Minor Changes
+
+- [#73](https://github.com/jrvs-works/srdtown/pull/73) [`51234d6`](https://github.com/jrvs-works/srdtown/commit/51234d6345324fed4483aef8fd68af7a379a3e07) Thanks [@alxjrvs](https://github.com/alxjrvs)! - New pieces for the SRD sites: `st-segmented multiple` (any number of pressed options, `fill` and `wrap`), `st-tab` (tabs written in the page, so each tab and its panel name each other by id), `st-note inline` (one line with a tag, linked with `href`), `st-theme-toggle` with `themeHeadScript()`, `st-discord-reply` (a picture of a bot's reply) and `st-backup-tools` (Import and Export all).
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes
