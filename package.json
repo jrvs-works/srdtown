@@ -3,7 +3,9 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "apps/kith/web",
+    "apps/kith/cms"
   ],
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
@@ -13,6 +15,10 @@
     "bunup": "0.16.32",
     "jrvs-works-ci": "github:jrvs-works/ci#v1",
     "typescript": "7.1.0-dev.20261130.1"
+  },
+  "overrides": {
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
   },
   "engines": {
     "node": ">=22.14",
@@ -31,6 +37,8 @@
     "site:build": "bun run --filter srd.town build",
     "site:dev": "bun run --filter srd.town dev",
     "storybook": "bun run --filter srd.town-storybook dev",
-    "test:plugin": "bun test ./scripts/plugin.test.ts"
+    "test:plugin": "bun test ./scripts/plugin.test.ts",
+    "kith:check": "bun run --filter kith typecheck && bun run --filter kith test && bun run --filter @kith/cms build",
+    "kith:dev": "bun run --filter kith dev"
   }
 }

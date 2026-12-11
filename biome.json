@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/coverage", "!**/*.d.ts", "!**/.bunup-dts-*"]
+    "includes": ["**", "!apps/kith", "!**/dist", "!**/coverage", "!**/*.d.ts", "!**/.bunup-dts-*"]
   },
   "formatter": {
     "enabled": true,

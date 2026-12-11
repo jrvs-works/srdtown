@@ -1,0 +1,123 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kith",
+  "main": "src/index.ts",
+  // Newest date the test pool's workerd accepts; bump when @cloudflare/vitest-pool-workers does.
+  "compatibility_date": "2026-08-22",
+  "compatibility_flags": ["nodejs_compat"],
+  // Workers Issues groups this Worker's errors (uncaught throws, 5xx,
+  // console.error) so they can be watched; source maps point them at src/.
+  "observability": { "enabled": true, "issues": { "enabled": true } },
+  "upload_source_maps": true,
+
+  // kith.town, plus its two old hostnames (orrey.alxjrvs.com, then
+  // kith.alxjrvs.com), which redirect page loads there; see
+  // src/http/legacy-host.ts. All are Workers Custom Domains: `wrangler deploy`
+  // creates the DNS record and the certificate. kith.town and alxjrvs.com have
+  // to be zones in this same Cloudflare account, or the deploy fails rather
+  // than half-applying.
+  // workers.dev stays on, so nothing pointing at it breaks.
+  "routes": [
+    { "pattern": "kith.town", "custom_domain": true },
+    { "pattern": "kith.alxjrvs.com", "custom_domain": true },
+    { "pattern": "orrey.alxjrvs.com", "custom_domain": true }
+  ],
+  "workers_dev": true,
+
+  // The site (web/, built by Vite into dist/) is a static SPA served from the
+  // same origin as the API. `bun run build` has to run before `wrangler deploy`;
+  // `bun run deploy` does both.
+  //
+  // With SPA fallback on, a browser *navigation* to a path no file matches is
+  // answered with index.html without the Worker ever seeing it. The paths below
+  // are the Worker's own pages and redirects, so they go to the Worker first.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/console/login",
+      "/console/callback",
+      "/console/logout",
+      "/console/me/*",
+      "/interactions",
+      "/ics/*",
+      "/google/*",
+      "/healthz",
+      "/media/*",
+      // Each game's pages arrive with its own app manifest linked (src/http/game-apps.ts).
+      "/games/*",
+      "/privacy",
+      "/me"
+    ]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      // D1 databases cannot be renamed, so the database keeps the product's old name.
+      "database_name": "orrey",
+      "database_id": "6d2002e5-7c34-48ee-8177-7d29422160ce",
+      "migrations_dir": "drizzle"
+    }
+  ],
+
+  // Outbound projection only: Google Calendar and Discord *scheduled events*.
+  // Discord messages are send-only and never queued for reconciliation.
+  // kith-cms (cms/, EmDash): every word on the site is read from it
+  // (src/cms/client.ts, docs/CMS.md). bin/deploy deploys it first.
+  "services": [{ "binding": "CMS", "service": "kith-cms" }],
+
+  // Cuts each game's art into a square icon for its installable app
+  // (src/http/game-apps.ts). Cached per upload, so a handful of cuts a month.
+  "images": { "binding": "IMAGES" },
+
+  // Cloudflare Email, for the stop sign's email to the organiser
+  // (src/hub/safety.ts). Email Routing is on for kith.town and the address is a
+  // verified destination; it is the STOP_SIGN_EMAIL_TO secret, not written here.
+  "send_email": [{ "name": "EMAIL" }],
+
+  "queues": {
+    "producers": [{ "binding": "OUTBOX", "queue": "kith-outbox" }],
+    "consumers": [
+      {
+        "queue": "kith-outbox",
+        "max_batch_size": 10,
+        "max_batch_timeout": 10,
+        "max_retries": 5,
+        "dead_letter_queue": "kith-outbox-dlq"
+      }
+    ]
+  },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "GUILD", "class_name": "GuildGovernor" },
+      { "name": "SESSION_LOCK", "class_name": "SessionLock" },
+      { "name": "POLL_LOCK", "class_name": "PollLock" }
+    ]
+  },
+  // A class cannot be added to an existing tag — v1 is already applied to the
+  // deployed Worker, so PollLock arrives under its own. Getting this wrong is a
+  // deploy-time failure, not a test-time one.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GuildGovernor", "SessionLock"] },
+    { "tag": "v2", "new_sqlite_classes": ["PollLock"] }
+  ],
+
+  // One trigger; src/cron/scheduled.ts derives the hourly and daily work from
+  // the time. Workers Free allows five cron triggers per *account*.
+  "triggers": { "crons": ["* * * * *"] },
+
+  // The deployed value. `wrangler dev` overrides it from .dev.vars.
+  "vars": {
+    "ENVIRONMENT": "production",
+    // Where Google pushes calendar notifications. The cron has no request to
+    // take an origin from, so it is stated here. Google refuses to deliver to
+    // an unverified domain — this hostname has to be verified once in the
+    // Google console before a real channel can be opened, which is not code and
+    // no test can stand in for it.
+    "PUBLIC_ORIGIN": "https://kith.alxjrvs.workers.dev"
+  }
+}
