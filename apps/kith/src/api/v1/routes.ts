@@ -1,6 +1,4 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import type { Context, MiddlewareHandler } from "hono";
-import type { Env } from "../../env.ts";
 import { sessionFrom } from "../../console/session.ts";
 import {
   Agenda,
@@ -8,7 +6,6 @@ import {
   CampaignSessions,
   CampaignSummary,
   Circle,
-  ErrorBody,
   GameDay,
   Me,
   Poll,
@@ -16,10 +13,12 @@ import {
   Session,
 } from "./schemas.ts";
 import { gameDayOf, gameDaysOf, pollOf } from "./days-polls.ts";
-import { actorOf, answerDates, answerSession, seatAtDay, type Refused } from "./writes.ts";
+import { actorOf, answerDates, answerSession, seatAtDay } from "./writes.ts";
+import { Id, body, json, origin, refusal, refuse, refused, writeGuard, type V1Env } from "./http.ts";
 import { freshViewerIn } from "./viewer.ts";
 import { circleOfGameDay } from "../../circles/index.ts";
 import { circleFor, meFor } from "./me.ts";
+import { siteRoutes } from "./site.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
 /**
@@ -32,30 +31,6 @@ import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } fr
  * id comes off the cookie, never off the request. `/v1` changes only by
  * addition; a removal is `/v2`.
  */
-export type V1Env = { Bindings: Env; Variables: { userId: string | undefined } };
-
-type Code = z.infer<typeof ErrorBody>["error"]["code"];
-const STATUS = {
-  invalid: 400,
-  unauthenticated: 401,
-  forbidden: 403,
-  not_found: 404,
-  conflict: 409,
-  unsupported: 415,
-  internal: 500,
-} as const;
-
-/** A refusal in the one shape every `/v1` route answers with. */
-export function refuse<C extends Code>(c: Context<V1Env>, code: C, message: string) {
-  return c.json({ error: { code, message } }, STATUS[code]);
-}
-
-/** This deployment's own origin, for the links an answer carries (feeds). */
-const origin = (c: Context<V1Env>) => new URL(c.req.url).origin;
-
-/** A refusal a route documents, under its status. */
-const refusal = (description: string) => ({ content: { "application/json": { schema: ErrorBody } }, description });
-
 const meRoute = createRoute({
   method: "get",
   path: "/me",
@@ -78,12 +53,6 @@ const circleRoute = createRoute({
     404: refusal("Not one of your circles"),
   },
 });
-
-const json = <T extends z.ZodTypeAny>(schema: T, description: string) => ({
-  content: { "application/json": { schema } },
-  description,
-});
-const Id = z.object({ id: z.string().min(1).max(80) });
 
 const agendaRoute = createRoute({
   method: "get",
@@ -170,17 +139,6 @@ const pollRoute = createRoute({
   responses: { 200: json(Poll, "The poll"), 400: refusal("A malformed id"), 404: refusal("Not one you can see") },
 });
 
-/** Put on every write route, so an unknown path or method still answers 404 first. */
-const writeGuard: MiddlewareHandler<V1Env> = async (c, next) => {
-  const refusedWrite = foreignWrite(c);
-  if (refusedWrite) return refusedWrite;
-  if (!c.get("userId")) return refuse(c, "unauthenticated", "Sign in with Discord first.");
-  await next();
-  return undefined;
-};
-
-const body = <T extends z.ZodTypeAny>(schema: T) => ({ body: { content: { "application/json": { schema } }, required: true } });
-
 const rsvpRoute = createRoute({
   method: "put",
   path: "/sessions/{id}/rsvp",
@@ -239,35 +197,6 @@ const pollResponseRoute = createRoute({
     415: refusal("Not JSON"),
   },
 });
-
-/** A shared write's refusal, in `/v1`'s words: somebody else's table is not found, as on every read. */
-function refused(c: Context<V1Env>, outcome: Refused) {
-  switch (outcome.refused) {
-    case "closed":
-      return refuse(c, "conflict", outcome.message);
-    case "door":
-      return refuse(c, "forbidden", outcome.message);
-    default:
-      return refuse(c, "not_found", outcome.message);
-  }
-}
-
-/**
- * Writes come only from this origin. The cookie is SameSite=Lax, which a
- * sibling subdomain still gets sent, so a write must be exactly JSON (no page
- * sends that cross-origin without a preflight this origin never answers) and,
- * when the browser says where it came from, from here.
- */
-function foreignWrite(c: Context<V1Env>) {
-  const mediaType = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-  if (mediaType !== "application/json") return refuse(c, "unsupported", "Send JSON.");
-  const fetchSite = c.req.header("sec-fetch-site");
-  const from = c.req.header("origin");
-  if ((fetchSite && fetchSite !== "same-origin") || (from && from !== new URL(c.req.url).origin)) {
-    return refuse(c, "forbidden", "That did not come from Kith.");
-  }
-  return undefined;
-}
 
 export function v1Routes() {
   const v1 = new OpenAPIHono<V1Env>({
@@ -395,6 +324,8 @@ export function v1Routes() {
     if (!poll) return refuse(c, "not_found", "No such poll.");
     return c.json(poll, 200);
   });
+
+  siteRoutes(v1);
 
   v1.doc31("/openapi.json", {
     openapi: "3.1.0",

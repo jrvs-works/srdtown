@@ -103,6 +103,9 @@ export function createApp() {
     const raw = readCookie(c.req.header("cookie"), SESSION_COOKIE);
     if (!raw || c.req.path.startsWith("/ics/") || c.req.path.startsWith("/media/")) return;
     if ((c.res.headers.get("set-cookie") ?? "").includes(`${SESSION_COOKIE}=`)) return;
+    // A response any cache may keep (the public campaign directory) must never
+    // carry somebody's session to the next caller.
+    if (/\bpublic\b/.test(c.res.headers.get("cache-control") ?? "")) return;
     const claim = await readSessionClaim(c.env, raw, new Date());
     if (!claim) return;
     const fresh = await renewing(c.env, claim, new Date());
