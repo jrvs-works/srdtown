@@ -14,6 +14,8 @@
  * No game text lives here: the site passes its own config, data and drawer.
  */
 
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sitemap from '@astrojs/sitemap'
 import {
@@ -40,8 +42,10 @@ import {
 import { type Redirect, redirectProblems } from './redirects'
 import {
   BuildRefusal,
+  linkFacts,
   type RefuseOptions,
   readBuild,
+  redirectsFile,
   redirectTargetProblems,
   refusals
 } from './refusals'
@@ -51,15 +55,24 @@ export type { FileBody, FileSource, Previews, SiteFile } from './files'
 export { contentType, pathProblem } from './files'
 export type { Redirect } from './redirects'
 export { redirectProblems } from './redirects'
-export type { BuiltPage, HeadField, RefuseOptions, SiteFacts } from './refusals'
+export type {
+  BuiltPage,
+  HeadField,
+  PathMatcher,
+  RedirectsFile,
+  RefuseOptions,
+  SiteFacts
+} from './refusals'
 export {
   BuildRefusal,
   deadLinks,
   headProblems,
   homeProblems,
+  linkFacts,
   linksIn,
   missingHead,
   readBuild,
+  redirectsFile,
   redirectTargetProblems,
   refusals,
   routeOfFile,
@@ -71,14 +84,28 @@ export {
 export type { SitemapOptions } from './sitemap'
 export { ALWAYS_EXCLUDED, sitemapFilter } from './sitemap'
 
+/** The part of a game config the integration needs when it serves no `/api/info.json`. */
+export type GameSite = Pick<GameConfig, 'name' | 'site'>
+
+/** Whether a game is a whole config, which `/api/info.json` is made from. */
+const isGameConfig = (game: GameConfig | GameSite): game is GameConfig =>
+  'editions' in game && 'books' in game && 'licence' in game
+
+const INFO_NEEDS_CONFIG =
+  '/api/info.json is made from the whole game config (defineGame): pass it, or info: false'
+
 /** What `/api/info.json` says beyond the game config. `false` serves none. */
 export type InfoOptions = Omit<ApiInfoInput, 'site' | 'name' | 'game'> & {
   name?: string | undefined
 }
 
 export interface SrdTownOptions<P = unknown> {
-  /** The site's game config (`defineGame`). Its `site` is Astro's `site` when that is unset. */
-  game: GameConfig
+  /**
+   * The site's game config (`defineGame`). Its `site` is Astro's `site` when
+   * that is unset. A site that serves no `/api/info.json` (`info: false`)
+   * may pass only its `name` and `site`.
+   */
+  game: GameConfig | GameSite
   /** `/api/info.json`. Default: served, named after the game. */
   info?: InfoOptions | false
   /** `/llms.txt`, in the llmstxt.org shape. */
@@ -99,6 +126,7 @@ export interface SrdTownOptions<P = unknown> {
 async function siteFiles(options: SrdTownOptions<unknown>, site: string): Promise<SiteFile[]> {
   const files: SiteFile[] = []
   if (options.info !== false) {
+    if (!isGameConfig(options.game)) throw new BuildRefusal([INFO_NEEDS_CONFIG])
     const { name, ...rest } = options.info ?? {}
     files.push([
       INFO_PATH,
@@ -158,7 +186,9 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
   let base = ''
   // The build's output folder, whose writes the dev watcher passes over.
   let outDir = '\0'
-  const onDemand: RegExp[] = []
+  // Routes the server answers, and redirects with params: kept apart, since a site may answer for the first.
+  const serverRoutes: RegExp[] = []
+  const redirectPatterns: RegExp[] = []
   // On-demand routes and redirects without params: a file at their path hides them.
   const shadowable: RegExp[] = []
   const redirectSources = new Set<string>()
@@ -189,7 +219,8 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
         allRedirects = { ...merged, ...ours }
         const problems = [
           ...both.map(source => `redirect ${source} is set in astro.config and in srdtown()`),
-          ...redirectProblems({ ...merged, ...ours }, base)
+          ...redirectProblems({ ...merged, ...ours }, base),
+          ...(options.info !== false && !isGameConfig(game) ? [INFO_NEEDS_CONFIG] : [])
         ]
         if (
           config.integrations.some(integration => integration.name === '@astrojs/sitemap') &&
@@ -247,14 +278,17 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
       },
 
       'astro:routes:resolved': ({ routes, logger }) => {
-        onDemand.length = 0
+        serverRoutes.length = 0
+        redirectPatterns.length = 0
         shadowable.length = 0
         redirectSources.clear()
         for (const route of routes) {
           // A redirect with params (`/old/[slug]`) has no file to stand for it.
           if (route.type !== 'redirect' && route.isPrerendered) continue
-          if (route.type === 'redirect') redirectSources.add(route.pattern)
-          onDemand.push(route.patternRegex)
+          if (route.type === 'redirect') {
+            redirectSources.add(route.pattern)
+            redirectPatterns.push(route.patternRegex)
+          } else serverRoutes.push(route.patternRegex)
           // Only an exact route: one with params is a fallback, which static files stand in front of.
           if (route.params.length === 0) shadowable.push(route.patternRegex)
         }
@@ -395,14 +429,23 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
 
         if (options.refuse === false) return
         const build = await readBuild(out)
+        // A `_redirects` file in the build (Cloudflare's, Netlify's) moves paths too.
+        const fileRedirects = build.files.has('/_redirects')
+          ? redirectsFile(await readFile(join(out, '_redirects'), 'utf8'), base)
+          : { sources: new Set<string>(), patterns: [] }
         const facts = {
           site,
           base,
           trailingSlash,
           files: build.files,
-          redirects: redirectSources,
-          // The sitemap integration writes its files after this hook.
-          onDemand: options.sitemap === false ? onDemand : [...onDemand, SITEMAP_FILES]
+          redirects: new Set([...redirectSources, ...fileRedirects.sources]),
+          onDemand: serverRoutes,
+          served: [
+            ...redirectPatterns,
+            ...fileRedirects.patterns,
+            // The sitemap integration writes its files after this hook.
+            ...(options.sitemap === false ? [] : [SITEMAP_FILES])
+          ]
         }
         // Only the pages Astro rendered: not public/ files or the site's own .html files.
         const rendered = new Set(pages.map(({ pathname }) => trimRoute(pathname)))
@@ -416,7 +459,15 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
               ? []
               : redirectTargetProblems(
                   allRedirects,
-                  facts,
+                  // A destination that `_redirects` moves on is a chain, not a page.
+                  linkFacts(
+                    {
+                      ...facts,
+                      redirects: redirectSources,
+                      served: facts.served.filter(p => !fileRedirects.patterns.includes(p))
+                    },
+                    options.refuse?.deadLinks
+                  ),
                   typeof options.refuse?.deadLinks === 'object'
                     ? (options.refuse.deadLinks.allow ?? [])
                     : []

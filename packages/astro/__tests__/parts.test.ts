@@ -17,6 +17,7 @@ import srdtown, {
   pathProblem,
   readBuild,
   redirectProblems,
+  redirectsFile,
   redirectTargetProblems,
   refusals,
   routeOfFile,
@@ -800,5 +801,145 @@ describe('thirteenth review', () => {
         ['title']
       )
     ).toEqual([])
+  })
+})
+
+describe('a site that answers its own on-demand paths', () => {
+  const logger = { error() {}, warn() {}, info() {} } as unknown as AstroIntegrationLogger
+  type Done = (o: unknown) => Promise<void>
+  type Resolved = (o: { routes: unknown[]; logger: AstroIntegrationLogger }) => void
+  const catchAll = {
+    pattern: '/[...path]',
+    params: ['path'],
+    type: 'endpoint',
+    isPrerendered: false,
+    entrypoint: 'src/worker.ts',
+    patternRegex: /^\/(.*?)$/,
+    segments: [[{ content: '...path', dynamic: true, spread: true }]]
+  }
+
+  test('reads _redirects: exact sources, splats and placeholders, inside the base', () => {
+    const file = redirectsFile(
+      [
+        '# moved',
+        '/srd/old-spells/ /srd/spells/ 301',
+        '/srd/tomes/* /srd/books/:splat',
+        '/srd/class/:name/ /srd/classes/:name/',
+        '/elsewhere/ /srd/',
+        'https://other.example/* /srd/',
+        ''
+      ].join('\n'),
+      '/srd'
+    )
+    expect([...file.sources]).toEqual(['/old-spells/'])
+    expect(file.patterns.map(p => p.test('/tomes/a/b'))).toEqual([true, false])
+    expect(file.patterns.map(p => p.test('/class/bard/'))).toEqual([false, true])
+    expect(file.patterns.some(p => p.test('/class/bard/extra/'))).toBe(false)
+    expect(redirectsFile('/a.b/* /c/').patterns[0]?.test('/aXb/c')).toBe(false)
+  })
+
+  test('counts only redirects: not a rewrite, a not-found rule or a conditional rule', () => {
+    const file = redirectsFile(
+      [
+        '/* /404.html 404',
+        '/app/* /app/index.html 200',
+        '/store id=:id /blog/:id 301',
+        '/us/ /en/ 302 Country=us',
+        '/old/ /new/',
+        '/forced/ https://x.example/ 301!',
+        '/see/ /other/ 303'
+      ].join('\n')
+    )
+    expect([...file.sources]).toEqual(['/old/', '/forced/', '/see/'])
+    expect(file.patterns).toEqual([])
+  })
+
+  test('a catch-all server route passes every link, unless the site says what it answers', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    try {
+      await writeFile(
+        join(dir, 'index.html'),
+        '<html><head><title>x</title><style></style></head><body>' +
+          '<a href="/app/sheet/">app</a><a href="/app/nowhere/">miss</a>' +
+          '<a href="/old/">moved</a><a href="/tomes/a/">moved too</a></body></html>'
+      )
+      await writeFile(join(dir, '_redirects'), '/old/ /\n/tomes/* /\n')
+      const run = (onDemand?: (path: string) => boolean) => {
+        const hooks = srdtown({
+          game,
+          info: false,
+          sitemap: false,
+          refuse: { deadLinks: onDemand ? { onDemand } : true }
+        }).hooks
+        ;(hooks['astro:routes:resolved'] as unknown as Resolved)({ routes: [catchAll], logger })
+        return (hooks['astro:build:done'] as unknown as Done)({
+          dir: pathToFileURL(`${dir}/`),
+          pages: [{ pathname: '' }],
+          logger
+        }).catch((e: unknown) => e)
+      }
+      expect(await run()).toBeUndefined()
+      const error = await run(path => /^\/app\/sheet\/?$/.test(path))
+      expect((error as BuildRefusal).problems).toEqual(['dead link: / → /app/nowhere/'])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('a site with only a name and a site', () => {
+  const logger = { error() {}, warn() {}, info() {} } as unknown as AstroIntegrationLogger
+  const setup = (options: Parameters<typeof srdtown>[0]) =>
+    (srdtown(options).hooks['astro:config:setup'] as unknown as (o: unknown) => Promise<void>)({
+      config: { integrations: [], base: '/', outDir: pathToFileURL('/tmp/out/') },
+      updateConfig: () => {},
+      logger
+    }).catch((e: unknown) => e)
+  const site = { name: 'Lantern Hollow', site: 'https://lantern.example' }
+
+  test('is enough when no /api/info.json is served', async () => {
+    expect(await setup({ game: site, info: false, sitemap: false })).toBeUndefined()
+  })
+
+  test('refuses to serve /api/info.json without the whole config', async () => {
+    const error = await setup({ game: site, sitemap: false })
+    expect((error as BuildRefusal).problems).toEqual([
+      '/api/info.json is made from the whole game config (defineGame): pass it, or info: false'
+    ])
+  })
+})
+
+describe('a urlset for server pages', () => {
+  test('is written in the shape the build sitemap has', async () => {
+    const { urlsetXml } = await import('../src/urlset')
+    expect(
+      urlsetXml([
+        'https://lantern.example/app/a&b',
+        { url: 'https://lantern.example/app/c', lastmod: '2026-01-02' }
+      ])
+    ).toBe(
+      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">' +
+        '<url><loc>https://lantern.example/app/a&amp;b</loc></url>' +
+        '<url><loc>https://lantern.example/app/c</loc><lastmod>2026-01-02</lastmod></url></urlset>'
+    )
+  })
+})
+
+describe('refusals with a site that answers its own on-demand paths', () => {
+  test('the answer stands for the routes, and never sees an empty path', () => {
+    const seen: string[] = []
+    const answers = (path: string): boolean => {
+      seen.push(path)
+      return path.startsWith('/app/sheet')
+    }
+    const pages = [
+      page('/', '<a href="/app/sheet/">a</a><a href="/app/nope/">b</a><a href="/">c</a>')
+    ]
+    const all = facts(['/index.html'], { onDemand: [/^\/.*$/], served: [/^\/sitemap-0\.xml$/] })
+    expect(refusals(pages, all, { home: false, deadLinks: { onDemand: answers } })).toEqual([
+      'dead link: / → /app/nope/'
+    ])
+    expect(seen).not.toContain('')
+    expect(refusals(pages, all, { home: false })).toEqual([])
   })
 })

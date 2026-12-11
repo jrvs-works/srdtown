@@ -32,6 +32,12 @@
         "default": "./dist/head.js"
       }
     },
+    "./urlset": {
+      "import": {
+        "types": "./dist/urlset.d.ts",
+        "default": "./dist/urlset.js"
+      }
+    },
     "./Head.astro": "./astro/Head.astro"
   },
   "scripts": {
