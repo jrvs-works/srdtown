@@ -1,7 +1,7 @@
 {
   "name": "@srdtown/bot",
   "description": "The Discord bot plumbing every SRD site repeats, on @randsum/discord: component ids, the command list, dice, sample replies and term lookup",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "type": "module",
   "license": "MIT",
   "repository": {

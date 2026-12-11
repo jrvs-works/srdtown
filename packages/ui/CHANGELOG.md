@@ -1,5 +1,18 @@
 # @srdtown/ui
 
+## 0.25.0
+
+### Minor Changes
+
+- [#82](https://github.com/jrvs-works/srdtown/pull/82) [`18e88d6`](https://github.com/jrvs-works/srdtown/commit/18e88d65f1305db98d0d0b41a1d25417a4debcb7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-install-prompt` takes `native`, which keeps the site's own button (its child) as the control, and exports `holdInstallOffer(event)` for a site that catches `beforeinstallprompt` itself before the module loads.
+
+- [#87](https://github.com/jrvs-works/srdtown/pull/87) [`0a8aea8`](https://github.com/jrvs-works/srdtown/commit/0a8aea8059daa73e727dc7dbdb523eb7c414a389) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-search own` drives a field and result rows the site draws itself (combobox ARIA, arrow keys, Enter fires `st-option` and clicks the row). Enter that picks nothing, with something typed, now fires `st-submit` with the query (cancel it to keep the key); before, it did nothing. ArrowUp with nothing highlighted goes to the last suggestion (it went to the second-to-last). `st-state` with an empty `heading` draws none, for a site that titles the state itself, and draws no actions row without actions.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.25.0
+
 ## 0.24.0
 
 ### Minor Changes
