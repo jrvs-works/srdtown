@@ -10,7 +10,8 @@
 // (as `@srdtown/worker/backup`'s), whose message the player reads. Anything
 // else it throws is a fault: the player reads `failed`, and the element fires
 // `st-import-error` with the error, for the site's error reports. The status
-// line is always there (empty until an import), so a screen reader hears it.
+// line is always there, so a screen reader hears it: empty and out of the
+// layout until the first import.
 //
 // Export all shows only while `count` is above zero. A site that keeps its
 // own buttons puts them in the `import` and `export` slots (a <button>, or an
@@ -163,7 +164,11 @@ export class StBackupTools extends StElement {
           @click=${() => emit(this, 'st-export', null)}
         >Export all</button></slot>
         <input type="file" accept="application/json,.json" @change=${this.#picked} />
-      </span><span part=${this.said?.bad === true ? 'status bad' : 'status'} role="status">${this.said?.text ?? ''}</span>`
+      </span><span
+        part=${this.said?.bad === true ? 'status bad' : 'status'}
+        class=${this.said === undefined ? 'visually-hidden' : ''}
+        role="status"
+      >${this.said?.text ?? ''}</span>`
   }
 }
 
