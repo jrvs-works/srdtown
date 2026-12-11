@@ -23,6 +23,9 @@ import type { SearchResult, StSearchEvent, StSelectEvent } from './search'
 import type { NoteTone } from './note'
 import type { StInstallEvent } from './install-prompt'
 import type { StampVariant } from './jrvs-works-stamp'
+import type { StThemeEvent, ThemeChoice } from './theme-toggle'
+import type { DiscordReplySample } from './discord-reply'
+import type { BackupImporter, StImportErrorEvent } from './backup-tools'
 
 /** What every element takes: the attributes any HTML element does. */
 type Base = HTMLAttributes<HTMLElement>
@@ -83,10 +86,15 @@ declare module 'svelte/elements' {
       readonly 'onst-change'?: (event: StTabsChangeEvent) => void
     }
     'st-tab-list': Base & { readonly label?: string }
+    'st-tab': Base & { readonly selected?: boolean }
     'st-tab-panel': Base & { readonly label?: string; readonly selected?: boolean }
     'st-segmented': Base & {
       readonly options?: readonly SegmentedOption[]
       readonly value?: string
+      readonly multiple?: boolean
+      readonly values?: readonly string[]
+      readonly fill?: boolean
+      readonly wrap?: boolean
       readonly label?: string
       readonly name?: string
       readonly disabled?: boolean
@@ -154,7 +162,35 @@ declare module 'svelte/elements' {
       readonly 'onst-select'?: (event: StSelectEvent) => void
     }
     'st-prose': Base
-    'st-note': Base & { readonly tone?: NoteTone; readonly heading?: string }
+    'st-theme-toggle': Base & {
+      readonly 'storage-key'?: string
+      readonly fallback?: ThemeChoice
+      readonly 'light-color'?: string
+      readonly 'dark-color'?: string
+      readonly 'onst-theme'?: (event: StThemeEvent) => void
+    }
+    'st-discord-reply': Base & {
+      readonly reply?: DiscordReplySample
+      readonly label?: string
+      readonly author?: string
+      readonly avatar?: string
+      readonly tag?: string
+    }
+    'st-backup-tools': Base & {
+      readonly noun?: string
+      readonly count?: number
+      readonly large?: boolean
+      readonly failed?: string
+      readonly importer?: BackupImporter
+      readonly 'onst-export'?: (event: CustomEvent<null>) => void
+      readonly 'onst-import-error'?: (event: StImportErrorEvent) => void
+    }
+    'st-note': Base & {
+      readonly tone?: NoteTone
+      readonly heading?: string
+      readonly inline?: boolean
+      readonly href?: string
+    }
     'st-account-menu': Base & {
       readonly name?: string
       readonly avatar?: string

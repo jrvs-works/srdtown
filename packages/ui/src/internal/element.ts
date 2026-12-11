@@ -94,3 +94,15 @@ export function hasDefaultContent(host: HTMLElement): boolean {
 export function hasSlotted(host: HTMLElement, name: string): boolean {
   return [...host.children].some(child => child.getAttribute('slot') === name)
 }
+
+let count = 0
+
+/** An id no other element on the page has: `prefix-N`. */
+export function nextId(prefix: string): string {
+  let id: string
+  do {
+    count += 1
+    id = `${prefix}-${count}`
+  } while (typeof document !== 'undefined' && document.getElementById(id) !== null)
+  return id
+}

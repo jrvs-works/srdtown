@@ -1,6 +1,12 @@
 // <st-segmented>: pick one of a few options laid out in a row, such as a view
 // (list or cards) or a sort. A radio group: arrow keys move and pick. Fires
 // `change`, and takes part in a form under its `name`.
+//
+// With `multiple` it picks any number of them instead (a filter's chips): a
+// group of pressed buttons, each in the tab order, each press turning one on
+// or off. `values` holds the picks, and a form gets one entry per pick.
+// Style a chosen option through `::part(option checked)` (one) or
+// `::part(option pressed)` (multiple).
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -21,7 +27,7 @@ export class StSegmented extends StElement {
       :host {
         display: inline-flex;
       }
-      [role='radiogroup'] {
+      [part='group'] {
         display: inline-flex;
         padding: 3px;
         gap: 2px;
@@ -39,6 +45,30 @@ export class StSegmented extends StElement {
         font: 600 var(--_text-sm) / 1.2 var(--_font-body);
         cursor: pointer;
       }
+      :host([fill]) {
+        display: flex;
+      }
+      :host([fill]) [part='group'] {
+        display: flex;
+        inline-size: 100%;
+      }
+      :host([fill]) [part~='option'] {
+        flex: 1 1 0;
+      }
+      :host([wrap]) [part='group'] {
+        flex-wrap: wrap;
+      }
+      [aria-pressed] {
+        min-block-size: calc(var(--_tap) - 8px);
+        padding: 0 var(--_space-3);
+        border: 0;
+        border-radius: calc(var(--_radius) - 2px);
+        background: none;
+        color: var(--_ink-muted);
+        font: 600 var(--_text-sm) / 1.2 var(--_font-body);
+        cursor: pointer;
+      }
+      [aria-pressed='true'],
       [role='radio'][aria-checked='true'] {
         background: var(--_raised);
         color: var(--_ink);
@@ -50,6 +80,10 @@ export class StSegmented extends StElement {
   static override properties: PropertyDeclarations = {
     options: { type: Array },
     value: { type: String, reflect: true },
+    multiple: { type: Boolean, reflect: true },
+    values: { type: Array },
+    fill: { type: Boolean, reflect: true },
+    wrap: { type: Boolean, reflect: true },
     label: { type: String },
     name: { type: String, reflect: true },
     disabled: { type: Boolean, reflect: true },
@@ -60,6 +94,14 @@ export class StSegmented extends StElement {
   declare options: readonly SegmentedOption[]
   /** The chosen option's value. Defaults to the first option. */
   declare value: string | undefined
+  /** Any number of options may be picked, not one: `values` holds them. */
+  declare multiple: boolean
+  /** With `multiple`, the picked options' values, in the options' order. As an attribute, JSON. */
+  declare values: readonly string[]
+  /** The options share the row's width. */
+  declare fill: boolean
+  /** The options wrap onto more lines, for a row of many. */
+  declare wrap: boolean
   /** The group's accessible name. */
   declare label: string | undefined
   declare name: string | undefined
@@ -72,6 +114,10 @@ export class StSegmented extends StElement {
   constructor() {
     super()
     this.options = []
+    this.multiple = false
+    this.values = []
+    this.fill = false
+    this.wrap = false
     this.disabled = false
     this.formDisabled = false
     this.#internals =
@@ -87,30 +133,52 @@ export class StSegmented extends StElement {
     return this.value ?? this.#options[0]?.value
   }
 
-  #initial: string | undefined
-  #captured = false
+  /** The picks of a `multiple` group, or none while a wrapper has cleared them. */
+  get #picked(): readonly string[] {
+    return this.values ?? []
+  }
 
-  override connectedCallback(): void {
-    super.connectedCallback()
-    if (this.#captured) return
-    this.#captured = true
+  #initial: string | undefined
+  #initialValues: readonly string[] = []
+
+  /** What a form reset goes back to: the value (or picks) at the first render, after a wrapper has set them. */
+  protected override firstUpdated(): void {
     this.#initial = this.value
+    this.#initialValues = this.#picked
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     if (
       changed.has('value') ||
+      changed.has('values') ||
+      changed.has('multiple') ||
+      changed.has('name') ||
       changed.has('options') ||
       changed.has('disabled') ||
       changed.has('formDisabled')
     ) {
-      this.#internals?.setFormValue(this.#off ? null : (this.#current ?? null))
+      this.#internals?.setFormValue(this.#formValue())
     }
   }
 
-  /** Called by the form when it resets: back to the first value. */
+  /** What the form submits: the one value, or one entry per pick under `name`. */
+  #formValue(): string | FormData | null {
+    if (this.#off) return null
+    if (!this.multiple) return this.#current ?? null
+    // Unnamed, it submits nothing, as an unnamed control does.
+    const name = this.name
+    if (name === undefined) return null
+    const data = new FormData()
+    for (const option of this.#options) {
+      if (this.#picked.includes(option.value)) data.append(name, option.value)
+    }
+    return data
+  }
+
+  /** Called by the form when it resets: back to the first value (or picks). */
   formResetCallback(): void {
     this.value = this.#initial
+    this.values = this.#initialValues
   }
 
   /** Called when a fieldset around it is disabled or enabled; the element's own `disabled` is left alone. */
@@ -123,8 +191,12 @@ export class StSegmented extends StElement {
     return this.disabled || this.formDisabled
   }
 
-  /** Picks `value` and fires `change`, as a press does. */
+  /** Picks `value` and fires `change`, as a press does. With `multiple`, turns it on or off. */
   choose(value: string): void {
+    if (this.multiple) {
+      this.#toggle(value)
+      return
+    }
     if (
       this.#off ||
       value === this.#current ||
@@ -135,7 +207,21 @@ export class StSegmented extends StElement {
     this.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
+  #toggle(value: string): void {
+    if (this.#off || !this.#options.some(option => option.value === value)) return
+    const on = !this.#picked.includes(value)
+    const known = this.#options.map(option => option.value)
+    // In the options' order; a pick that matches no option (yet) is kept, after them.
+    this.values = [
+      ...known.filter(v => (v === value ? on : this.#picked.includes(v))),
+      ...this.#picked.filter(v => !known.includes(v))
+    ]
+    this.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
   #key(event: KeyboardEvent): void {
+    // A group of pressed buttons moves with Tab, as buttons do; only a radio group takes the arrows.
+    if (this.multiple) return
     const options = this.#options
     const index = options.findIndex(option => option.value === this.#current)
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
@@ -150,6 +236,19 @@ export class StSegmented extends StElement {
   }
 
   protected override render(): TemplateResult {
+    if (this.multiple)
+      return html`<div role="group" part="group" aria-label=${this.label ?? 'Options'}>
+        ${this.#options.map(
+          option =>
+            html`<button
+              type="button"
+              part=${this.#picked.includes(option.value) ? 'option pressed' : 'option'}
+              aria-pressed=${this.#picked.includes(option.value) ? 'true' : 'false'}
+              ?disabled=${this.#off}
+              @click=${() => this.#toggle(option.value)}
+            >${option.label}</button>`
+        )}
+      </div>`
     const current = this.#current
     // One option is always in the tab order, even when `value` matches none.
     const reachable = this.#options.some(option => option.value === current)
@@ -161,7 +260,7 @@ export class StSegmented extends StElement {
           html`<button
             type="button"
             role="radio"
-            part="option"
+            part=${option.value === current ? 'option checked' : 'option'}
             aria-checked=${option.value === current ? 'true' : 'false'}
             tabindex=${option.value === reachable ? 0 : -1}
             ?disabled=${this.#off}

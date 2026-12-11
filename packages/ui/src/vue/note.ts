@@ -7,9 +7,13 @@ import '../note'
 export type NoteProps = {
   readonly tone?: NoteTone
   readonly heading?: string
+  readonly inline?: boolean
+  readonly href?: string
 }
 
 export const Note: VueWrapper<NoteProps> = wrapVue<NoteProps>('StNote', 'st-note', [
   'tone',
-  'heading'
+  'heading',
+  'inline',
+  'href'
 ])

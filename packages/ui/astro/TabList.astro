@@ -1,7 +1,8 @@
 ---
 // <st-tab-list> for Astro: where the tab row of the <st-tabs> around it draws.
-// It draws in the browser, once its tabs have found their panels. Props are
-// its properties.
+// Drawn from the panels' labels, it draws in the browser, once its tabs have
+// found their panels; with <st-tab>s inside it, it is server-rendered with
+// them. Props are its properties.
 import { renderElement } from '../dist/ssr.js'
 
 interface Props {
@@ -12,7 +13,9 @@ interface Props {
 }
 
 const { class: className, ...properties } = Astro.props
-const html = await renderElement('st-tab-list', { ...properties, class: className }, '')
+const inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
+const written = /<st-tab[\s>]/.test(String(inner))
+const html = await renderElement('st-tab-list', { ...properties, written, class: className }, inner)
 ---
 
 <Fragment set:html={html} />

@@ -9,6 +9,8 @@ export type { NoteTone } from '../note'
 export interface NoteProps {
   readonly tone?: NoteTone
   readonly heading?: string
+  readonly inline?: boolean
+  readonly href?: string
 }
 
 export const Note: Wrapper<NoteProps> = wrap<NoteProps>('st-note')

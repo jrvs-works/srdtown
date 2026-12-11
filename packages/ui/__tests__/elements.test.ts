@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import type { LitElement } from 'lit'
 import '../src/account-menu'
+import type { StBackupTools } from '../src/backup-tools'
+import '../src/backup-tools'
+import type { StDiscordReply } from '../src/discord-reply'
+import '../src/discord-reply'
+import type { StThemeToggle } from '../src/theme-toggle'
+import { themeHeadScript } from '../src/theme-toggle'
+import '../src/theme-toggle'
+import '../src/tab'
 import '../src/box'
 import '../src/button'
 import '../src/citation'
@@ -305,6 +313,251 @@ describe('controls', () => {
       .querySelector('[role="radiogroup"]')
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     expect(segmented.value).toBe('list')
+  })
+})
+
+describe('kit additions', () => {
+  test('st-segmented multiple presses any number of options and submits each', async () => {
+    const form = document.createElement('form')
+    form.innerHTML = `<st-segmented multiple name="kind" label="Kinds" values='["b"]' options='[{"value":"a","label":"A"},{"value":"b","label":"B"},{"value":"c","label":"C"}]'></st-segmented>`
+    document.body.append(form)
+    const segmented = form.firstElementChild as StSegmented
+    await segmented.updateComplete
+    const group = shadow(segmented).querySelector('[role="group"]')
+    expect(group?.getAttribute('aria-label')).toBe('Kinds')
+    const options = shadow(segmented).querySelectorAll<HTMLButtonElement>('[aria-pressed]')
+    expect([...options].map(option => option.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false'
+    ])
+    let changes = 0
+    segmented.addEventListener('change', () => {
+      changes += 1
+    })
+    options[2]?.click()
+    options[0]?.click()
+    expect(segmented.values).toEqual(['a', 'b', 'c'])
+    options[1]?.click()
+    expect(segmented.values).toEqual(['a', 'c'])
+    expect(changes).toBe(3)
+    await segmented.updateComplete
+    expect(shadow(segmented).querySelectorAll('[part~="pressed"]').length).toBe(2)
+  })
+
+  test('written st-tabs and their panels name each other by id', async () => {
+    const tabs = await mount<StTabs>(
+      '<st-tabs><st-tab-list label="View"><st-tab>One</st-tab><st-tab id="second">Two <b>3</b></st-tab></st-tab-list><st-tab-panel label="One" selected>1</st-tab-panel><st-tab-panel id="p2" label="Two">2</st-tab-panel></st-tabs>'
+    )
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tabs.updateComplete
+    const written = [...tabs.querySelectorAll<LitElement>('st-tab')]
+    const panels = [...tabs.querySelectorAll('st-tab-panel')]
+    await Promise.all(written.map(tab => tab.updateComplete))
+    expect(written.map(tab => tab.getAttribute('role'))).toEqual(['tab', 'tab'])
+    expect(written[1]?.getAttribute('aria-controls')).toBe('p2')
+    expect(panels[1]?.getAttribute('aria-labelledby')).toBe('second')
+    expect(panels[1]?.hasAttribute('aria-label')).toBe(false)
+    expect(panels[0]?.getAttribute('aria-labelledby')).toBe(written[0]?.id)
+    expect(written[0]?.getAttribute('aria-controls')).toBe(panels[0]?.id)
+    expect(written.map(tab => tab.getAttribute('aria-selected'))).toEqual(['true', 'false'])
+    expect(shadow(tabs).querySelector('[role="tablist"]')).toBeNull()
+    const list = tabs.querySelector('st-tab-list') as LitElement
+    await list.updateComplete
+    expect(shadow(list).querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('View')
+    const changed = nextEvent<CustomEvent<{ index: number }>>(tabs, 'st-change')
+    written[1]?.click()
+    expect((await changed).detail.index).toBe(1)
+    await tabs.updateComplete
+    expect(panels[1]?.hasAttribute('selected')).toBe(true)
+    await written[1]?.updateComplete
+    expect(written[1]?.getAttribute('aria-selected')).toBe('true')
+    expect(written[1]?.tabIndex).toBe(0)
+    written[1]?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true })
+    )
+    await tabs.updateComplete
+    expect(tabs.selected).toBe(0)
+  })
+
+  test('a panel whose written tab goes names itself again', async () => {
+    const tabs = await mount<StTabs>(
+      '<st-tabs><st-tab-list><st-tab>One</st-tab><st-tab>Two</st-tab></st-tab-list><st-tab-panel label="One" selected>1</st-tab-panel><st-tab-panel label="Two">2</st-tab-panel></st-tabs>'
+    )
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tabs.updateComplete
+    const second = tabs.querySelectorAll('st-tab')[1]
+    second?.remove()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await tabs.updateComplete
+    const panel = tabs.querySelectorAll('st-tab-panel')[1]
+    expect(panel?.hasAttribute('aria-labelledby')).toBe(false)
+    expect(panel?.getAttribute('aria-label')).toBe('Two')
+    expect(second?.hasAttribute('aria-controls')).toBe(false)
+  })
+
+  test('an inline st-note is a line with a tag, linked when given an href', async () => {
+    const note = await mount<LitElement>(
+      '<st-note inline tone="errata" heading="Errata applied" href="/changelog/#e1">Fixed.</st-note>'
+    )
+    const tag = shadow(note).querySelector('[part="tag"]')
+    expect(tag?.localName).toBe('a')
+    expect(tag?.getAttribute('href')).toBe('/changelog/#e1')
+    expect(tag?.textContent).toBe('Errata applied')
+    expect(shadow(note).querySelector('aside')).toBeNull()
+  })
+
+  test('st-theme-toggle cycles light, dark and system, and keeps the choice', async () => {
+    localStorage.clear()
+    document.head.innerHTML =
+      '<meta name="color-scheme" content="light" /><meta name="theme-color" content="#000" />'
+    const toggle = await mount<StThemeToggle>(
+      '<st-theme-toggle storage-key="t" fallback="light" light-color="#111111" dark-color="#222222"></st-theme-toggle>'
+    )
+    await toggle.updateComplete
+    const button = () => shadow(toggle).querySelector('button') as HTMLButtonElement
+    expect(button().getAttribute('aria-label')).toBe('Theme: Light. Switch to Dark')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    const changed = nextEvent<CustomEvent<{ choice: string; theme: string }>>(toggle, 'st-theme')
+    button().click()
+    expect((await changed).detail).toEqual({ choice: 'dark', theme: 'dark' })
+    expect(localStorage.getItem('t')).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe(
+      'dark'
+    )
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      '#222222'
+    )
+    button().click()
+    expect(localStorage.getItem('t')).toBe('system')
+    button().click()
+    expect(localStorage.getItem('t')).toBe('light')
+    await toggle.updateComplete
+    expect(button().getAttribute('title')).toBe('Theme: Light')
+    document.head.innerHTML = ''
+  })
+
+  test('themeHeadScript sets the theme the toggle would', () => {
+    localStorage.setItem('k', 'dark')
+    delete document.documentElement.dataset.theme
+    document.head.innerHTML = '<meta name="theme-color" content="#000" />'
+    const script = themeHeadScript({
+      storageKey: 'k',
+      fallback: 'light',
+      lightColor: '#111111',
+      darkColor: '</script>'
+    })
+    expect(script).not.toContain('</script>')
+    new Function(script)()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      '</script>'
+    )
+    localStorage.removeItem('k')
+    new Function(themeHeadScript({ storageKey: 'k', fallback: 'light' }))()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    document.head.innerHTML = ''
+  })
+
+  test('st-discord-reply draws the command, the card and its markdown as one image', async () => {
+    const reply = await mount<StDiscordReply>(
+      '<st-discord-reply author="Bot" label="A roll"></st-discord-reply>'
+    )
+    reply.reply = {
+      command: '/game roll',
+      accent: 0xe8c26a,
+      blocks: [
+        { kind: 'text', content: '## Hit\n-# Rowan\n\n**17** and `9` [rules](https://x)' },
+        { kind: 'separator' },
+        { kind: 'section', content: ['a', 'b'], thumbnail: '/t.png' },
+        {
+          kind: 'buttons',
+          buttons: [
+            { label: 'Again', primary: true },
+            { label: 'Open', link: true }
+          ]
+        },
+        { kind: 'select', placeholder: 'Pick' }
+      ]
+    }
+    await reply.updateComplete
+    const root = shadow(reply)
+    const figure = root.querySelector('figure')
+    expect(figure?.getAttribute('role')).toBe('img')
+    expect(figure?.getAttribute('aria-label')).toBe('A roll')
+    expect(root.querySelector('[part="slash"]')?.textContent).toBe('/game roll')
+    expect(root.querySelector('[part~="heading"]')?.textContent).toBe('Hit')
+    expect(root.querySelector('[part~="small"]')?.textContent).toBe('Rowan')
+    expect(root.querySelectorAll('[part~="line"]').length).toBe(6)
+    expect(root.querySelector('strong')?.textContent).toBe('17')
+    expect(root.querySelector('[part="code"]')?.textContent).toBe('9')
+    expect(root.querySelector('[part="link"]')?.textContent).toBe('rules')
+    expect(root.querySelectorAll('[part="section-text"] [part="text"]').length).toBe(2)
+    expect(root.querySelector('[part~="primary"]')?.textContent).toBe('Again')
+    expect(root.querySelector('[part="select"]')?.textContent).toBe('Pick')
+    reply.reply = {
+      command: '/x',
+      accent: 0xe8c26a,
+      blocks: [{ kind: 'text', content: 'Total: 2 * 3 * 4' }]
+    }
+    await reply.updateComplete
+    expect(root.querySelector('em')).toBeNull()
+    reply.reply = {
+      command: '/x',
+      accent: 0xe8c26a,
+      blocks: [{ kind: 'text', content: '# Big\n~~1~~ **6 *and* 5**\n```\nA | B\n```' }]
+    }
+    await reply.updateComplete
+    expect(root.querySelector('[part~="h1"]')?.textContent).toBe('Big')
+    expect(root.querySelector('s')?.textContent).toBe('1')
+    expect(root.querySelector('strong em')?.textContent).toBe('and')
+    expect(root.querySelector('[part="pre"]')?.textContent).toBe('A | B')
+    expect(
+      (root.querySelector('[part="card"]') as HTMLElement).style.getPropertyValue('--_dc-accent')
+    ).toBe('#e8c26a')
+  })
+
+  test('st-backup-tools imports a file, says what happened, and exports', async () => {
+    const tools = await mount<StBackupTools>(
+      '<st-backup-tools noun="characters" count="0"></st-backup-tools>'
+    )
+    expect(shadow(tools).querySelector('[part="export"]')).toBeNull()
+    tools.count = 2
+    await tools.updateComplete
+    const exported = nextEvent(tools, 'st-export')
+    shadow(tools).querySelector<HTMLButtonElement>('[part="export"]')?.click()
+    await exported
+    const input = shadow(tools).querySelector('input') as HTMLInputElement
+    const choose = async (body: string): Promise<void> => {
+      Object.defineProperty(input, 'files', {
+        configurable: true,
+        value: [new File([body], 'a.json', { type: 'application/json' })]
+      })
+      input.dispatchEvent(new Event('change'))
+      await new Promise(resolve => setTimeout(resolve, 10))
+      await tools.updateComplete
+    }
+    tools.importer = text => `Added ${JSON.parse(text).length}.`
+    await choose('[1,2]')
+    expect(shadow(tools).querySelector('[role="status"]')?.textContent).toBe('Added 2.')
+    tools.importer = () => {
+      throw Object.assign(new Error('Not a backup.'), { name: 'ImportError' })
+    }
+    await choose('{}')
+    expect(shadow(tools).querySelector('[part~="bad"]')?.textContent).toBe('Not a backup.')
+    const faults: unknown[] = []
+    tools.addEventListener('st-import-error', event =>
+      faults.push((event as CustomEvent).detail.error)
+    )
+    tools.importer = () => {
+      throw new TypeError('boom')
+    }
+    await choose('{}')
+    expect(shadow(tools).querySelector('[part~="bad"]')?.textContent).toBe(
+      'This file could not be imported.'
+    )
+    expect(faults.length).toBe(1)
   })
 })
 

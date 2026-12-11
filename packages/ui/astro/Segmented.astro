@@ -7,6 +7,10 @@ import type { SegmentedOption } from '../dist/segmented.js'
 interface Props {
   readonly options?: readonly SegmentedOption[] | undefined
   readonly value?: string | undefined
+  readonly multiple?: boolean | undefined
+  readonly values?: readonly string[] | undefined
+  readonly fill?: boolean | undefined
+  readonly wrap?: boolean | undefined
   readonly label?: string | undefined
   readonly name?: string | undefined
   readonly disabled?: boolean | undefined

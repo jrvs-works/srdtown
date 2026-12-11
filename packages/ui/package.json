@@ -25,6 +25,12 @@
         "default": "./dist/account-menu.js"
       }
     },
+    "./backup-tools": {
+      "import": {
+        "types": "./dist/backup-tools.d.ts",
+        "default": "./dist/backup-tools.js"
+      }
+    },
     "./box": {
       "import": {
         "types": "./dist/box.d.ts",
@@ -59,6 +65,12 @@
       "import": {
         "types": "./dist/dialog.d.ts",
         "default": "./dist/dialog.js"
+      }
+    },
+    "./discord-reply": {
+      "import": {
+        "types": "./dist/discord-reply.d.ts",
+        "default": "./dist/discord-reply.js"
       }
     },
     "./entity-card": {
@@ -133,6 +145,12 @@
         "default": "./dist/react/account-menu.js"
       }
     },
+    "./react/backup-tools": {
+      "import": {
+        "types": "./dist/react/backup-tools.d.ts",
+        "default": "./dist/react/backup-tools.js"
+      }
+    },
     "./react/box": {
       "import": {
         "types": "./dist/react/box.d.ts",
@@ -167,6 +185,12 @@
       "import": {
         "types": "./dist/react/dialog.d.ts",
         "default": "./dist/react/dialog.js"
+      }
+    },
+    "./react/discord-reply": {
+      "import": {
+        "types": "./dist/react/discord-reply.d.ts",
+        "default": "./dist/react/discord-reply.js"
       }
     },
     "./react/entity-card": {
@@ -271,6 +295,12 @@
         "default": "./dist/react/switch.js"
       }
     },
+    "./react/tab": {
+      "import": {
+        "types": "./dist/react/tab.d.ts",
+        "default": "./dist/react/tab.js"
+      }
+    },
     "./react/tab-list": {
       "import": {
         "types": "./dist/react/tab-list.d.ts",
@@ -287,6 +317,12 @@
       "import": {
         "types": "./dist/react/tabs.d.ts",
         "default": "./dist/react/tabs.js"
+      }
+    },
+    "./react/theme-toggle": {
+      "import": {
+        "types": "./dist/react/theme-toggle.d.ts",
+        "default": "./dist/react/theme-toggle.js"
       }
     },
     "./react/toaster": {
@@ -349,6 +385,12 @@
         "default": "./dist/switch.js"
       }
     },
+    "./tab": {
+      "import": {
+        "types": "./dist/tab.d.ts",
+        "default": "./dist/tab.js"
+      }
+    },
     "./tab-list": {
       "import": {
         "types": "./dist/tab-list.d.ts",
@@ -367,6 +409,12 @@
         "default": "./dist/tabs.js"
       }
     },
+    "./theme-toggle": {
+      "import": {
+        "types": "./dist/theme-toggle.d.ts",
+        "default": "./dist/theme-toggle.js"
+      }
+    },
     "./toaster": {
       "import": {
         "types": "./dist/toaster.d.ts",
@@ -383,6 +431,12 @@
       "import": {
         "types": "./dist/vue/account-menu.d.ts",
         "default": "./dist/vue/account-menu.js"
+      }
+    },
+    "./vue/backup-tools": {
+      "import": {
+        "types": "./dist/vue/backup-tools.d.ts",
+        "default": "./dist/vue/backup-tools.js"
       }
     },
     "./vue/box": {
@@ -419,6 +473,12 @@
       "import": {
         "types": "./dist/vue/dialog.d.ts",
         "default": "./dist/vue/dialog.js"
+      }
+    },
+    "./vue/discord-reply": {
+      "import": {
+        "types": "./dist/vue/discord-reply.d.ts",
+        "default": "./dist/vue/discord-reply.js"
       }
     },
     "./vue/entity-card": {
@@ -523,6 +583,12 @@
         "default": "./dist/vue/switch.js"
       }
     },
+    "./vue/tab": {
+      "import": {
+        "types": "./dist/vue/tab.d.ts",
+        "default": "./dist/vue/tab.js"
+      }
+    },
     "./vue/tab-list": {
       "import": {
         "types": "./dist/vue/tab-list.d.ts",
@@ -539,6 +605,12 @@
       "import": {
         "types": "./dist/vue/tabs.d.ts",
         "default": "./dist/vue/tabs.js"
+      }
+    },
+    "./vue/theme-toggle": {
+      "import": {
+        "types": "./dist/vue/theme-toggle.d.ts",
+        "default": "./dist/vue/theme-toggle.js"
       }
     },
     "./vue/toaster": {
@@ -582,6 +654,10 @@
     "./astro/offline-banner": "./astro/OfflineBanner.astro",
     "./astro/footer": "./astro/Footer.astro",
     "./astro/jrvs-works-stamp": "./astro/JrvsWorksStamp.astro",
+    "./astro/tab": "./astro/Tab.astro",
+    "./astro/theme-toggle": "./astro/ThemeToggle.astro",
+    "./astro/discord-reply": "./astro/DiscordReply.astro",
+    "./astro/backup-tools": "./astro/BackupTools.astro",
     "./themes/sage.css": "./themes/sage.css",
     "./prose.css": "./css/prose.css",
     "./button.css": "./css/button.css",

@@ -60,4 +60,30 @@ describe('server rendering', () => {
     expect(out).toContain('<dt part="stat-label"><!--lit-part-->HP<!--/lit-part--></dt>')
     expect(out).toContain('<p>More</p>')
   })
+
+  test('a tab list renders on the server, with written tabs as a tab row', async () => {
+    const drawn = await renderElement('st-tab-list', { label: 'View' })
+    expect(drawn).not.toContain('role="tablist"')
+    const tab = await renderElement(
+      'st-tab',
+      { selected: true, role: 'tab', ariaSelected: 'true', tabindex: 0 },
+      'One'
+    )
+    expect(tab).toMatch(/<st-tab[^>]*role="tab"[^>]*aria-selected="true"/)
+    const written = await renderElement('st-tab-list', { label: 'View', written: true }, tab)
+    expect(written).toContain('role="tablist"')
+    expect(written).toContain('<slot>')
+  })
+
+  test('the new elements render on the server', async () => {
+    const reply = await renderElement('st-discord-reply', {
+      author: 'Bot',
+      reply: { command: '/x', accent: 1, blocks: [{ kind: 'text', content: '**hi**' }] }
+    })
+    expect(reply).toContain('<strong>')
+    const toggle = await renderElement('st-theme-toggle', {})
+    expect(toggle).toContain('aria-hidden="true"')
+    const tools = await renderElement('st-backup-tools', { noun: 'characters', count: 1 })
+    expect(tools).toContain('Export all')
+  })
 })
