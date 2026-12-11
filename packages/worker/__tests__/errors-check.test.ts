@@ -76,8 +76,73 @@ describe('cspProblems', () => {
 
   test('Web Analytics can be left out', () => {
     const headers = "Content-Security-Policy: connect-src 'self'"
-    expect(cspProblems('public/_headers', headers)).toHaveLength(2)
+    // script-src is unrestricted, so only connect-src's missing beacon origin is a problem.
+    expect(cspProblems('public/_headers', headers)).toEqual([
+      'public/_headers: CSP connect-src does not allow https://cloudflareinsights.com, so Web Analytics records nothing'
+    ])
     expect(cspProblems('public/_headers', headers, { webAnalytics: false })).toEqual([])
+  })
+
+  test('a policy that restricts only frame-ancestors leaves the other in charge', () => {
+    const headers = `${GOOD}\n/activity/*\n  Content-Security-Policy: frame-ancestors https://discord.com`
+    expect(cspProblems('public/_headers', headers)).toEqual([])
+  })
+
+  test('a path whose only policy leaves connect-src out, with no /* policy over it, is unguarded', () => {
+    const headers = [
+      '/app/*',
+      "  Content-Security-Policy: connect-src 'self' https://cloudflareinsights.com",
+      '/activity/*',
+      '  Content-Security-Policy: frame-ancestors https://discord.com'
+    ].join('\n')
+    expect(cspProblems('_headers', headers)).toEqual([
+      '_headers: /activity/* gets no Content-Security-Policy with a connect-src: error reports there are unguarded'
+    ])
+  })
+
+  test('a /* policy covers a narrower path, unless the path detaches it', () => {
+    const base = [
+      '/*',
+      "  Content-Security-Policy: connect-src 'self' https://cloudflareinsights.com",
+      '/activity/*'
+    ]
+    const frame = '  Content-Security-Policy: frame-ancestors https://discord.com'
+    expect(cspProblems('_headers', [...base, frame].join('\n'))).toEqual([])
+    expect(
+      cspProblems('_headers', [...base, '  ! Content-Security-Policy', frame].join('\r\n'))
+    ).toHaveLength(1)
+  })
+
+  test('a block that detaches the /* policy must guard reports itself', () => {
+    const good = [
+      '/*',
+      "  Content-Security-Policy: connect-src 'self' https://cloudflareinsights.com"
+    ]
+    const own = "  Content-Security-Policy: connect-src 'self' https://cloudflareinsights.com"
+    expect(
+      cspProblems('_headers', [...good, '/app/*', '  ! Content-Security-Policy', own].join('\n'))
+    ).toEqual([])
+    expect(
+      cspProblems('_headers', [...good, '/embed/*', '  ! Content-Security-Policy'].join('\n'))
+    ).toEqual([
+      '_headers: /embed/* gets no Content-Security-Policy with a connect-src (it detaches the /* one): error reports there are unguarded'
+    ])
+  })
+
+  test('a block with no policy of its own is not a CSP block', () => {
+    const headers = [
+      '/index.html',
+      "  Content-Security-Policy: connect-src 'self' https://cloudflareinsights.com",
+      '/assets/*',
+      '  Cache-Control: max-age=31536000'
+    ].join('\n')
+    expect(cspProblems('_headers', headers)).toEqual([])
+  })
+
+  test('comma-joined policies are read apart, and keywords ignore case', () => {
+    const headers =
+      "Content-Security-Policy: connect-src 'SELF' https://x.test/a,b https://cloudflareinsights.com,frame-ancestors https://discord.com"
+    expect(cspProblems('_headers', headers)).toEqual([])
   })
 
   test('a commented-out policy does not count', () => {
