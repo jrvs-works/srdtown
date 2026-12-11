@@ -1,5 +1,16 @@
 # @srdtown/api
 
+## 0.18.0
+
+### Minor Changes
+
+- [#67](https://github.com/jrvs-works/srdtown/pull/67) [`8d5c127`](https://github.com/jrvs-works/srdtown/commit/8d5c12741de6a2f1aee389aa578bfb7a813f1e58) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The dataset API builds in one pass: `datasetManifestWith(input, sha256)`, and `sha256HexSync` from the new `@srdtown/api/node`. `jsonFile` takes `{ indent, newline }` so a site keeps its published bytes, and `jsonResponse` answers an endpoint with it, CORS-open.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.18.0
+
 ## 0.17.0
 
 ### Patch Changes

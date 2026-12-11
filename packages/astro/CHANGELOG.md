@@ -1,5 +1,13 @@
 # @srdtown/astro
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies [[`8d5c127`](https://github.com/jrvs-works/srdtown/commit/8d5c12741de6a2f1aee389aa578bfb7a813f1e58)]:
+  - @srdtown/api@0.18.0
+  - @srdtown/core@0.18.0
+
 ## 0.17.0
 
 ### Patch Changes
