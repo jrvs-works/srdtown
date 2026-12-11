@@ -241,6 +241,7 @@ describe('the dataset API', () => {
     expect(jsonFile({ a: 1 }, { newline: false })).toBe('{\n  "a": 1\n}')
     expect(() => jsonFile({}, { indent: Number.NaN })).toThrow(RangeError)
     expect(() => jsonFile({}, { indent: 11 })).toThrow(RangeError)
+    expect(() => jsonFile(undefined)).toThrow(TypeError)
     const res = jsonResponse({ a: 1 })
     expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8')
     expect(res.headers.get('access-control-allow-origin')).toBe('*')

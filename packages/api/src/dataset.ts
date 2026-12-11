@@ -108,10 +108,23 @@ export async function sha256Hex(text: string): Promise<string> {
 
 /** The manifest at `/api/v<N>/index.json`, hashing on WebCrypto. */
 export async function datasetManifest(input: DatasetManifestInput): Promise<DatasetManifest> {
+  checkCollections(input)
   const hashes = new Map(
     await Promise.all(input.collections.map(async c => [c.data, await sha256Hex(c.data)] as const))
   )
-  return datasetManifestWith(input, data => hashes.get(data) ?? '')
+  return datasetManifestWith(input, data => {
+    const hash = hashes.get(data)
+    if (hash === undefined) throw new Error('A collection was hashed under another key')
+    return hash
+  })
+}
+
+function checkCollections(input: DatasetManifestInput): void {
+  const ids = new Set<string>()
+  for (const c of input.collections) {
+    if (ids.has(c.id)) throw new TypeError(`Collection "${c.id}" is listed twice`)
+    ids.add(c.id)
+  }
 }
 
 /**
@@ -123,11 +136,7 @@ export function datasetManifestWith(
   sha256: (text: string) => string
 ): DatasetManifest {
   const urls = datasetUrls(input.site, input.version, input.edition)
-  const ids = new Set<string>()
-  for (const c of input.collections) {
-    if (ids.has(c.id)) throw new TypeError(`Collection "${c.id}" is listed twice`)
-    ids.add(c.id)
-  }
+  checkCollections(input)
   const licence: DatasetManifest['licence'] = { name: input.licence.name, url: input.licence.url }
   if (input.licence.note !== undefined) licence.note = input.licence.note
   return {
@@ -201,11 +210,17 @@ export function jsonFile(body: unknown, options: JsonFileOptions = {}): string {
   const { indent = 2, newline = true } = options
   if (!Number.isInteger(indent) || indent < 0 || indent > 10)
     throw new RangeError(`JSON indent ${indent}: a whole number from 0 to 10`)
-  const text = indent > 0 ? JSON.stringify(body, null, indent) : JSON.stringify(body)
+  const text: string | undefined =
+    indent > 0 ? JSON.stringify(body, null, indent) : JSON.stringify(body)
+  if (text === undefined) throw new TypeError(`${typeof body} is not JSON`)
   return newline ? `${text}\n` : text
 }
 
-/** A JSON file as a framework's endpoint answers it: {@link jsonFile}, CORS-open. */
+/**
+ * A JSON file as a prerendered endpoint answers it: {@link jsonFile}, CORS-open.
+ * A plain GET body; a route answered at request time wants `infoResponse`'s
+ * method handling and caching.
+ */
 export function jsonResponse(body: unknown, options?: JsonFileOptions): Response {
   return new Response(jsonFile(body, options), {
     headers: {
