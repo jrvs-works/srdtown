@@ -300,7 +300,7 @@ const map = layers.map(layer => ({
     }
     // The first fit asks for every theme's fonts; refit only for fonts that
     // arrive after it has measured.
-    void fit().then(() => document.fonts.addEventListener('loadingdone', refit))
+    void fit().finally(() => document.fonts.addEventListener('loadingdone', refit))
     new ResizeObserver(() => {
       if (specimen.offsetWidth === resized.width) return
       resized.width = specimen.offsetWidth
