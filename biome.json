@@ -7,7 +7,16 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!apps/kith", "!**/dist", "!**/coverage", "!**/*.d.ts", "!**/.bunup-dts-*"]
+    "includes": [
+      "**",
+      "!apps/kith",
+      "!packages/kith/openapi.json",
+      "!packages/kith/src/v1.generated.ts",
+      "!**/dist",
+      "!**/coverage",
+      "!**/*.d.ts",
+      "!**/.bunup-dts-*"
+    ]
   },
   "formatter": {
     "enabled": true,

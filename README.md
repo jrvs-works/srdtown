@@ -15,9 +15,10 @@ SrdTown holds code only: never game text, art or rules. Each site brings its own
 | [`@srdtown/api`](packages/api) | `/api/info.json` and the compat contract, the dataset API files, llms.txt | new |
 | [`@srdtown/worker`](packages/worker) | The server half of a site: Discord sign-in, D1 helpers and a test harness, backups and share links, live tables, error reporting | new |
 | [`@srdtown/astro`](packages/astro) | The Astro integration: `/api/info.json`, llms.txt and dataset files, link previews, the sitemap, redirects, build refusals and page heads | new |
+| [`@srdtown/kith`](packages/kith) | Kith's `/v1` API for other products: its OpenAPI file, the type of every answer, and a typed client | not on npm yet |
 | [`@srdtown/ui`](packages/ui) | The shared UI as Lit web components with React, Vue and Astro wrappers and Svelte types, themed per site through `--st-*` roles; the Sage theme | new |
 
-Planned for Stage 2: `@srdtown/kith`, the Kith table integration.
+`@srdtown/kith` grows in Stage 2 into the whole Kith table integration (the gateway and managed tables).
 
 Every package shares one version, so a site never mixes them.
 
