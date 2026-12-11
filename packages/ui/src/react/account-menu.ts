@@ -13,10 +13,17 @@ export interface AccountMenuProps {
   readonly unavailable?: boolean
   readonly unavailableLabel?: string
   readonly open?: boolean
+  /** A menu of the site's own trigger (slot `trigger`) and `role="menuitem"` rows. */
+  readonly native?: boolean
+  /** The menu's name, in `native`. */
+  readonly label?: string
+  /** The menu opened or closed (`native`). */
+  readonly onStToggle?: (event: CustomEvent<{ readonly open: boolean }>) => void
   /** Before sign-out POSTs; cancel it to sign out yourself and stay on the page. */
   readonly onStSignOut?: (event: CustomEvent<Record<string, never>>) => void
 }
 
 export const AccountMenu: Wrapper<AccountMenuProps> = wrap<AccountMenuProps>('st-account-menu', {
-  onStSignOut: 'st-sign-out'
+  onStSignOut: 'st-sign-out',
+  onStToggle: 'st-toggle'
 })

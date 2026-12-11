@@ -13,6 +13,8 @@ export type AccountMenuProps = {
   readonly unavailable?: boolean
   readonly unavailableLabel?: string
   readonly open?: boolean
+  readonly native?: boolean
+  readonly label?: string
 }
 
 export const AccountMenu: VueWrapper<AccountMenuProps> = wrapVue<AccountMenuProps>(
@@ -27,6 +29,8 @@ export const AccountMenu: VueWrapper<AccountMenuProps> = wrapVue<AccountMenuProp
     'signOutLabel',
     'unavailable',
     'unavailableLabel',
-    'open'
+    'open',
+    'native',
+    'label'
   ]
 )

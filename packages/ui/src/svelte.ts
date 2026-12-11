@@ -210,6 +210,9 @@ declare module 'svelte/elements' {
       readonly unavailable?: boolean
       readonly 'unavailable-label'?: string
       readonly open?: boolean
+      readonly native?: boolean
+      readonly label?: string
+      readonly 'onst-toggle'?: (event: CustomEvent<{ readonly open: boolean }>) => void
       readonly 'onst-sign-out'?: (event: CustomEvent<Record<string, never>>) => void
     }
     'st-install-prompt': Base & {
