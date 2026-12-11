@@ -2,8 +2,9 @@ import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { Env } from "../../env.ts";
 import { sessionFrom } from "../../console/session.ts";
-import { Circle, ErrorBody, Me } from "./schemas.ts";
+import { Agenda, Campaign, CampaignSessions, CampaignSummary, Circle, ErrorBody, Me, Seat, Session } from "./schemas.ts";
 import { circleFor, meFor } from "./me.ts";
+import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
 /**
  * `/api/v1`: Kith's API, one service layer with three doors (the plan:
@@ -24,6 +25,9 @@ const STATUS = { invalid: 400, unauthenticated: 401, forbidden: 403, not_found: 
 export function refuse<C extends Code>(c: Context<V1Env>, code: C, message: string) {
   return c.json({ error: { code, message } }, STATUS[code]);
 }
+
+/** This deployment's own origin, for the links an answer carries (feeds). */
+const origin = (c: Context<V1Env>) => new URL(c.req.url).origin;
 
 /** A refusal a route documents, under its status. */
 const refusal = (description: string) => ({ content: { "application/json": { schema: ErrorBody } }, description });
@@ -48,6 +52,74 @@ const circleRoute = createRoute({
     400: refusal("A malformed id"),
     401: refusal("Not signed in"),
     404: refusal("Not one of your circles"),
+  },
+});
+
+const json = <T extends z.ZodTypeAny>(schema: T, description: string) => ({
+  content: { "application/json": { schema } },
+  description,
+});
+const Id = z.object({ id: z.string().min(1).max(80) });
+
+const agendaRoute = createRoute({
+  method: "get",
+  path: "/me/agenda",
+  summary: "Every session on your calendar for the next six weeks, with your answer",
+  responses: { 200: json(Agenda, "Your agenda"), 401: refusal("Not signed in") },
+});
+
+const campaignsRoute = createRoute({
+  method: "get",
+  path: "/campaigns",
+  summary: "The campaigns you sit at or run",
+  responses: {
+    200: json(z.object({ campaigns: z.array(CampaignSummary) }), "Your campaigns"),
+    401: refusal("Not signed in"),
+  },
+});
+
+const campaignRoute = createRoute({
+  method: "get",
+  path: "/campaigns/{id}",
+  summary: "One campaign you can see, and what you may do at it",
+  request: { params: Id },
+  responses: { 200: json(Campaign, "The campaign"), 400: refusal("A malformed id"), 404: refusal("Not one you can see") },
+});
+
+const rosterRoute = createRoute({
+  method: "get",
+  path: "/campaigns/{id}/roster",
+  summary: "Its seats: people for those at the table, characters for everybody who can see it",
+  request: { params: Id },
+  responses: {
+    200: json(z.object({ roster: z.array(Seat) }), "The roster, GMs first"),
+    400: refusal("A malformed id"),
+    404: refusal("Not one you can see"),
+  },
+});
+
+const campaignSessionsRoute = createRoute({
+  method: "get",
+  path: "/campaigns/{id}/sessions",
+  summary: "Its coming sessions with their answers, and the ones played (signed in only)",
+  request: { params: Id },
+  responses: {
+    200: json(CampaignSessions, "Its sessions"),
+    400: refusal("A malformed id"),
+    404: refusal("Not one you can see"),
+  },
+});
+
+const sessionRoute = createRoute({
+  method: "get",
+  path: "/sessions/{id}",
+  summary: "One session and who has answered, for the people at its table",
+  request: { params: Id },
+  responses: {
+    200: json(Session, "The session"),
+    400: refusal("A malformed id"),
+    401: refusal("Not signed in"),
+    404: refusal("Not one at your table"),
   },
 });
 
@@ -89,6 +161,44 @@ export function v1Routes() {
     // Somebody else's circle and no circle at all answer the same.
     if (!circle) return refuse(c, "not_found", "No such circle.");
     return c.json(circle, 200);
+  });
+
+  v1.openapi(agendaRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    return c.json(await agendaOf(c.env, userId, new Date()), 200);
+  });
+
+  v1.openapi(campaignsRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    return c.json({ campaigns: await campaignsOf(c.env, userId) }, 200);
+  });
+
+  v1.openapi(campaignRoute, async (c) => {
+    const campaign = await campaignOf(c.env, c.req.valid("param").id, c.get("userId"), origin(c), new Date());
+    if (!campaign) return refuse(c, "not_found", "No such campaign.");
+    return c.json(campaign, 200);
+  });
+
+  v1.openapi(rosterRoute, async (c) => {
+    const roster = await rosterOf(c.env, c.req.valid("param").id, c.get("userId"), origin(c), new Date());
+    if (!roster) return refuse(c, "not_found", "No such campaign.");
+    return c.json({ roster }, 200);
+  });
+
+  v1.openapi(campaignSessionsRoute, async (c) => {
+    const sessions = await sessionsOf(c.env, c.req.valid("param").id, c.get("userId"), origin(c), new Date());
+    if (!sessions) return refuse(c, "not_found", "No such campaign.");
+    return c.json(sessions, 200);
+  });
+
+  v1.openapi(sessionRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    const session = await sessionOf(c.env, c.req.valid("param").id, userId);
+    if (!session) return refuse(c, "not_found", "No such session.");
+    return c.json(session, 200);
   });
 
   v1.doc31("/openapi.json", {
