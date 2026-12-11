@@ -958,6 +958,17 @@ describe('overlays', () => {
     }
   }
 
+  test("st-popover around a native st-button marks the site's own button", async () => {
+    const popover = await mount<StPopover>(
+      '<st-popover><st-button native slot="trigger"><button>More</button></st-button><p>Panel</p></st-popover>'
+    )
+    const button = popover.querySelector('button') as HTMLButtonElement
+    button.click()
+    await popover.updateComplete
+    expect(popover.open).toBe(true)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+  })
+
   test('st-popover opens its panel in the top layer, on its side and alignment', () =>
     withPopovers(async () => {
       const popover = await mount<StPopover>(
