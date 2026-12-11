@@ -1,5 +1,19 @@
 # @srdtown/ui
 
+## 0.26.0
+
+### Minor Changes
+
+- [#93](https://github.com/jrvs-works/srdtown/pull/93) [`e56b111`](https://github.com/jrvs-works/srdtown/commit/e56b11180b730f98a13df8d13815f751ca8f23f0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-popover` opens its panel in the top layer, placed beside its trigger (so no card clips it), with `side` (`bottom`, `top`; it flips when there is no room), `align` (`start`, `center`, `end`), `offset`, `hover` (opens under the pointer; a click keeps it open) and `arrow`.
+
+### Patch Changes
+
+- [#97](https://github.com/jrvs-works/srdtown/pull/97) [`6dae347`](https://github.com/jrvs-works/srdtown/commit/6dae3477cd674a8ef3098d1ca39f21ae6c14d369) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-search`: the arrow keys go back to the field past either end of the list (no row highlighted, so Enter sends what is typed as `st-submit`) instead of wrapping round to the other end.
+
+- [#91](https://github.com/jrvs-works/srdtown/pull/91) [`e6d81e7`](https://github.com/jrvs-works/srdtown/commit/e6d81e738ab1c4a6bebc20f3097dbeaf511bb00e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-tabs` waits for its tabs and panels to be defined before it drives them (and leaves a row not yet upgraded to draw itself), so a page that loads the tab modules after drawing its tabs no longer throws (`tab.requestUpdate is not a function`) when the root upgrades first.
+- Updated dependencies []:
+  - @srdtown/core@0.26.0
+
 ## 0.25.0
 
 ### Minor Changes
