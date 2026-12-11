@@ -1,5 +1,11 @@
 # @srdtown/rules
 
+## 0.16.0
+
+### Minor Changes
+
+- [#63](https://github.com/jrvs-works/srdtown/pull/63) [`60c7232`](https://github.com/jrvs-works/srdtown/commit/60c7232fd506258b797cef1a21cc50842da1f4c4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `srdtown-rules extract --manifest` follows a rules repo's `manifest.json` (`extractRules`, `manifestTargets`, `unlistedTarget`, `extractTargets`). Each listed PDF's text goes where the entry's `text` and `raw` say (`null` or absent means none; when no PDF entry names a `raw` path, every raw layer goes beside its text in that `extracted/` folder's `raw/`). A PDF on disk the manifest doesn't list yet goes beside the listed books in its folder (a PDF with none, such as a map or a tooling fixture, is skipped), and a listed PDF that isn't pulled is skipped, both logged. It writes only those files and deletes nothing, so a transcribed errata or a web page's text stays; a `.txt` the manifest doesn't account for is named, since it is searched too. Two layers can't share a path (case-folded) or overwrite a listed file, and every PDF extracts before any text is written. A listed PDF moved elsewhere (a superseded edition) is named so its old text can be deleted. Without `--manifest`, extract works as before, but refuses a repo that has a `manifest.json` (its deletions would remove the manifest's transcripts): a site whose `rules:extract` runs on such a repo adds `--manifest`. An unknown flag is a usage error.
+
 ## 0.15.1
 
 No changes in this release.
