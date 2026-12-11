@@ -1,5 +1,13 @@
 # @srdtown/gates
 
+## 0.14.0
+
+### Minor Changes
+
+- [#57](https://github.com/jrvs-works/srdtown/pull/57) [`f8ec4e3`](https://github.com/jrvs-works/srdtown/commit/f8ec4e353c7644843d1dcc52151cde7ad6b7fb25) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@srdtown/gates/workers-builds`: the Workers Builds script every site repeats (branch and commit, deploy and Preview refusals, Preview names and uploads, the command table as a CLI).
+  
+  A gates config's `prepare` step runs once before any check, whatever is selected; in GitHub Actions a passing check's output now prints in a collapsed group too.
+
 ## 0.13.0
 
 No changes in this release.
