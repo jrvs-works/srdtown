@@ -1,5 +1,17 @@
 # @srdtown/ui
 
+## 0.28.0
+
+### Minor Changes
+
+- [#100](https://github.com/jrvs-works/srdtown/pull/100) [`eb04a65`](https://github.com/jrvs-works/srdtown/commit/eb04a657cecda995f54d5c6627e0447155f8c8cc) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-account-menu` takes `native`: a menu of the site's own trigger (slot `trigger`) and rows (`role="menuitem"` children, `role="separator"` between groups), in the site's look. The element runs the menu-button pattern (open from the trigger by click, Enter, Space or the arrows; looping arrows, Home, End and typeahead between rows; the pointer highlights; Enter, Space or a click choose; a choice, Escape or a click outside close it, a choice or Escape returning focus to the trigger; Tab closes), marks the highlighted row `data-highlighted`, names the menu by `label`, sets `--st-menu-available-height` on the panel and fires `st-toggle`.
+
+### Patch Changes
+
+- [#101](https://github.com/jrvs-works/srdtown/pull/101) [`8432bda`](https://github.com/jrvs-works/srdtown/commit/8432bda752d91968f5219976d21e003cae401f50) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-popover` around a native `st-button` takes the site's own button inside it as its trigger, so `aria-expanded` lands on the control people use.
+- Updated dependencies []:
+  - @srdtown/core@0.28.0
+
 ## 0.27.0
 
 ### Minor Changes
