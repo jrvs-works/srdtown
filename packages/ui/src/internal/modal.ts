@@ -89,37 +89,53 @@ export function placeToaster(toaster: Element): void {
 }
 
 /**
- * Stops the page scrolling behind a modal: both <html> and <body>, as either
- * may be the one that scrolls. Where the page has a scrollbar that takes
- * room, a stable gutter keeps its place so nothing shifts.
+ * Stops the page scrolling behind a modal without making a new scroll box (a
+ * `position: sticky` bar inside one comes unstuck behind the modal). <html>
+ * is always locked, so the viewport is held whatever the page's CSS. <body>:
+ *
+ * - Where its clipping overflow was the viewport's (<html> visible, neither
+ *   contained), it is set visible while locked: <html> now clips the
+ *   viewport, and a clipping <body> under it would be a scroll box.
+ * - Where it is a scroll box already (its overflow its own), it is locked too.
+ * - Otherwise it is left alone.
+ *
+ * Where a locked scroller's scrollbar takes room (the viewport's, or
+ * <body>'s own), a stable gutter keeps its place so nothing shifts.
  */
 function lockScroll(): () => void {
   const html = document.documentElement
   const { body } = document
-  const locked = [html, body]
-  const was = locked.map(element => [element.style.overflowX, element.style.overflowY] as const)
-  const gutter = html.style.scrollbarGutter
-  let setGutter: string | undefined
-  const inset = window.innerWidth - html.clientWidth > 0
-  if (inset && typeof CSS !== 'undefined' && CSS.supports?.('scrollbar-gutter', 'stable')) {
-    setGutter = getComputedStyle(html).scrollbarGutter.includes('both-edges')
+  const handed =
+    !overflows(html, CLIPS) && overflows(body, CLIPS) && !contained(html) && !contained(body)
+  const own = !handed && overflows(body, SCROLLS)
+  const set: (readonly [HTMLElement, string])[] = [[html, 'hidden']]
+  if (handed) set.push([body, 'visible'])
+  if (own) set.push([body, 'hidden'])
+  const was = set.map(([element]) => [element.style.overflowX, element.style.overflowY] as const)
+  const gutters: (readonly [HTMLElement, string, string])[] = []
+  const stable = typeof CSS !== 'undefined' && CSS.supports?.('scrollbar-gutter', 'stable')
+  const keep = (element: HTMLElement): void => {
+    const value = getComputedStyle(element).scrollbarGutter.includes('both-edges')
       ? 'stable both-edges'
       : 'stable'
-    html.style.scrollbarGutter = setGutter
+    gutters.push([element, element.style.scrollbarGutter, value])
+    element.style.scrollbarGutter = value
   }
-  for (const element of locked) {
-    element.style.overflowX = 'hidden'
-    element.style.overflowY = 'hidden'
+  if (stable && window.innerWidth - html.clientWidth > 0) keep(html)
+  if (stable && own && ownScrollbar(body) > 1) keep(body)
+  for (const [element, value] of set) {
+    element.style.overflowX = value
+    element.style.overflowY = value
   }
   return () => {
     // Put back only what the lock still holds: a change the site made meanwhile stays.
-    if (setGutter !== undefined && html.style.scrollbarGutter === setGutter) {
-      html.style.scrollbarGutter = gutter
+    for (const [element, before, value] of gutters) {
+      if (element.style.scrollbarGutter === value) element.style.scrollbarGutter = before
     }
-    locked.forEach((element, at) => {
+    set.forEach(([element, value], at) => {
       const [x, y] = was[at] ?? ['', '']
-      if (element.style.overflowX === 'hidden') element.style.overflowX = x
-      if (element.style.overflowY === 'hidden') element.style.overflowY = y
+      if (element.style.overflowX === value) element.style.overflowX = x
+      if (element.style.overflowY === value) element.style.overflowY = y
     })
   }
 }
@@ -198,4 +214,42 @@ export function deepActive(): Element | null {
   let active = document.activeElement
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
   return active
+}
+
+/** Overflow values that clip (anything but visible), and those that make a scroll box (not `clip`). */
+const CLIPS: readonly string[] = ['hidden', 'clip', 'auto', 'scroll']
+const SCROLLS: readonly string[] = ['hidden', 'auto', 'scroll']
+
+/** Either axis of the element's overflow is one of `values` (an empty value, with no layout to read, is none). */
+function overflows(element: HTMLElement, values: readonly string[]): boolean {
+  const style = getComputedStyle(element)
+  return values.includes(style.overflowX) || values.includes(style.overflowY)
+}
+
+/**
+ * Containment that keeps <body>'s overflow from becoming the viewport's (a
+ * wrong guess never loses the lock, but can cost stickiness or, for a <body>
+ * that scrolls itself, its scroll position while a modal is open):
+ * any `contain`, a sized container query box (`container-type`
+ * size or inline-size; scroll-state and anchored contain nothing) or
+ * skipped content (`content-visibility`), as Chromium treats them.
+ */
+function contained(element: HTMLElement): boolean {
+  const style = getComputedStyle(element)
+  const set = (value: string | undefined, none: string): boolean =>
+    value !== undefined && value !== '' && value !== none
+  return (
+    set(style.contain, 'none') ||
+    /size/.test(style.containerType ?? '') ||
+    set(style.contentVisibility, 'visible')
+  )
+}
+
+/** The width an element's own vertical scrollbar takes (a pixel or less is rounding, not a scrollbar). */
+function ownScrollbar(element: HTMLElement): number {
+  const style = getComputedStyle(element)
+  const borders =
+    (Number.parseFloat(style.borderLeftWidth) || 0) +
+    (Number.parseFloat(style.borderRightWidth) || 0)
+  return element.offsetWidth - element.clientWidth - borders
 }

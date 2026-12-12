@@ -1088,10 +1088,137 @@ describe('overlays', () => {
     // The kit button's own <button> is where focus starts.
     const button = host.querySelector('st-button') as LitElement
     await button.updateComplete
-    expect(document.body.style.overflowY).toBe('hidden')
+    expect(document.documentElement.style.overflowY).toBe('hidden')
     dialog.remove()
     await new Promise(resolve => setTimeout(resolve, 0))
-    expect(document.body.style.overflowY).toBe('')
+    expect(document.documentElement.style.overflowY).toBe('')
+  })
+
+  test('st-dialog native locks the scroller, and makes no new scroll box', async () => {
+    const html = document.documentElement
+    const { body } = document
+    const locks = async (): Promise<[string, string]> => {
+      const host = document.createElement('st-dialog') as StDialog
+      host.native = true
+      host.innerHTML = '<dialog><p>One</p></dialog>'
+      body.append(host)
+      try {
+        host.open = true
+        await host.updateComplete
+        return [html.style.overflowY, body.style.overflowY]
+      } finally {
+        host.remove()
+      }
+    }
+    try {
+      // Both visible: <html> only, so <body> never becomes a box and sticky bars stay stuck.
+      expect(await locks()).toEqual(['hidden', ''])
+      expect(html.style.overflowY + body.style.overflowY).toBe('')
+      // <html> visible, <body> clipping: <body>'s overflow was the viewport's;
+      // <html> takes the lock and <body> goes visible, so it makes no box.
+      body.style.overflowX = 'hidden'
+      expect(await locks()).toEqual(['hidden', 'visible'])
+      expect([body.style.overflowX, body.style.overflowY]).toEqual(['hidden', ''])
+      body.style.overflowX = ''
+      // <html> clipping, <body> scrolling itself: both.
+      html.style.overflowY = 'hidden'
+      body.style.overflowY = 'auto'
+      expect(await locks()).toEqual(['hidden', 'hidden'])
+      expect(body.style.overflowY).toBe('auto')
+      // <html> clipping, <body> clipping without scrolling (`clip` makes no box): <html> only.
+      body.style.overflowY = 'clip'
+      expect(await locks()).toEqual(['hidden', 'clip'])
+    } finally {
+      html.style.overflowY = ''
+      body.style.overflowX = ''
+      body.style.overflowY = ''
+    }
+  })
+
+  test("st-dialog native keeps a removed scrollbar's room, whichever element holds it", async () => {
+    const html = document.documentElement
+    const { body } = document
+    const supports = CSS.supports
+    CSS.supports = () => true
+    const stub = (element: HTMLElement, key: string, value: number): void => {
+      Object.defineProperty(element, key, { configurable: true, value })
+    }
+    // While open, the gutters on <html> and <body>; after, both are put back.
+    const gutters = async (): Promise<[string, string]> => {
+      const host = document.createElement('st-dialog') as StDialog
+      host.native = true
+      host.innerHTML = '<dialog><p>One</p></dialog>'
+      body.append(host)
+      try {
+        host.open = true
+        await host.updateComplete
+        return [html.style.scrollbarGutter, body.style.scrollbarGutter]
+      } finally {
+        host.remove()
+      }
+    }
+    try {
+      // None to keep: no gutter.
+      stub(html, 'clientWidth', window.innerWidth)
+      expect(await gutters()).toEqual(['', ''])
+      // The viewport's scrollbar, whether <html> or <body> is locked.
+      stub(html, 'clientWidth', window.innerWidth - 15)
+      html.style.overflowX = 'hidden'
+      expect(await gutters()).toEqual(['stable', ''])
+      html.style.overflowX = ''
+      body.style.overflowX = 'hidden'
+      expect(await gutters()).toEqual(['stable', ''])
+      body.style.overflowX = ''
+      // <body>'s own, where it scrolls itself (the viewport has none).
+      stub(html, 'clientWidth', window.innerWidth)
+      html.style.overflowY = 'hidden'
+      body.style.overflowY = 'auto'
+      stub(body, 'offsetWidth', 400)
+      stub(body, 'clientWidth', 385)
+      expect(await gutters()).toEqual(['', 'stable'])
+      expect(html.style.scrollbarGutter + body.style.scrollbarGutter).toBe('')
+    } finally {
+      CSS.supports = supports
+      for (const key of ['clientWidth', 'offsetWidth']) {
+        Reflect.deleteProperty(html, key)
+        Reflect.deleteProperty(body, key)
+      }
+      for (const element of [html, body]) {
+        element.style.overflowX = ''
+        element.style.overflowY = ''
+      }
+    }
+  })
+
+  test('st-dialog native locks a contained <body> as its own scroll box', async () => {
+    const { body } = document
+    body.style.overflowX = 'hidden'
+    try {
+      for (const [property, value] of [
+        ['contain', 'style'],
+        ['container-type', 'inline-size'],
+        ['content-visibility', 'auto']
+      ] as const) {
+        body.style.setProperty(property, value)
+        const host = document.createElement('st-dialog') as StDialog
+        host.native = true
+        host.innerHTML = '<dialog><p>One</p></dialog>'
+        body.append(host)
+        try {
+          host.open = true
+          await host.updateComplete
+          expect([document.documentElement.style.overflowY, body.style.overflowY]).toEqual([
+            'hidden',
+            'hidden'
+          ])
+        } finally {
+          host.remove()
+          body.style.removeProperty(property)
+        }
+      }
+    } finally {
+      body.style.overflowX = ''
+    }
   })
 
   test('st-dialog native leaves a toaster a framework placed in its own tree', async () => {
