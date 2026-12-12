@@ -1,130 +1,21 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useParams } from "@tanstack/react-router";
-import { useTable, useTableEdits, type Table as TableData, type Visibility } from "../api.ts";
-import { SeatSquares, seatLine } from "../components/Squares.tsx";
-import { SignupButtons } from "../components/SignupButtons.tsx";
-import { cadence } from "../format.ts";
+import { Navigate, useParams } from "@tanstack/react-router";
+import { useTableEdits, type Table as TableData, type Visibility } from "../api.ts";
 import { ToPage } from "../components/To.tsx";
-import { ListingEditor } from "../components/ListingEditor.tsx";
-import { GetJarvis } from "../components/GetJarvis.tsx";
 import { Button } from "@srdtown/ui/react/button";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 
 export const VIS_LABEL: Record<Visibility, string> = { public: "Anyone", members: "The people on it", organisers: "Organisers only" };
 
 /**
- * A game day's own page: what it is, where its links go, and what it knows.
- * A campaign's lives at its game's home base now, so an old link goes there.
+ * `/table/<kind>/<id>`, an old address kept for links already shared. A
+ * campaign's page is its game's home base; game days are retired, so a day's
+ * old link goes to the list of games.
  */
 export function Table() {
   const { kind, id } = useParams({ from: "/shell/table/$kind/$id" });
   if (kind === "campaign") return <Navigate to="/games/$slug" params={{ slug: id }} replace />;
-  return <DayTable kind={kind} id={id} />;
-}
-
-function DayTable({ kind, id }: { kind: string; id: string }) {
-  const table = useTable(kind, id);
-
-  if (table.isPending) return <main className="page" aria-busy="true" />;
-  if (table.isError) {
-    return (
-      <main className="page">
-        <h1>Nothing here</h1>
-        <p className="muted">{table.error.message}</p>
-        <GetJarvis />
-      </main>
-    );
-  }
-
-  const { listing, links, pages, canEdit, member } = table.data;
-  return (
-    <main className="page">
-      <div className="page-head">
-        <div className="stack" style={{ gap: 6 }}>
-          <span className="label">
-            {listing.kind === "campaign" ? "Campaign" : "Game day"}, {listing.state.toLowerCase()}
-            {listing.game && listing.game.category !== "board" ? `, ${listing.game.name}` : ""}
-            {listing.game?.category === "board" ? (
-              <>
-                {", "}
-                <Link to="/games/$slug" params={{ slug: listing.game.id }}>
-                  {listing.game.name}
-                </Link>
-              </>
-            ) : null}
-          </span>
-          <h1>{listing.name}</h1>
-          {listing.tagline ? <p className="muted">{listing.tagline}</p> : null}
-        </div>
-        <div className="row">
-          {listing.open ? <SignupButtons listing={listing} /> : null}
-        </div>
-      </div>
-
-      <div className="split">
-        <div className="main">
-          <section className="panel">
-            <h2 className="panel-head label">
-              <span>Knowledge</span>
-            </h2>
-            {pages.length === 0 ? (
-              <p className="panel-body muted">
-                {member || canEdit ? "No pages yet." : "Nothing public yet. The table sees more once they are on it."}
-              </p>
-            ) : (
-              pages.map((page) => (
-                <div key={page.slug} className="link-row">
-                  <ToPage kind={kind} id={id} slug={page.slug}>
-                    {page.title}
-                  </ToPage>
-                  <span className="pill">{VIS_LABEL[page.visibility]}</span>
-                </div>
-              ))
-            )}
-            {canEdit ? <NewPage kind={kind} id={id} /> : null}
-          </section>
-          {listing.pitch ? (
-            <section className="stack">
-              <h2 className="label">
-                The pitch
-              </h2>
-              <p className="prose" style={{ whiteSpace: "pre-line" }}>
-                {listing.pitch}
-              </p>
-            </section>
-          ) : null}
-        </div>
-        <aside>
-          <section className="panel">
-            <h2 className="panel-head label">Links</h2>
-            {links.length === 0 ? <p className="panel-body muted">No links yet.</p> : null}
-            {links.map((link) => (
-              <LinkRow key={link.id} link={link} canEdit={canEdit} kind={kind} id={id} />
-            ))}
-            {canEdit ? <NewLink kind={kind} id={id} /> : null}
-          </section>
-          <section className="panel">
-            <h2 className="panel-head label">The table</h2>
-            <div className="panel-body">
-              {cadence(listing).length > 0 ? <span className="num" style={{ fontSize: 12 }}>{cadence(listing).join(", ")}</span> : null}
-              {listing.lead ? (
-                <span className="muted">
-                  {listing.kind === "campaign" ? "GM" : "Host"} {listing.lead.name}
-                </span>
-              ) : null}
-              <div className="row">
-                <SeatSquares capacity={listing.capacity} taken={listing.taken} />
-                <span className="num" style={{ fontSize: 13 }}>
-                  {seatLine(listing)}
-                </span>
-              </div>
-            </div>
-          </section>
-        </aside>
-      </div>
-      {canEdit ? <ListingEditor listing={listing} /> : null}
-    </main>
-  );
+  return <Navigate to="/games" replace />;
 }
 
 export function LinkRow({

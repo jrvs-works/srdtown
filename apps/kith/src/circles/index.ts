@@ -80,16 +80,6 @@ export async function circleOfCampaign(env: Env, campaignId: string): Promise<st
   return row ? circleOf(row) : FIRST_CIRCLE_ID;
 }
 
-/** The circle a game day belongs to, by id. A day that is gone is the first circle's. */
-export async function circleOfGameDay(env: Env, gameDayId: string): Promise<string> {
-  const row = await db(env)
-    .select({ circleId: schema.gameDays.circleId })
-    .from(schema.gameDays)
-    .where(eq(schema.gameDays.id, gameDayId))
-    .get();
-  return row ? circleOf(row) : FIRST_CIRCLE_ID;
-}
-
 /**
  * The circle a Kith-wide view reads its settings from, where there is no row
  * to name one: the organiser console, the site's agenda and the ICS feed's

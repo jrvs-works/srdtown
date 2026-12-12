@@ -16,6 +16,12 @@ export interface Env {
    */
   CMS?: Fetcher;
   /**
+   * Uploaded media (heroes, covers, sounds), served at `/media/<key>`. The
+   * bucket EmDash wrote them to, kept by Kith once EmDash is retired.
+   * Optional: without it media is asked of kith-cms, as before.
+   */
+  MEDIA?: R2Bucket;
+  /**
    * Cloudflare Images, to cut each game's art into a square app icon
    * (src/http/game-apps.ts). Optional: without it a game's app wears Kith's icon.
    */

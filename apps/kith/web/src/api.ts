@@ -26,7 +26,7 @@ export type Me =
 export type Visibility = "public" | "members" | "organisers";
 
 export interface Listing {
-  kind: "campaign" | "game-day";
+  kind: "campaign";
   id: string;
   name: string;
   state: string;
@@ -76,7 +76,6 @@ export interface AgendaRow {
   state: string;
   location: string | null;
   campaignId: string | null;
-  gameDayId: string | null;
   rosterSize: number;
   tally: { in: number; out: number; maybe: number; noReply: number };
   quorum: { rule: string; required: number | null; saidIn: number; roster: number; met: boolean; confirmed: boolean };
@@ -159,12 +158,10 @@ export function useSignup(listing: Pick<Listing, "kind" | "id">) {
   return useMutation({
     // In is `seat` to the API; In on a full table is the waitlist.
     mutationFn: (action: "in" | "interested" | "out") =>
-      api<unknown>(
-        listing.kind === "campaign"
-          ? `/api/v1/campaigns/${encodeURIComponent(listing.id)}/signup`
-          : `/api/v1/game-days/${encodeURIComponent(listing.id)}/seat`,
-        { method: "PUT", body: { action: action === "in" ? "seat" : action } },
-      ),
+      api<unknown>(`/api/v1/campaigns/${encodeURIComponent(listing.id)}/signup`, {
+        method: "PUT",
+        body: { action: action === "in" ? "seat" : action },
+      }),
     onSuccess: () => {
       // Read the listing again rather than trust the answer: a write sees its table's own circle, the page the site's.
       void client.invalidateQueries({ queryKey: ["listing", listing.kind, listing.id] });
@@ -183,7 +180,7 @@ export function useInterestClaim(listing: Pick<Listing, "kind" | "id">) {
   return useMutation({
     mutationFn: (username: string) =>
       api<{ ok: true; username: string }>(
-        `/api/v1/${listing.kind === "campaign" ? "campaigns" : "game-days"}/${encodeURIComponent(listing.id)}/interest`,
+        `/api/v1/campaigns/${encodeURIComponent(listing.id)}/interest`,
         { method: "POST", body: { username } },
       ),
   });
@@ -206,7 +203,7 @@ export function useListingEdit(listing: Pick<Listing, "kind" | "id">) {
   return useMutation({
     mutationFn: (patch: Partial<Pick<Listing, "visibility" | "tagline" | "pitch" | "heroUrl" | "soundUrl">>) =>
       api(
-        `/api/${listing.kind === "campaign" ? "campaigns" : "game-days"}/${encodeURIComponent(listing.id)}/listing`,
+        `/api/campaigns/${encodeURIComponent(listing.id)}/listing`,
         { method: "PATCH", body: patch },
       ),
     onSuccess: () => {
@@ -324,7 +321,7 @@ export interface Seat {
 
 /** A card on the games hub. Mirrors src/hub/home-base.ts. */
 export interface GameSummary {
-  kind: "campaign" | "board" | "day";
+  kind: "campaign";
   slug: string;
   name: string;
   state: string;
@@ -367,17 +364,7 @@ export interface PastSession {
   title: string | null;
 }
 
-export interface BoardHome {
-  kind: "board";
-  slug: string;
-  game: CatalogEntry;
-  canEdit: boolean;
-  upcoming: { listing: Listing; seats: Seat[] }[];
-  calendarUrl: string | null;
-  played: number;
-}
-
-export type HomeBase = CampaignHome | BoardHome;
+export type HomeBase = CampaignHome;
 
 export const useHomes = () =>
   useQuery({

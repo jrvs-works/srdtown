@@ -69,6 +69,10 @@
   // (src/cms/client.ts, docs/CMS.md). bin/deploy deploys it first.
   "services": [{ "binding": "CMS", "service": "kith-cms" }],
 
+  // Uploaded media, served at /media/<key> (src/cms/client.ts). The bucket
+  // EmDash wrote them to: Kith keeps it when kith-cms is retired.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "kith-emdash-media" }],
+
   // Cuts each game's art into a square icon for its installable app
   // (src/http/game-apps.ts). Cached per upload, so a handful of cuts a month.
   "images": { "binding": "IMAGES" },

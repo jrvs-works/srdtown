@@ -61,16 +61,16 @@ export function cadence(listing: { when: { startsAt: number | null; endsAt: numb
 /** Who runs it, worded as a game's own page words it. */
 export function leadLine(game: Pick<GameSummary, "kind" | "lead">): string {
   if (!game.lead) return "";
-  return game.kind === "campaign" ? `Campaign run by ${game.lead.name}` : `${game.kind === "board" ? "Board game" : "Game day"} hosted by ${game.lead.name}`;
+  return `Campaign run by ${game.lead.name}`;
 }
 
 /** What kind of game it is, as the first of its chips. */
-export function kindWord(kind: GameSummary["kind"]): string {
-  return kind === "campaign" ? "Campaign" : kind === "board" ? "Board game" : "Game day";
+export function kindWord(_kind: GameSummary["kind"]): string {
+  return "Campaign";
 }
 
-/** Who runs it, as its own chip: a campaign's GM, or a game day's host. */
+/** Who runs it, as its own chip: the campaign's GM. */
 export function leadChip(game: Pick<GameSummary, "kind" | "lead">): string | null {
   if (!game.lead) return null;
-  return `${game.kind === "campaign" ? "GM" : "Host"}: ${game.lead.name}`;
+  return `GM: ${game.lead.name}`;
 }

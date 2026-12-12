@@ -183,27 +183,6 @@ describe("what counts", () => {
     expect((await agenda()).rows).toEqual([]);
   });
 
-  it("takes a game day that is seating, and not one that is only proposed", async () => {
-    await db(env)
-      .insert(schema.games)
-      .values({ id: "blades", name: "Blades in the Dark", minPlayers: 3, maxPlayers: 4 });
-    for (const [id, state] of [["open", "SEATING"], ["shut", "PROPOSED"]] as const) {
-      await db(env)
-        .insert(schema.gameDays)
-        .values({
-          id,
-          kind: "single",
-          gameId: "blades",
-          state,
-          startsAt: START + DAY,
-          endsAt: START + DAY + 4 * 3600,
-        });
-      await session(`s-${id}`, null, START + DAY, { gameDayId: id });
-    }
-
-    expect((await agenda()).rows.map((row) => row.sessionId)).toEqual(["s-open"]);
-  });
-
   it("keeps a cancelled session, because the console has to show it was", async () => {
     await campaign("umbra");
     await session("a", "umbra", START + DAY, { state: "CANCELLED" });
@@ -238,33 +217,6 @@ describe("the tally", () => {
     expect((await agenda()).rows[0]?.tally.noReply).toBe(0);
   });
 
-  it("counts a game day's roster as its seated signups", async () => {
-    await db(env).insert(schema.games).values({ id: "blades", name: "Blades", minPlayers: 3 });
-    await db(env)
-      .insert(schema.gameDays)
-      .values({
-        id: "day",
-        kind: "single",
-        gameId: "blades",
-        state: "SEATING",
-        startsAt: START + DAY,
-        endsAt: START + DAY + 4 * 3600,
-      });
-    for (const who of ["a", "b", "c"]) await person(who);
-    await db(env)
-      .insert(schema.signups)
-      .values([
-        { targetType: "game_day", targetId: "day", userId: "a", state: "in", position: 1 },
-        { targetType: "game_day", targetId: "day", userId: "b", state: "in", position: 2 },
-        { targetType: "game_day", targetId: "day", userId: "c", state: "waitlisted", position: 3 },
-      ]);
-    await session("s", null, START + DAY, { gameDayId: "day" });
-
-    // The queue behind the table is not the table.
-    const [row] = (await agenda()).rows;
-    expect(row?.rosterSize).toBe(2);
-    expect(row?.quorum.required).toBe(3);
-  });
 });
 
 describe("jeopardy", () => {

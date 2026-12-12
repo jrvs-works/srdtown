@@ -211,7 +211,7 @@ describe("a forming campaign's poll", () => {
   });
 });
 
-describe("everything else still mints days", () => {
+describe("nothing else mints a day any more", () => {
   it("a running campaign's poll, because it already has its slot", async () => {
     await campaign("RUNNING");
     await poll();
@@ -219,7 +219,7 @@ describe("everything else still mints days", () => {
     await canoniseWith(dates[0]!);
 
     expect(await campaignRow()).toMatchObject({ recurrenceAnchor: null });
-    expect(await days()).toHaveLength(1);
+    expect(await days()).toHaveLength(0);
   });
 
   it("a poll with no campaign at all", async () => {
@@ -227,6 +227,6 @@ describe("everything else still mints days", () => {
 
     await canoniseWith(dates[0]!);
 
-    expect(await days()).toHaveLength(1);
+    expect(await days()).toHaveLength(0);
   });
 });

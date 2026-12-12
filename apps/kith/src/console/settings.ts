@@ -124,13 +124,6 @@ const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
     writable: true,
   },
   {
-    key: SETTING_KEYS.attendanceLeadDays,
-    label: "Attendance post lead",
-    kind: "number",
-    help: "How many days before a game day's session its attendance post goes up.",
-    writable: true,
-  },
-  {
     key: SETTING_KEYS.dayOfHour,
     label: "Day-of reminder hour",
     kind: "number",
@@ -159,14 +152,6 @@ const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
     label: "Poll window",
     kind: "number",
     help: "How long a date poll takes answers for, in hours.",
-    writable: true,
-  },
-  {
-    key: SETTING_KEYS.gameDayLockLeadHours,
-    label: "Game day lock lead",
-    kind: "number",
-    help: "How many hours before a game day starts its table settles.",
-    caveat: "Nothing unlocks. An organiser can always lock sooner by hand.",
     writable: true,
   },
 ];

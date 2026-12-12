@@ -225,6 +225,20 @@
       "when": 1796963417068,
       "tag": "0031_circles_settled",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797056654223,
+      "tag": "0032_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797057202784,
+      "tag": "0033_retire_game_day_jobs",
+      "breakpoints": true
     }
   ]
 }

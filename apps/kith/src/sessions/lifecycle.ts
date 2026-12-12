@@ -134,7 +134,7 @@ export async function postCancelledNotice(env: Env, sessionId: string): Promise<
   // Nothing in this path edits the attendance post — it renders from D1, so the
   // next click on it shows the new state on its own.
   await postNoticeOnce(env, off, "cancelled", cancelledSessionNotice(off), {
-    inChannel: off.campaign !== null && off.gameDay === null,
+    inChannel: off.campaign !== null,
   });
 }
 

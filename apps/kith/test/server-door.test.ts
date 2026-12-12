@@ -88,7 +88,7 @@ async function person(id: string, name: string) {
     .values({ userId: id, accessToken: "at", refreshToken: "rt", expiresAt: Math.floor(Date.now() / 1000) + 86_400 });
 }
 
-function signupOf(targetType: "campaign_forming" | "game_day", targetId: string, userId: string) {
+function signupOf(targetType: "campaign_forming", targetId: string, userId: string) {
   return db(env)
     .select()
     .from(schema.signups)
@@ -182,15 +182,12 @@ beforeEach(async () => {
     capacity: 1,
     visibility: "public",
   });
-  await db(env).insert(schema.gameDays).values({
-    id: "arcs-afternoon",
-    kind: "single",
-    gameId: "arcs",
-    title: "Arcs afternoon",
-    state: "SEATING",
-    startsAt: later,
-    endsAt: later + 4 * 3600,
-    capacity: 2,
+  // A second table signing up, for the asks that span two.
+  await db(env).insert(schema.campaigns).values({
+    id: "ember",
+    name: "Ember Run",
+    kind: "run",
+    gameId: "daggerheart",
     visibility: "public",
   });
 });
@@ -210,13 +207,13 @@ describe("In and Interested", () => {
 
   it("changes only by un-signing up and signing up again", async () => {
     const cookie = await as("1001");
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "interested" });
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "in" });
-    expect((await signupOf("game_day", "arcs-afternoon", "1001"))?.state).toBe("interested");
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "interested" });
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    expect((await signupOf("campaign_forming", "ember", "1001"))?.state).toBe("interested");
 
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "out" });
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "in" });
-    expect((await signupOf("game_day", "arcs-afternoon", "1001"))?.state).toBe("in");
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "out" });
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    expect((await signupOf("campaign_forming", "ember", "1001"))?.state).toBe("in");
   });
 
   it("asks nobody about somebody already in the server", async () => {
@@ -242,7 +239,7 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
     const body = (await res.json()) as { listing: { mine: string; held: boolean; taken: number } };
     expect(body.listing).toMatchObject({ mine: "in", held: true, taken: 1 });
 
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "interested" });
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "interested" });
     expect((await requestOf("2001"))?.state).toBe("pending");
     const jobs = await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, ASK_JOB)).all();
     expect(jobs).toHaveLength(1);
@@ -313,12 +310,12 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
   it("gives every place back when turned away, and can't sign up again", async () => {
     const cookie = await as("2001");
     await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "in" });
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
 
     const res = await call("POST", "/api/door/2001/turn-away", await as("1003"), {});
     expect(res.status).toBe(200);
     expect((await signupOf("campaign_forming", "colossus", "2001"))?.state).toBe("out");
-    expect((await signupOf("game_day", "arcs-afternoon", "2001"))?.state).toBe("out");
+    expect((await signupOf("campaign_forming", "ember", "2001"))?.state).toBe("out");
 
     const again = await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
     expect(again.status).toBe(403);
@@ -328,7 +325,7 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
     const cookie = await as("2001");
     await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "interested" });
     outsiders.delete("2001");
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "in" });
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
     const request = await requestOf("2001");
     expect(request?.state).toBe("approved");
     expect(request?.joinedAt).not.toBeNull();
@@ -371,12 +368,12 @@ describe("what the review caught", () => {
   it("says which places a table that stopped moving kept", async () => {
     const cookie = await as("2001");
     await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "in" });
-    await db(env).update(schema.gameDays).set({ state: "LOCKED" }).where(eq(schema.gameDays.id, "arcs-afternoon"));
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    await db(env).update(schema.campaigns).set({ state: "RUNNING" }).where(eq(schema.campaigns.id, "ember"));
 
     const res = await call("POST", "/api/door/2001/turn-away", await as("1003"), {});
     const body = (await res.json()) as { decision: { outcome: string; kept: string[] } };
-    expect(body.decision).toEqual({ outcome: "turned-away", kept: ["Arcs afternoon"] });
+    expect(body.decision).toEqual({ outcome: "turned-away", kept: ["Ember Run"] });
     expect((await signupOf("campaign_forming", "colossus", "2001"))?.state).toBe("out");
   });
 });
@@ -458,9 +455,9 @@ describe("asking the GM by DM", () => {
     expect(JSON.stringify(posted[0]!.body.components)).toContain("o1:door:in:2001");
   });
 
-  it("DMs a game day's host", async () => {
-    await db(env).update(schema.gameDays).set({ hostUserId: "1001" }).where(eq(schema.gameDays.id, "arcs-afternoon"));
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", await as("2001"), { action: "interested" });
+  it("DMs the GM of the table they signed up for", async () => {
+    await db(env).insert(schema.campaignMembers).values({ campaignId: "ember", userId: "1001", role: "gm", joinedAt: 1 });
+    await call("POST", "/api/hub/campaigns/ember/signup", await as("2001"), { action: "interested" });
     await postAsk(env, "2001");
 
     expect(posted.map((p) => p.channel)).toEqual(["dm-1001"]);
@@ -730,17 +727,17 @@ describe("the open door", () => {
     expect(revoked).toEqual(["inv1"]);
 
     outsiders.delete("2001");
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "in" });
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
     expect((await requestOf("2001"))?.state).toBe("declined");
   });
 
   it("tells a second game's GM when somebody Kith let in signs up for it too", async () => {
-    await db(env).update(schema.gameDays).set({ hostUserId: "1001" }).where(eq(schema.gameDays.id, "arcs-afternoon"));
+    await db(env).insert(schema.campaignMembers).values({ campaignId: "ember", userId: "1001", role: "gm", joinedAt: 1 });
     const cookie = await as("2001");
     await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
     await postAsk(env, "2001");
     await env.DB.prepare("UPDATE jobs SET state = 'done' WHERE kind = ?").bind(ASK_JOB).run();
-    await call("POST", "/api/hub/game-days/arcs-afternoon/seat", cookie, { action: "in" });
+    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
     const pending = await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, ASK_JOB)).all();
     expect(pending.map((j) => j.state)).toEqual(["pending"]);
     await postAsk(env, "2001");

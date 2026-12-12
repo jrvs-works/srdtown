@@ -7,19 +7,16 @@ import {
   CampaignSessions,
   CampaignSummary,
   Circle,
-  GameDay,
   Me,
   Poll,
   Seat,
   Session,
   orNull,
 } from "./schemas.ts";
-import { gameDayOf, gameDaysOf, pollOf } from "./days-polls.ts";
-import { actorOf, answerDates, answerSession, seatAtDay } from "./writes.ts";
+import { pollOf } from "./polls.ts";
+import { actorOf, answerDates, answerSession } from "./writes.ts";
 import { siteWrites } from "./site-writes.ts";
 import { Id, body, json, origin, refusal, refuse, refused, writeGuard, type V1Env } from "./http.ts";
-import { freshViewerIn } from "./viewer.ts";
-import { circleOfGameDay } from "../../circles/index.ts";
 import { circleFor, meFor } from "./me.ts";
 import { siteRoutes } from "./site.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
@@ -119,21 +116,6 @@ const sessionRoute = createRoute({
   },
 });
 
-const gameDaysRoute = createRoute({
-  method: "get",
-  path: "/game-days",
-  summary: "The game days still to come that you can see, soonest first",
-  responses: { 200: json(z.object({ gameDays: z.array(GameDay) }), "Game days") },
-});
-
-const gameDayRoute = createRoute({
-  method: "get",
-  path: "/game-days/{id}",
-  summary: "One game day and its seats",
-  request: { params: Id },
-  responses: { 200: json(GameDay, "The day"), 400: refusal("A malformed id"), 404: refusal("Not one you can see") },
-});
-
 const pollRoute = createRoute({
   method: "get",
   path: "/polls/{id}",
@@ -171,28 +153,6 @@ const rsvpRoute = createRoute({
     403: refusal("Not sent from Kith"),
     404: refusal("Not a session at your table"),
     409: refusal("It has stopped taking answers"),
-    415: refusal("Not JSON"),
-  },
-});
-
-const seatRoute = createRoute({
-  method: "put",
-  path: "/game-days/{id}/seat",
-  middleware: [writeGuard] as const,
-  summary: "Take a seat at a game day, queue for one, say you're interested, or give it back",
-  request: { params: Id, ...body(z.object({ action: z.enum(["seat", "waitlist", "interested", "out"]) })) },
-  responses: {
-    200: json(
-      z.object({
-        day: orNull(GameDay).openapi({ description: "Null when you may take a seat but not read the day back." }),
-      }),
-      "Your seat, saved, and the day with it",
-    ),
-    400: refusal("Not an action"),
-    401: refusal("Not signed in"),
-    403: refusal("Not let into the circle's server, or not sent from Kith"),
-    404: refusal("Not one you can see"),
-    409: refusal("Seating is closed"),
     415: refusal("Not JSON"),
   },
 });
@@ -296,14 +256,6 @@ export function v1Routes() {
     return c.json(session, 200);
   });
 
-  v1.openapi(gameDaysRoute, async (c) => c.json({ gameDays: await gameDaysOf(c.env, c.get("userId"), new Date()) }, 200));
-
-  v1.openapi(gameDayRoute, async (c) => {
-    const day = await gameDayOf(c.env, c.req.valid("param").id, c.get("userId"));
-    if (!day) return refuse(c, "not_found", "No such game day.");
-    return c.json(day, 200);
-  });
-
   v1.openapi(pollRoute, async (c) => {
     const poll = await pollOf(c.env, c.req.valid("param").id, c.get("userId"));
     if (!poll) return refuse(c, "not_found", "No such poll.");
@@ -319,17 +271,6 @@ export function v1Routes() {
     if ("refused" in outcome) return refused(c, outcome);
     // Saved either way; who may answer (atTable) is wider than who may read it back (sessionOf).
     return c.json({ intent, session: (await sessionOf(c.env, id, actor.id)) ?? null }, 200);
-  });
-
-  v1.openapi(seatRoute, async (c) => {
-    const actor = await actorOf(c.env, c.get("userId")!);
-    if (!actor) return refuse(c, "unauthenticated", "Sign in with Discord first.");
-    const { id } = c.req.valid("param");
-    const viewer = await freshViewerIn(c.env, actor.id, await circleOfGameDay(c.env, id));
-    const outcome = await seatAtDay(c.env, id, actor, c.req.valid("json").action, viewer);
-    if ("refused" in outcome) return refused(c, outcome);
-    // Saved either way; the read-back's cached viewer can be narrower than the write's fresh one.
-    return c.json({ day: (await gameDayOf(c.env, id, actor.id)) ?? null }, 200);
   });
 
   v1.openapi(pollResponseRoute, async (c) => {

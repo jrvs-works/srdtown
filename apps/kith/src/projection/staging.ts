@@ -25,13 +25,12 @@ import type { ProjectionTarget } from "./target.ts";
  *   external event is shown to the whole server, so a test never makes one.
  * - on the **site**, only organisers see it.
  *
- * A game day is a test when the game it plays is. Nothing else decides it a
- * second way. A test is chosen before anything is scheduled and then stays
+ * A test is chosen before anything is scheduled and then stays
  * what it is (`stagingIsSettled`), so nothing already posted is left behind in
  * the wrong place.
  */
-export function isStaging(target: Pick<ProjectionTarget, "campaign" | "game">): boolean {
-  return target.campaign?.staging === 1 || target.game?.staging === 1;
+export function isStaging(target: Pick<ProjectionTarget, "campaign">): boolean {
+  return target.campaign?.staging === 1;
 }
 
 /** The same question, for a caller holding ids rather than a target. */

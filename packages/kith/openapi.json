@@ -178,12 +178,6 @@
               "null"
             ]
           },
-          "gameDayId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "rosterSize": {
             "type": "integer"
           },
@@ -245,7 +239,6 @@
           "state",
           "location",
           "campaignId",
-          "gameDayId",
           "rosterSize",
           "tally",
           "quorum",
@@ -394,8 +387,7 @@
           "kind": {
             "type": "string",
             "enum": [
-              "campaign",
-              "game-day"
+              "campaign"
             ]
           },
           "id": {
@@ -412,7 +404,7 @@
           },
           "open": {
             "type": "boolean",
-            "description": "Takes signups: a FORMING campaign, a SEATING day."
+            "description": "Takes signups: a FORMING campaign."
           },
           "game": {
             "type": [
@@ -486,7 +478,7 @@
                 "type": "null"
               }
             ],
-            "description": "A campaign's GM, a day's host."
+            "description": "The campaign's GM."
           },
           "capacity": {
             "type": [
@@ -765,12 +757,6 @@
               "null"
             ]
           },
-          "gameDayId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "number": {
             "type": [
               "integer",
@@ -829,7 +815,6 @@
         "required": [
           "id",
           "campaignId",
-          "gameDayId",
           "number",
           "title",
           "startsAt",
@@ -837,32 +822,6 @@
           "state",
           "location",
           "attendance"
-        ]
-      },
-      "GameDay": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "circleId": {
-            "type": "string"
-          },
-          "listing": {
-            "$ref": "#/components/schemas/Listing"
-          },
-          "seats": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Seat"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "circleId",
-          "listing",
-          "seats"
         ]
       },
       "Poll": {
@@ -949,7 +908,7 @@
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else); a game day's poll, to its circle."
+            "description": "Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else)."
           },
           "mine": {
             "type": [
@@ -1189,9 +1148,7 @@
           "kind": {
             "type": "string",
             "enum": [
-              "campaign",
-              "board",
-              "day"
+              "campaign"
             ]
           },
           "slug": {
@@ -1294,16 +1251,12 @@
         "oneOf": [
           {
             "$ref": "#/components/schemas/CampaignHome"
-          },
-          {
-            "$ref": "#/components/schemas/BoardHome"
           }
         ],
         "discriminator": {
           "propertyName": "kind",
           "mapping": {
-            "campaign": "#/components/schemas/CampaignHome",
-            "board": "#/components/schemas/BoardHome"
+            "campaign": "#/components/schemas/CampaignHome"
           }
         }
       },
@@ -1381,65 +1334,6 @@
           "calendarUrl",
           "links",
           "pages"
-        ]
-      },
-      "BoardHome": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "board"
-            ]
-          },
-          "slug": {
-            "type": "string"
-          },
-          "game": {
-            "$ref": "#/components/schemas/CatalogEntry"
-          },
-          "canEdit": {
-            "type": "boolean"
-          },
-          "upcoming": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "listing": {
-                  "$ref": "#/components/schemas/Listing"
-                },
-                "seats": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Seat"
-                  }
-                }
-              },
-              "required": [
-                "listing",
-                "seats"
-              ]
-            }
-          },
-          "calendarUrl": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "played": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "slug",
-          "game",
-          "canEdit",
-          "upcoming",
-          "calendarUrl",
-          "played"
         ]
       },
       "PublicCampaign": {
@@ -1898,83 +1792,6 @@
         }
       }
     },
-    "/game-days": {
-      "get": {
-        "summary": "The game days still to come that you can see, soonest first",
-        "responses": {
-          "200": {
-            "description": "Game days",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "gameDays": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/GameDay"
-                      }
-                    }
-                  },
-                  "required": [
-                    "gameDays"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/game-days/{id}": {
-      "get": {
-        "summary": "One game day and its seats",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The day",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameDay"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not one you can see",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/polls/{id}": {
       "get": {
         "summary": "A date poll: its dates, how many can make each, and your answers",
@@ -2166,135 +1983,6 @@
         }
       }
     },
-    "/game-days/{id}/seat": {
-      "put": {
-        "summary": "Take a seat at a game day, queue for one, say you're interested, or give it back",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "action": {
-                    "type": "string",
-                    "enum": [
-                      "seat",
-                      "waitlist",
-                      "interested",
-                      "out"
-                    ]
-                  }
-                },
-                "required": [
-                  "action"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Your seat, saved, and the day with it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "day": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/GameDay"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Null when you may take a seat but not read the day back."
-                    }
-                  },
-                  "required": [
-                    "day"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not an action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not let into the circle's server, or not sent from Kith",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not one you can see",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Seating is closed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/polls/{id}/response": {
       "put": {
         "summary": "The dates you can make, all at once; an empty list is none of them",
@@ -2464,8 +2152,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "campaign",
-                "game-day"
+                "campaign"
               ]
             },
             "required": true,
@@ -2537,8 +2224,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "campaign",
-                "game-day"
+                "campaign"
               ]
             },
             "required": true,
@@ -2598,8 +2284,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "campaign",
-                "game-day"
+                "campaign"
               ]
             },
             "required": true,
@@ -3022,123 +2707,6 @@
       }
     },
     "/campaigns/{id}/interest": {
-      "post": {
-        "summary": "Interested by typed Discord username, for somebody who could not sign in; public listings only",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "username": {}
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Noted, unconfirmed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "username": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "username"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a Discord username",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not from this origin",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a public listing",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "It has stopped taking signups",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Kith is not taking names for this right now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/game-days/{id}/interest": {
       "post": {
         "summary": "Interested by typed Discord username, for somebody who could not sign in; public listings only",
         "parameters": [
@@ -3685,7 +3253,7 @@
     },
     "/views": {
       "post": {
-        "summary": "One public page opened, for the visit counts: { page: front | game | game-day, id? }. Always 204; only this origin's own requests count",
+        "summary": "One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin's own requests count",
         "responses": {
           "204": {
             "description": "Counted, or not"

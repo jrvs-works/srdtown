@@ -2,7 +2,6 @@ import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SETTING_KEYS, setSetting, clearSetting } from "../src/db/settings.ts";
 import { channelOf } from "../src/attendance/thread.ts";
-import { destinationForDay } from "../src/game-days/notice.ts";
 import { catalog } from "../src/hub/catalog.ts";
 import { listingFor } from "../src/hub/listings.ts";
 import { loadProjectionTarget } from "../src/projection/target.ts";
@@ -28,7 +27,7 @@ async function run(sql: string, ...binds: unknown[]) {
 }
 
 beforeEach(async () => {
-  for (const table of ["sessions", "game_days", "campaigns", "games"]) await run(`DELETE FROM ${table}`);
+  for (const table of ["sessions", "campaigns", "games"]) await run(`DELETE FROM ${table}`);
   await run("INSERT OR IGNORE INTO users (discord_id, username, feed_token) VALUES ('jrvs', 'jrvs', 't-jrvs')");
   await setSetting(env, SETTING_KEYS.schedulingChannelId, PROD, FIRST_CIRCLE_ID);
   await setSetting(env, SETTING_KEYS.stagingChannelId, STAGING, FIRST_CIRCLE_ID);
@@ -40,18 +39,6 @@ beforeEach(async () => {
   );
   await run("INSERT INTO games (id, name, category, staging) VALUES ('ti', 'Twilight Imperium', 'board', 0)");
   await run("INSERT INTO games (id, name, category, staging) VALUES ('test-ti', 'Test TI', 'board', 1)");
-  for (const [id, gameId] of [
-    ["real-day", "ti"],
-    ["test-day", "test-ti"],
-  ]) {
-    await run(
-      "INSERT INTO game_days (id, kind, game_id, state, starts_at, ends_at, visibility) VALUES (?, 'single', ?, 'SEATING', ?, ?, 'public')",
-      id,
-      gameId,
-      later,
-      later + 8 * 3600,
-    );
-  }
   for (const [id, campaignId] of [
     ["real-s1", "real"],
     ["test-s1", "test-rpg"],
@@ -72,11 +59,6 @@ describe("where a test posts", () => {
     expect(await channelOf(env, (await loadProjectionTarget(env, "test-s1"))!)).toBe(STAGING);
   });
 
-  it("sends a test game's days to Staging", async () => {
-    expect((await destinationForDay(env, "real-day"))?.destination).toBe(PROD);
-    expect((await destinationForDay(env, "test-day"))?.destination).toBe(STAGING);
-  });
-
   it("keeps a test campaign's own channel, which is the organiser's to point under Staging", async () => {
     await run("UPDATE campaigns SET discord_channel_id = 'test-channel' WHERE id = 'test-rpg'");
     expect(await channelOf(env, (await loadProjectionTarget(env, "test-s1"))!)).toBe("test-channel");
@@ -85,7 +67,6 @@ describe("where a test posts", () => {
   it("posts nowhere, never the real channel, when Staging is not set", async () => {
     await clearSetting(env, SETTING_KEYS.stagingChannelId, FIRST_CIRCLE_ID);
     expect(await channelOf(env, (await loadProjectionTarget(env, "test-s1"))!)).toBeUndefined();
-    expect(await destinationForDay(env, "test-day")).toBeUndefined();
   });
 
   it("answers the same question from ids", async () => {
@@ -127,10 +108,6 @@ describe("who sees a test on the site", () => {
     expect(await listingFor(env, "campaign", "test-rpg", anyone)).toBeUndefined();
     expect(await listingFor(env, "campaign", "test-rpg", organiser)).toBeDefined();
     expect(await listingFor(env, "campaign", "real", anyone)).toBeDefined();
-
-    expect(await listingFor(env, "game-day", "test-day", anyone)).toBeUndefined();
-    expect(await listingFor(env, "game-day", "test-day", organiser)).toBeDefined();
-    expect(await listingFor(env, "game-day", "real-day", anyone)).toBeDefined();
   });
 
   it("leaves a test game out of the catalog for everybody but organisers", async () => {
@@ -150,12 +127,9 @@ describe("choosing a test", () => {
     expect(await isStagingParent(env, { gameId: "fresh-game" })).toBe(true);
   });
 
-  it("cannot change once there are sessions or game days, so nothing posted is left behind", async () => {
+  it("cannot change once there are sessions, so nothing posted is left behind", async () => {
     await expect(updateCampaign(env, "real", { staging: true }, "jrvs")).rejects.toThrow(/cannot become a test/);
     await expect(updateCampaign(env, "test-rpg", { staging: false }, "jrvs")).rejects.toThrow(/cannot become a test/);
-    await expect(putGame(env, "ti", { name: "Twilight Imperium", staging: true }, "jrvs")).rejects.toThrow(
-      /cannot become a test/,
-    );
     // Saying what it already is, is not a change.
     await updateCampaign(env, "test-rpg", { staging: true }, "jrvs");
     await putGame(env, "test-ti", { name: "Test TI", staging: true }, "jrvs");

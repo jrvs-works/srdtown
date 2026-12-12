@@ -1,7 +1,4 @@
-import { eq } from "drizzle-orm";
 import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { renderSignupPost } from "../game-days/render.ts";
 import { decodeCustomId, encodeCustomId } from "./custom-id.ts";
 import { deleteUserData, describeReceipt } from "../privacy/delete.ts";
 import {
@@ -12,17 +9,11 @@ import {
   renderAttendancePost,
 } from "../attendance/render.ts";
 import { registerRows } from "../attendance/assume.ts";
-import {
-  hostCheck,
-  isMultiDaySession,
-  setTablesPlayed,
-  tablesPlayedFor,
-} from "../attendance/tables.ts";
 import { isGm } from "../campaigns/roster.ts";
 import { cancelPlayed, takesIntent } from "../sessions/lifecycle.ts";
 import { adminUser, runnerOf } from "./admin-dm.ts";
 import { loadProjectionTarget, sessionTitle, targetCircle } from "../projection/target.ts";
-import { HOME_CIRCLE, campaignOfSession, circleOfGuild, circleOfSession } from "../circles/index.ts";
+import { HOME_CIRCLE, circleOfGuild } from "../circles/index.ts";
 import { canAct } from "../hub/visibility.ts";
 import { loginLink } from "../console/link.ts";
 import { issueLoginToken } from "../console/cookies.ts";
@@ -180,22 +171,6 @@ async function reschedule(interaction: Interaction, env: Env): Promise<Json> {
 
   const actor = actorOf(interaction);
   if (!actor) return ephemeral("Kith could not tell who asked.");
-
-  if (sessionId === FIND_A_DAY) {
-    // The sentinel is offered only to organisers, but a person can type any
-    // value they like — so the check is here as well as in the suggestions.
-    if (!(await mayRunCircle(env, interaction))) {
-      return ephemeral("Only an organiser can open a poll for a new day.");
-    }
-    return ephemeral(
-      [
-        "A day with no session attached needs to say what is being played and whether",
-        "it is one table or several, which is more than a modal should ask for.",
-        "",
-        "The console has a page for it: **Polls → Find a new day**.",
-      ].join("\n"),
-    );
-  }
 
   const target = await loadProjectionTarget(env, sessionId);
   if (!target) return ephemeral("Kith does not know that session.");
@@ -369,38 +344,18 @@ async function handleAutocomplete(interaction: Interaction, env: Env): Promise<J
       ? await sessionChoices(env, actor.id, String(focused.value ?? ""), new Date())
       : [];
 
-  /**
-   * "Find a new day" is a **synthetic choice**, not a fifth command.
-   *
-   * Opening an untargeted poll from Discord is the same paragraph modal with no
-   * session attached, so it belongs in the same option rather than in a command
-   * of its own — which is what keeps the surface at four.
-   *
-   * Offered only to somebody holding the organiser role, read off the payload
-   * Discord signed. It is a convenience and not the access check: the console
-   * route behind it does its own, and so does everything downstream.
-   */
-  if (actor && focused?.name === "event" && interaction.data?.name === "reschedule") {
-    if (await mayRunCircle(env, interaction)) {
-      choices.unshift({ name: "Find a new day — no session", value: FIND_A_DAY });
-    }
-  }
-
   return {
     type: InteractionResponseType.APPLICATION_COMMAND_AUTOCOMPLETE_RESULT,
     data: { choices: choices.slice(0, MAX_CHOICES) },
   };
 }
 
-/** The sentinel the synthetic choice carries. Not a session id, and never one. */
-export const FIND_A_DAY = "new-day";
-
 /**
  * Whether the person clicking may run `circleId`, the circle of the row they
  * are acting on (`canAct`): its owner, an organiser Kith keeps, or a holder of
  * its organiser role, read off the roles Discord signed into the payload. With
- * no row (a new day from `/reschedule`), the circle whose server the command
- * came from; a server Kith has no circle for has no organisers.
+ * no row, the circle whose server the command came from; a server Kith has no
+ * circle for has no organisers.
  */
 async function mayRunCircle(
   env: Env,
@@ -510,14 +465,8 @@ async function handleComponent(
       return handlePrivacy(interaction, env, ctx, id.arg);
     case "poll":
       return handlePoll(interaction, env, id.arg, id.target);
-    case "seat":
-      return handleSeat(interaction, env, id.arg, id.target);
     case "recap":
       return handleRecap(interaction, env, id.target);
-    case "tables":
-      return handleTables(interaction, env, id.target);
-    case "tables-who":
-      return handleTablesWho(interaction, env, id.target);
     case "suggest":
       return handleSuggest(interaction, env, id.target);
     case "gm":
@@ -543,7 +492,7 @@ async function handleNoGame(interaction: Interaction, env: Env, sessionId: strin
   const target = await loadProjectionTarget(env, sessionId);
   if (!target) return retiredPost();
 
-  const runner = await runnerOf(env, { campaignId: target.session.campaignId, gameDayId: target.session.gameDayId });
+  const runner = await runnerOf(env, { campaignId: target.session.campaignId });
   const allowed = actor.id === runner || actor.id === (await adminUser(env, targetCircle(target)));
   if (!allowed) return ephemeral("Only whoever ran the session can say it didn't happen.");
 
@@ -708,99 +657,6 @@ async function handleAttend(
   };
 }
 
-/**
- * Take a seat / Waitlist / Out / Refresh on a game day's signup post.
- *
- * The same shape as `handleAttend`, which is the point: serialise behind the
- * day's lock, write to D1, re-render from what was just written, and answer with
- * UPDATE_MESSAGE so the click rewrites the message it came from. The
- * interaction's own `message` is never parsed — a post is a snapshot of D1,
- * never a record of anything.
- *
- * Overflow is not refused. **Take a seat** on a full day becomes a waitlist
- * place at the next position, and the person is told which they got by the post
- * they get back — being shown the answer is kinder than being shown an error.
- *
- * Everyone else in the channel goes on seeing the post as it was until their own
- * next Refresh. That is the design and not a gap: the alternative is editing a
- * message from the outside, which is the one thing send-only forbids.
- */
-async function handleSeat(
-  interaction: Interaction,
-  env: Env,
-  arg: string | undefined,
-  gameDayId: string | undefined,
-): Promise<Json> {
-  if (!gameDayId) return retiredPost();
-
-  const actor = actorOf(interaction);
-  if (!actor) return ephemeral("Kith could not tell who clicked that.");
-
-  const day = await db(env)
-    .select({ day: schema.gameDays, game: schema.games })
-    .from(schema.gameDays)
-    .leftJoin(schema.games, eq(schema.gameDays.gameId, schema.games.id))
-    .where(eq(schema.gameDays.id, gameDayId))
-    .get();
-
-  // The day is gone, so the post in front of them is about nothing.
-  if (!day) return retiredPost();
-
-  const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(gameDayId));
-
-  // A click on a day that has stopped taking seats. The post cannot say so —
-  // Kith never edits one from the outside — so the person is told directly and
-  // the message is left exactly as it was rather than rewritten to look current
-  // when it is not.
-  const writing = arg === "in" || arg === "wait" || arg === "out";
-  if (writing && day.day.state !== "SEATING") {
-    return ephemeral(seatingClosed(day.day.state));
-  }
-
-  let state;
-  switch (arg) {
-    case "in":
-      state = await lock.takeSeat({ gameDayId, actor, prefer: "seat" });
-      break;
-    case "wait":
-      state = await lock.takeSeat({ gameDayId, actor, prefer: "waitlist" });
-      break;
-    case "out":
-      state = await lock.leaveSeat({ gameDayId, actor });
-      break;
-    case "refresh":
-      state = await lock.readSeats(gameDayId);
-      break;
-    default:
-      return retiredPost();
-  }
-
-  return {
-    type: InteractionResponseType.UPDATE_MESSAGE,
-    data: renderSignupPost({
-      day: day.day,
-      game: day.game,
-      signups: state.signups,
-      capacity: state.capacity,
-      asOf: new Date(),
-    }),
-  };
-}
-
-/** Why the click did nothing, in the words that say what happens next. */
-function seatingClosed(state: string): string {
-  switch (state) {
-    case "PROPOSED":
-      return "Seating for this day has not opened yet.";
-    case "LOCKED":
-      return "The table for this day is settled — talk to whoever is running it.";
-    case "CANCELLED":
-      return "This day was called off.";
-    default:
-      return "This day has already been played.";
-  }
-}
-
 /** A repeat tap on the morning reminder: what is counted, and how to change it. */
 function alreadyAnswered(intent: "in" | "out"): string {
   return intent === "in"
@@ -842,13 +698,8 @@ async function handleAttended(
   const target = await loadProjectionTarget(env, sessionId);
   if (!target) return retiredPost();
 
-  // Whichever parent the session has answers this. A campaign's is its GM; a
-  // day's is its host. A game day's session carries `campaign_id` null, so a
-  // campaign-only guard refuses the host of every day there is. A day with no
-  // host set fails closed — nobody claimed to have run it.
-  const allowed = target.campaign
-    ? await isGm(env, target.campaign.id, actor.id)
-    : target.gameDay?.hostUserId != null && target.gameDay.hostUserId === actor.id;
+  // The campaign's GM answers this; a session with no campaign fails closed.
+  const allowed = target.campaign ? await isGm(env, target.campaign.id, actor.id) : false;
   if (!allowed) {
     return ephemeral("Only whoever ran the session can correct the register.");
   }
@@ -860,20 +711,14 @@ async function handleAttended(
   // response — the one rewrite send-only allows.
   return {
     type: InteractionResponseType.UPDATE_MESSAGE,
-    // The same option the drain renders with. Two render sites for one post
-    // that disagree about whether it has a Tables block would drop the block —
-    // and the button under it — on the first toggle, permanently.
-    data: correctionPost(target, await registerRows(env, sessionId), new Date(), {
-      multiDay: await isMultiDaySession(env, sessionId),
-    }),
+    data: correctionPost(target, await registerRows(env, sessionId), new Date()),
   };
 }
 
 /**
  * Refresh on a correction post.
  *
- * What the Tables-played confirmation means by "on the post on its next
- * Refresh". No write, so no lock and no guard past `loadProjectionTarget` — it
+ * No write, so no lock and no guard past `loadProjectionTarget` — it
  * is the same read-only re-render the attendance post's own Refresh is, and the
  * click came from the message it rewrites, which is the one rewrite send-only
  * allows.
@@ -891,9 +736,7 @@ async function handleCorrection(
 
   return {
     type: InteractionResponseType.UPDATE_MESSAGE,
-    data: correctionPost(target, await registerRows(env, sessionId), new Date(), {
-      multiDay: await isMultiDaySession(env, sessionId),
-    }),
+    data: correctionPost(target, await registerRows(env, sessionId), new Date()),
   };
 }
 
@@ -996,105 +839,6 @@ function noteModal(sessionId: string, current: string): Json {
 
 const NOTE_INPUT = "note";
 
-/**
- * **Tables played**, and the ephemeral chain it opens.
- *
- * Three steps, all ephemeral: a select of the people marked attended, a modal
- * prefilled from D1, and a sentence saying what was stored. The correction post
- * is not rewritten at any point — rewriting it would replace the toggles
- * everybody else is using with one organiser's select, permanently. The line
- * appears on the post's next Refresh.
- */
-async function handleTables(
-  interaction: Interaction,
-  env: Env,
-  sessionId: string | undefined,
-): Promise<Json> {
-  if (!sessionId) return retiredPost();
-
-  const actor = actorOf(interaction);
-  if (!actor) return ephemeral("Kith could not tell who clicked that.");
-
-  const refusal = await refuseUnlessHost(env, interaction, sessionId, actor.id);
-  if (refusal) return refusal;
-
-  const register = await registerRows(env, sessionId);
-  const came = register.filter((row) => row.attended).slice(0, MAX_CHOICES);
-  if (came.length === 0) {
-    return ephemeral("Nobody is marked as having come, so there is nothing to record yet.");
-  }
-
-  return ephemeral("Who do you want to record a table for?", [
-    {
-      type: ComponentType.ACTION_ROW,
-      components: [
-        {
-          type: ComponentType.STRING_SELECT,
-          custom_id: encodeCustomId({ action: "tables-who", target: sessionId }),
-          placeholder: "Somebody who came",
-          options: came.map((row) => ({
-            label: row.name.slice(0, 100),
-            value: row.userId,
-            ...(row.tablesPlayed ? { description: row.tablesPlayed.slice(0, 100) } : {}),
-          })),
-        },
-      ],
-    },
-  ]);
-}
-
-/** The select. It answers with the modal, prefilled from D1 and never from the message. */
-async function handleTablesWho(
-  interaction: Interaction,
-  env: Env,
-  sessionId: string | undefined,
-): Promise<Json> {
-  if (!sessionId) return retiredPost();
-
-  const actor = actorOf(interaction);
-  if (!actor) return ephemeral("Kith could not tell who chose that.");
-
-  const refusal = await refuseUnlessHost(env, interaction, sessionId, actor.id);
-  if (refusal) return refusal;
-
-  const userId = interaction.data?.values?.[0];
-  if (!userId) return ephemeral("Kith could not tell who that was.");
-
-  return tablesModal(sessionId, userId, (await tablesPlayedFor(env, sessionId, userId)) ?? "");
-}
-
-function tablesModal(sessionId: string, userId: string, current: string): Json {
-  return {
-    type: InteractionResponseType.MODAL,
-    data: {
-      // Namespace, action, the person and the session — well inside Discord's
-      // hundred, which `encodeCustomId` throws on rather than truncating.
-      custom_id: encodeCustomId({ action: "tables-line", arg: userId, target: sessionId }),
-      title: "Tables played",
-      components: [
-        {
-          type: ComponentType.ACTION_ROW,
-          components: [
-            {
-              type: ComponentType.TEXT_INPUT,
-              custom_id: TABLES_INPUT,
-              style: TextInputStyle.SHORT,
-              label: "What did they play?",
-              placeholder: "Blades, then Fiasco",
-              value: current,
-              max_length: 140,
-              required: false,
-            },
-          ],
-        },
-      ],
-    },
-  };
-}
-
-const TABLES_INPUT = "tables";
-
-/** The one guard, in one place, so the button and the select cannot disagree. */
 const RECAP_INPUT = "recap";
 
 /**
@@ -1125,9 +869,6 @@ async function handleRecap(
 
   const may = await mayRecap(env, target.session.campaignId, sessionId, actor.id);
   if (may === "no") return ephemeral("Only whoever ran it can write the recap.");
-  if (may === "no-host") {
-    return ephemeral("Nobody is down as running this day — set a host in the console first.");
-  }
 
   return {
     type: InteractionResponseType.MODAL,
@@ -1182,39 +923,6 @@ async function submitRecap(
       return ephemeral("Nothing in the box, so nothing was written.");
     case "not-yours":
       return ephemeral("Only whoever ran it can write the recap.");
-    case "nobody-running-it":
-      return ephemeral("Nobody is down as running this day — set a host in the console first.");
-    default:
-      return retiredPost();
-  }
-}
-
-async function refuseUnlessHost(
-  env: Env,
-  interaction: Interaction,
-  sessionId: string,
-  userId: string,
-): Promise<Json | undefined> {
-  switch (await hostCheck(env, sessionId, userId)) {
-    case "yes":
-      return undefined;
-    case "no":
-      return ephemeral("Only whoever ran the day can record what was played.");
-    case "no-host":
-      // Nothing writes `game_days.host_user_id` yet, so a day with no host is
-      // every day — refusing here would refuse the whole feature, and the
-      // console page the refusal used to name does not exist. Whoever may run
-      // the session's circle or campaign stands in (`canAct`): still closed to
-      // a player, and still failing closed when the role id is unseeded. The
-      // host column stays the narrower check for when a writer lands.
-      return (await mayRunCircle(
-        env,
-        interaction,
-        await circleOfSession(env, sessionId),
-        await campaignOfSession(env, sessionId),
-      ))
-        ? undefined
-        : ephemeral("Only an organiser can record what was played.");
     default:
       return retiredPost();
   }
@@ -1230,7 +938,6 @@ async function handleModal(interaction: Interaction, env: Env): Promise<Json> {
   if (!id || !id.target) return retiredPost();
 
   if (id.action === "poll-open") return openDatePoll(interaction, env, id.target);
-  if (id.action === "tables-line") return submitTablesPlayed(interaction, env, id.arg, id.target);
   if (id.action === "recap-body") return submitRecap(interaction, env, id.target);
   if (id.action !== "attend-note") return retiredPost();
 
@@ -1335,35 +1042,3 @@ function retiredPost(): Json {
   return ephemeral("This post is retired — its buttons no longer do anything. Try `/upcoming`.");
 }
 
-/**
- * The last step. It answers ephemerally with what was stored — never with
- * UPDATE_MESSAGE, because the message this chain started from is the correction
- * post and it belongs to everybody using its toggles.
- */
-async function submitTablesPlayed(
-  interaction: Interaction,
-  env: Env,
-  userId: string | undefined,
-  sessionId: string | undefined,
-): Promise<Json> {
-  if (!userId || !sessionId) return retiredPost();
-
-  const actor = actorOf(interaction);
-  if (!actor) return ephemeral("Kith could not tell who submitted that.");
-
-  const refusal = await refuseUnlessHost(env, interaction, sessionId, actor.id);
-  if (refusal) return refusal;
-
-  const text =
-    interaction.data?.components
-      ?.flatMap((row) => row.components)
-      .find((input) => input.custom_id === TABLES_INPUT)?.value ?? "";
-
-  const stored = await setTablesPlayed(env, sessionId, userId, text);
-
-  return ephemeral(
-    stored === null
-      ? "Cleared. It will be off the post on its next Refresh."
-      : `Stored: ${stored}. It will be on the post on its next Refresh.`,
-  );
-}

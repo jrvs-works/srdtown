@@ -2,6 +2,10 @@ import { resetSettings } from "./reset-settings.ts";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CIRCLE_KEYS, SETTING_KEYS, getSetting, requireGuildId, setSetting, setGlobalSetting } from "../src/db/settings.ts";
+
+/** Circle keys the migrations moved that game days used, retired with them. */
+const RETIRED_KEYS = ["attendance.lead_days", "gameday.lock_lead_hours"];
+const MIGRATED_KEYS = new Set([...CIRCLE_KEYS, ...RETIRED_KEYS]);
 import { adoptionStatements } from "../src/db/seed-sql.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 
@@ -88,15 +92,15 @@ describe("settings", () => {
     const [copy, remove] = settle();
     const keys = (sql: string | undefined) =>
       new Set([...(sql ?? "").matchAll(/'([a-z_.]+)'/g)].map((m) => m[1]).filter((k) => k !== "kith" && k !== "$"));
-    expect(keys(copy)).toEqual(CIRCLE_KEYS);
-    expect(keys(remove)).toEqual(new Set([...CIRCLE_KEYS, SETTING_KEYS.guildId]));
+    expect(keys(copy)).toEqual(MIGRATED_KEYS);
+    expect(keys(remove)).toEqual(new Set([...MIGRATED_KEYS, SETTING_KEYS.guildId]));
   });
 
   it("copies every one of a circle's keys in migration 0029, and none of Kith's own", () => {
     const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0029_"));
     const copy = migration?.queries.find((q) => q.includes("INSERT OR IGNORE INTO `circle_settings`")) ?? "";
     const listed = [...copy.matchAll(/'([a-z_.]+)'/g)].map((m) => m[1]).filter((k) => k !== "kith");
-    expect(new Set(listed)).toEqual(CIRCLE_KEYS);
+    expect(new Set(listed)).toEqual(MIGRATED_KEYS);
   });
 });
 

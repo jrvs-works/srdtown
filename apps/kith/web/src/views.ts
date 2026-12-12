@@ -3,7 +3,7 @@
  * (src/obs/views.ts). Sends only which page; Kith keeps a count per day and
  * nothing about who. Never in the way: failures are ignored.
  */
-type View = { page: "front" } | { page: "game"; id: string } | { page: "game-day"; id: string };
+type View = { page: "front" } | { page: "game"; id: string };
 
 /**
  * The pages a newcomer lands on. Not `/join/...`: a join link only forwards
@@ -14,8 +14,6 @@ export function viewFor(pathname: string): View | undefined {
     if (pathname === "/") return { page: "front" };
     const game = /^\/games\/([^/]+)\/?$/.exec(pathname);
     if (game) return { page: "game", id: decodeURIComponent(game[1]!) };
-    const day = /^\/table\/game-day\/([^/]+)\/?$/.exec(pathname);
-    if (day) return { page: "game-day", id: decodeURIComponent(day[1]!) };
   } catch {
     // A mangled address isn't a page anybody can see.
   }

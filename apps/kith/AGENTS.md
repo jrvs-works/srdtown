@@ -20,39 +20,44 @@ rules that are easy to violate by accident.
   that came *from* that message. The one exception is the cutover strip-components step.
 - **Kith's database is the source of truth.** Discord and Google are projections. Never
   read state back out of a Discord message.
-- **Words live in EmDash; state lives in D1.** Every word a visitor reads (game copy,
-  characters, knowledge pages, links, the site's own copy) is written in kith-cms
-  (`cms/`, admin at admin.kith.town) and read over the `CMS` service binding.
-  Anything a rule reads (rosters, attendance, schedules, signups, visibility of a
-  table) stays in D1. A game is born in EmDash; its D1 row follows it. The
-  exceptions are words people write on the site, because they can't reach the CMS:
-  a player's own character, kept on their roster row, and a session's episode name,
-  given by its GM afterwards and kept on the session row. `docs/CMS.md`.
+- **Words are leaving EmDash for D1's `words` table.** Every word a visitor reads (game
+  copy, characters, knowledge pages, links, the site's own copy) is an entry of a
+  collection: read from `words` once that collection has rows there, otherwise from
+  kith-cms over the `CMS` binding (`src/cms/client.ts`). Media are served from the
+  `MEDIA` R2 bucket. Add no new reader of the CMS binding: it is being removed
+  (`docs/CMS.md`, "Retiring EmDash"). Anything a rule reads (rosters, attendance,
+  schedules, signups, visibility of a table) stays in its own D1 tables. A player's own
+  character stays on their roster row, and a session's episode name on the session row.
 - **Discord is the only identity system.** `identify` scope only; never request `guilds`.
   Who may run a circle is `canAct` (`src/hub/visibility.ts`) and nothing else: its owner
   and organisers, which Kith stores, its server's organiser role, read with the bot token
   or off a signed interaction, and a campaign's GMs for that campaign. Beside it, only
-  the person an ask was sent to (a day's host, the GM a door request was DMed to, a
-  poll's opener) may answer that one ask.
-- **A row knows its circle.** Every campaign, game, game day and date poll names its
+  the person an ask was sent to (the GM a door request was DMed to, a poll's
+  opener) may answer that one ask.
+- **A row knows its circle.** Every campaign, game and date poll names its
   circle when it is made (`test/circle-inserts.test.ts` holds it), and reads only its own
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads
   `HOME_CIRCLE`. One circle's organisers never act on another's games (`canAct`).
 - **The command surface is four commands.** Administration belongs in the console. If a new
   command seems necessary, that is a sign the console needs a page.
-- **Signups attach to campaigns at formation and to game days — never to an individual
-  session.** Enforced by a CHECK constraint.
+- **Kith runs campaigns only (one-shots included).** Game days are retired: their D1
+  tables and columns stay, but no code reads or writes them, and an old game-day or
+  board-game address redirects rather than 404s. Signups attach to a campaign at
+  formation, never to an individual session (a CHECK constraint).
+- **Old public addresses keep working** (Jrvs). Every game URL already shared
+  (`/games/<slug>`, `/games/<slug>/<page>`, `/table/<kind>/<id>[/<slug>]`,
+  `/join/<kind>/<id>`, `/ics/...` feeds) still answers, or redirects to its new address.
+  Never let one 404 when the site's routes change.
 - **Once a campaign has a roster, attendance is unanimous.** Silence is in, and one
   `out` from a roster member puts the evening on hold. Kith then DMs the GM, and
   nothing reaches the table until the GM picks: call it off, or find another date
   (a date poll). Kith never cancels on its own. `src/sessions/gm-call.ts`. A quorum is what a table still being *found* is measured by: a
-  forming campaign, a game day. `campaigns.quorum` is the opt-out and the only one,
+  forming campaign. `campaigns.quorum` is the opt-out and the only one,
   and which rule applies is derived in `src/attendance/quorum.ts` rather than stored.
   Nothing else may decide it a second way.
 - **Admin goes by DM; players read the channel.** Anything only whoever runs a game acts
   on (the can't-make-it call, letting somebody in, the register and recap, a stop sign
-  or suggestion for them) is DMed to that person: the campaign's GM, the day's host, or
-  the admin in Settings (`src/discord/admin-dm.ts`). The bot DMs nobody else. Closed
+  or suggestion for them) is DMed to that person: the campaign's GM, or the admin in Settings (`src/discord/admin-dm.ts`). The bot DMs nobody else. Closed
   DMs fall back to the approvals channel or the thread, never in front of the table.
 - **Never write to the user's Social calendar.** Kith writes only to the Kith calendar.
 - **Test games never reach prod.** A campaign or game marked `staging` posts only to the

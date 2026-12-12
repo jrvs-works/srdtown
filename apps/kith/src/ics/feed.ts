@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { loadProjectionTarget } from "../projection/target.ts";
@@ -52,8 +52,8 @@ export async function feedFor(
 
   const mine = campaignId === undefined ? campaigns : [campaignId];
 
-  const sessionIds = [
-    ...(mine.length > 0
+  const sessionIds =
+    mine.length > 0
       ? await db(env)
           .select({ id: schema.sessions.id })
           .from(schema.sessions)
@@ -61,12 +61,7 @@ export async function feedFor(
           .orderBy(asc(schema.sessions.startsAt))
           .all()
           .then((rows) => rows.map((row) => row.id))
-      : []),
-    // Game days are the holder's own signups, and only on the whole-server feed:
-    // a day is nobody's campaign, so narrowing to one campaign excludes it by
-    // construction rather than by a filter somebody has to remember.
-    ...(campaignId === undefined ? await signedUpDays(env, holder.discordId) : []),
-  ];
+      : [];
 
   const events: IcsEvent[] = [];
   for (const id of sessionIds) {
@@ -81,84 +76,29 @@ export async function feedFor(
 }
 
 /**
- * One board game's feed: every day of it the holder may see, seat or no seat,
- * so a calendar shows the next Twilight Imperium before anybody has signed up.
- * Cancelled days drop out because their sessions project as cancelled.
+ * The whole response, text and headers.
+ *
+ * `private` on the cache header, not `public`: the token is in the path, so a
+ * shared cache holding this response is a shared cache holding the credential.
  */
-export async function gameFeedFor(env: Env, feedToken: string, gameId: string): Promise<Feed | undefined> {
+/**
+ * A board game's feed (`/ics/<token>/game/<id>.ics`) listed its game days.
+ * Game days are gone, but calendars already subscribed to one keep asking, so
+ * a real token gets a valid, empty calendar under the game's name rather than
+ * a 404 that some clients report as a broken subscription.
+ */
+export async function retiredGameFeedFor(env: Env, feedToken: string, gameId: string): Promise<Feed | undefined> {
   const holder = await db(env)
     .select({ discordId: schema.users.discordId })
     .from(schema.users)
     .where(eq(schema.users.feedToken, feedToken))
     .get();
   if (!holder) return undefined;
-  const game = await db(env).select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-  if (!game || game.category !== "board") return undefined;
-
-  const viewer = { userId: holder.discordId, organiser: false };
-  const days = await db(env)
-    .select({ id: schema.gameDays.id })
-    .from(schema.gameDays)
-    .where(eq(schema.gameDays.gameId, gameId))
-    .all();
-  const visible: string[] = [];
-  for (const day of days) {
-    if (await listingFor(env, "game-day", day.id, viewer)) visible.push(day.id);
-  }
-
-  const sessionIds =
-    visible.length === 0
-      ? []
-      : await db(env)
-          .select({ id: schema.sessions.id })
-          .from(schema.sessions)
-          .where(inArray(schema.sessions.gameDayId, visible))
-          .orderBy(asc(schema.sessions.startsAt))
-          .all()
-          .then((rows) => rows.map((row) => row.id));
-
-  const events: IcsEvent[] = [];
-  for (const id of sessionIds) {
-    const target = await loadProjectionTarget(env, id);
-    if (target) events.push(await icsEventFor(target));
-  }
-  return { name: `Kith — ${game.name}`, events };
+  const game = await db(env).select({ name: schema.games.name }).from(schema.games).where(eq(schema.games.id, gameId)).get();
+  if (!game) return undefined;
+  return { name: `Kith — ${game.name}`, events: [] };
 }
 
-/** The sessions of the game days this person holds a live claim on. */
-async function signedUpDays(env: Env, userId: string): Promise<string[]> {
-  const days = await db(env)
-    .select({ targetId: schema.signups.targetId })
-    .from(schema.signups)
-    .where(
-      and(
-        eq(schema.signups.targetType, "game_day"),
-        eq(schema.signups.userId, userId),
-        // Withdrawn is not "coming". A day somebody left should leave their
-        // calendar, and it does because the event is simply not emitted.
-        sql`${schema.signups.state} <> 'out'`,
-      ),
-    )
-    .all()
-    .then((rows) => rows.map((row) => row.targetId));
-
-  if (days.length === 0) return [];
-
-  return db(env)
-    .select({ id: schema.sessions.id })
-    .from(schema.sessions)
-    .where(inArray(schema.sessions.gameDayId, days))
-    .orderBy(asc(schema.sessions.startsAt))
-    .all()
-    .then((rows) => rows.map((row) => row.id));
-}
-
-/**
- * The whole response, text and headers.
- *
- * `private` on the cache header, not `public`: the token is in the path, so a
- * shared cache holding this response is a shared cache holding the credential.
- */
 export async function icsResponse(
   env: Env,
   feed: Feed,

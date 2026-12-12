@@ -233,8 +233,8 @@ describe("what the page says a change costs", () => {
   it("gives every field its default, so a blank one is not a mystery", async () => {
     const view = await settingsView(env);
     expect(
-      view.find((f) => f.key === SETTING_KEYS.gameDayLockLeadHours)?.fallback,
-    ).toBe(48);
+      view.find((f) => f.key === SETTING_KEYS.pollWindowHours)?.fallback,
+    ).toBe(72);
   });
 });
 

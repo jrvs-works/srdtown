@@ -438,100 +438,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/game-days": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The game days still to come that you can see, soonest first */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Game days */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            gameDays: components["schemas"]["GameDay"][];
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/game-days/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One game day and its seats */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The day */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["GameDay"];
-                    };
-                };
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not one you can see */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/polls/{id}": {
         parameters: {
             query?: never;
@@ -668,108 +574,6 @@ export type paths = {
                     };
                 };
                 /** @description It has stopped taking answers */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/game-days/{id}/seat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Take a seat at a game day, queue for one, say you're interested, or give it back */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        action: "seat" | "waitlist" | "interested" | "out";
-                    };
-                };
-            };
-            responses: {
-                /** @description Your seat, saved, and the day with it */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @description Null when you may take a seat but not read the day back. */
-                            day: components["schemas"]["GameDay"] | null;
-                        };
-                    };
-                };
-                /** @description Not an action */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not let into the circle's server, or not sent from Kith */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not one you can see */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Seating is closed */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -982,7 +786,7 @@ export type paths = {
                 query?: never;
                 header?: never;
                 path: {
-                    kind: "campaign" | "game-day";
+                    kind: "campaign";
                     id: string;
                 };
                 cookie?: never;
@@ -1042,7 +846,7 @@ export type paths = {
                 query?: never;
                 header?: never;
                 path: {
-                    kind: "campaign" | "game-day";
+                    kind: "campaign";
                     id: string;
                 };
                 cookie?: never;
@@ -1099,7 +903,7 @@ export type paths = {
                 query?: never;
                 header?: never;
                 path: {
-                    kind: "campaign" | "game-day";
+                    kind: "campaign";
                     id: string;
                     slug: string;
                 };
@@ -1604,108 +1408,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/game-days/{id}/interest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Interested by typed Discord username, for somebody who could not sign in; public listings only */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        username?: unknown;
-                    };
-                };
-            };
-            responses: {
-                /** @description Noted, unconfirmed */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {boolean} */
-                            ok: true;
-                            username: string;
-                        };
-                    };
-                };
-                /** @description Not a Discord username */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not from this origin */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a public listing */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description It has stopped taking signups */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Kith is not taking names for this right now */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/sessions/{id}/title": {
         parameters: {
             query?: never;
@@ -2084,7 +1786,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** One public page opened, for the visit counts: { page: front | game | game-day, id? }. Always 204; only this origin's own requests count */
+        /** One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin's own requests count */
         post: {
             parameters: {
                 query?: never;
@@ -2155,7 +1857,6 @@ export type components = {
             state: string;
             location: string | null;
             campaignId: string | null;
-            gameDayId: string | null;
             rosterSize: number;
             tally: {
                 in: number;
@@ -2204,12 +1905,12 @@ export type components = {
         };
         Listing: {
             /** @enum {string} */
-            kind: "campaign" | "game-day";
+            kind: "campaign";
             id: string;
             name: string;
             state: string;
             visibility: components["schemas"]["Visibility"];
-            /** @description Takes signups: a FORMING campaign, a SEATING day. */
+            /** @description Takes signups: a FORMING campaign. */
             open: boolean;
             game: {
                 id: string;
@@ -2224,7 +1925,7 @@ export type components = {
             logoUrl: string | null;
             system: string | null;
             soundUrl: string | null;
-            /** @description A campaign's GM, a day's host. */
+            /** @description The campaign's GM. */
             lead: components["schemas"]["Person"] | null;
             capacity: number | null;
             taken: number;
@@ -2281,7 +1982,6 @@ export type components = {
         Session: {
             id: string;
             campaignId: string | null;
-            gameDayId: string | null;
             number: number | null;
             title: string | null;
             startsAt: number;
@@ -2293,12 +1993,6 @@ export type components = {
                 /** @enum {string|null} */
                 intent: "in" | "out" | "maybe" | null;
             }[];
-        };
-        GameDay: {
-            id: string;
-            circleId: string;
-            listing: components["schemas"]["Listing"];
-            seats: components["schemas"]["Seat"][];
         };
         Poll: {
             id: string;
@@ -2318,7 +2012,7 @@ export type components = {
             outcome: "open" | "won" | "lost" | "withdrawn";
             /** @description How many can make it. */
             available: number;
-            /** @description Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else); a game day's poll, to its circle. */
+            /** @description Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else). */
             people: components["schemas"]["Person"][] | null;
             /** @description Whether you picked it; null when you haven't answered the poll at all. */
             mine: boolean | null;
@@ -2367,7 +2061,7 @@ export type components = {
         };
         GameSummary: {
             /** @enum {string} */
-            kind: "campaign" | "board" | "day";
+            kind: "campaign";
             slug: string;
             name: string;
             state: string;
@@ -2384,7 +2078,7 @@ export type components = {
             mine: boolean;
             open: boolean;
         };
-        HomeBase: components["schemas"]["CampaignHome"] | components["schemas"]["BoardHome"];
+        HomeBase: components["schemas"]["CampaignHome"];
         CampaignHome: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2402,22 +2096,6 @@ export type components = {
             calendarUrl: string | null;
             links: components["schemas"]["TableLink"][];
             pages: components["schemas"]["PageSummary"][];
-        };
-        BoardHome: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "board";
-            slug: string;
-            game: components["schemas"]["CatalogEntry"];
-            canEdit: boolean;
-            upcoming: {
-                listing: components["schemas"]["Listing"];
-                seats: components["schemas"]["Seat"][];
-            }[];
-            calendarUrl: string | null;
-            played: number;
         };
         PublicCampaign: {
             slug: string;

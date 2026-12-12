@@ -155,7 +155,7 @@ describe("reading the hub", () => {
     const { listings } = (await (await call("GET", "/api/hub/listings")).json()) as {
       listings: { id: string; kind: string }[];
     };
-    expect(listings.map((l) => l.id)).toEqual(["hollowmere", "arcs-afternoon"]);
+    expect(listings.map((l) => l.id)).toEqual(["hollowmere"]);
   });
 
   it("shows organisers everything", async () => {
@@ -246,13 +246,6 @@ describe("signing up from the site", () => {
     expect(await db(env).select().from(schema.signups).all()).toEqual([]);
   });
 
-  it("takes a game-day seat through the same lock the buttons use", async () => {
-    const response = await call("POST", "/api/hub/game-days/arcs-afternoon/seat", await as("1001"), { action: "seat" });
-    expect(await response.json()).toMatchObject({ listing: { taken: 1, mine: "in", capacity: 2 } });
-
-    const out = await call("POST", "/api/hub/game-days/arcs-afternoon/seat", await as("1001"), { action: "out" });
-    expect(await out.json()).toMatchObject({ listing: { taken: 0, mine: null } });
-  });
 });
 
 describe("saying in or out from the site", () => {
@@ -284,35 +277,6 @@ describe("saying in or out from the site", () => {
 
     const theirs = (await (await call("GET", "/api/hub/agenda", await as("1002"))).json()) as { rows: unknown[] };
     expect(theirs.rows).toEqual([]);
-  });
-});
-
-describe("a game day on the agenda", () => {
-  beforeEach(async () => {
-    await db(env).update(schema.gameDays).set({ visibility: "members", hostUserId: "1003" });
-    await db(env).insert(schema.sessions).values({
-      id: "d1",
-      kind: "one_off",
-      gameDayId: "arcs-afternoon",
-      startsAt: later,
-      endsAt: later + 3600,
-    });
-  });
-
-  it("is on the host's agenda and theirs to answer, seat or no seat", async () => {
-    const agenda = (await (await call("GET", "/api/hub/agenda", await as("1003"))).json()) as {
-      rows: { sessionId: string; mine: boolean; canAnswer: boolean }[];
-    };
-    expect(agenda.rows).toMatchObject([{ sessionId: "d1", mine: true, canAnswer: true }]);
-  });
-
-  it("shows the waitlist the day without letting them answer for it", async () => {
-    await db(env).insert(schema.signups).values({ targetType: "game_day", targetId: "arcs-afternoon", userId: "1002", state: "waitlisted", position: 1 });
-    const agenda = (await (await call("GET", "/api/hub/agenda", await as("1002"))).json()) as {
-      rows: { sessionId: string; mine: boolean; canAnswer: boolean }[];
-    };
-    expect(agenda.rows).toMatchObject([{ sessionId: "d1", mine: true, canAnswer: false }]);
-    expect((await call("POST", "/api/hub/sessions/d1/intent", await as("1002"), { intent: "in" })).status).toBe(403);
   });
 });
 
@@ -457,26 +421,15 @@ describe("each game's home base", () => {
     expect((await call("GET", "/api/hub/homes/daggerheart")).status).toBe(404);
   });
 
-  it("gives a board game its upcoming days and who has a seat", async () => {
-    await db(env).insert(schema.signups).values({ targetType: "game_day", targetId: "arcs-afternoon", userId: "1002", state: "in", position: 1 });
-    const seated = (await (await call("GET", "/api/hub/homes/arcs", await as("1002"))).json()) as { home: Home };
-    expect(seated.home.kind).toBe("board");
-    expect(seated.home.upcoming.map((d) => d.listing?.id)).toEqual(["arcs-afternoon"]);
-    expect(seated.home.upcoming[0]!.seats?.map((s) => s.person?.name)).toEqual(["Grace"]);
-    const stranger = (await (await call("GET", "/api/hub/homes/arcs", await as("1001"))).json()) as { home: Home };
-    expect(stranger.home.upcoming[0]!.seats?.map((s) => s.person)).toEqual([null]);
-  });
-
   it("lists every game the viewer may see on the hub, and nothing else", async () => {
     const anon = (await (await call("GET", "/api/hub/homes")).json()) as { games: { slug: string; kind: string }[] };
     expect(anon.games.map((g) => [g.kind, g.slug])).toEqual([
       ["campaign", "hollowmere"],
-      ["board", "arcs"],
     ]);
 
     roles["1003"] = [ORGANISER_ROLE];
     const boss = (await (await call("GET", "/api/hub/homes", await as("1003"))).json()) as { games: { slug: string }[] };
-    expect(boss.games.map((g) => g.slug)).toEqual(["hollowmere", "secret", "arcs"]);
+    expect(boss.games.map((g) => g.slug)).toEqual(["hollowmere", "secret"]);
   });
 });
 
@@ -624,47 +577,15 @@ describe("a player writing their own character", () => {
   });
 });
 
-describe("the hub's loose ends", () => {
-  it("keeps a day with no board game findable, and marks a board game open when any day is", async () => {
-    await db(env).insert(schema.gameDays).values([
-      { id: "big-day", kind: "multi", title: "Big day", state: "SEATING", startsAt: later, endsAt: later + 3600, visibility: "public" },
-      { id: "arcs-locked", kind: "single", gameId: "arcs", state: "LOCKED", startsAt: later - 3600 * 24, endsAt: later - 3600 * 20, visibility: "public" },
-    ]);
-    await env.DB.prepare(`UPDATE game_days SET state = 'SEATING' WHERE id = 'arcs-afternoon'`).run();
-    await db(env).insert(schema.signups).values({ targetType: "game_day", targetId: "arcs-afternoon", userId: "1002", state: "in", position: 1 });
-    const { games } = (await (await call("GET", "/api/hub/homes", await as("1002"))).json()) as {
-      games: { kind: string; slug: string; open: boolean; mine: boolean; state: string }[];
-    };
-    expect(games.find((g) => g.slug === "big-day")).toMatchObject({ kind: "day", open: true });
-    expect(games.find((g) => g.slug === "arcs")).toMatchObject({ kind: "board", open: true, mine: true, state: "SEATING" });
-  });
-});
-
 describe("each game's calendar", () => {
-  it("hands a player in one of the game's days their own feed of it, and nobody else one", async () => {
-    await db(env).insert(schema.sessions).values({ id: "d1", kind: "one_off", gameDayId: "arcs-afternoon", startsAt: later, endsAt: later + 3600 });
-    await env.DB.prepare(`UPDATE game_days SET state = 'SEATING' WHERE id = 'arcs-afternoon'`).run();
-    await db(env).insert(schema.signups).values([
-      { targetType: "game_day", targetId: "arcs-afternoon", userId: "1001", state: "in", position: 1 },
-      { targetType: "game_day", targetId: "arcs-afternoon", userId: "1002", state: "interested", position: 2 },
-    ]);
-    const urlFor = async (who?: string) =>
-      ((await (await call("GET", "/api/hub/homes/arcs", who ? await as(who) : undefined)).json()) as { home: { calendarUrl: string | null } }).home.calendarUrl;
-
-    // Signed out, only interested, or an organiser off the table: no calendar.
-    expect(await urlFor()).toBeNull();
-    expect(await urlFor("1002")).toBeNull();
-    expect(await urlFor("1003")).toBeNull();
-
-    const { home } = (await (await call("GET", "/api/hub/homes/arcs", await as("1001"))).json()) as { home: { calendarUrl: string } };
-    expect(home.calendarUrl).toBe("https://kith.test/ics/t-1001/game/arcs.ics");
+  it("keeps a board game's old feed valid and empty for a real token", async () => {
     const feed = await call("GET", "/ics/t-1001/game/arcs.ics");
     expect(feed.status).toBe(200);
-    expect(await feed.text()).toContain("BEGIN:VEVENT");
-
-    // A TTRPG system is not a board game, and a wrong token is nobody.
-    expect((await call("GET", "/ics/t-1001/game/daggerheart.ics")).status).toBe(404);
+    const text = await feed.text();
+    expect(text).toContain("BEGIN:VCALENDAR");
+    expect(text).not.toContain("BEGIN:VEVENT");
     expect((await call("GET", "/ics/nope/game/arcs.ics")).status).toBe(404);
+    expect((await call("GET", "/ics/t-1001/game/nope.ics")).status).toBe(404);
   });
 
   it("gives a public campaign's feed to anyone signed in, and a members-only one to its roster only", async () => {
@@ -759,18 +680,14 @@ describe("the site's views under /api/v1", () => {
   const pairs: [string, string][] = [
     ["/api/hub/listings", "/api/v1/listings"],
     ["/api/hub/listings/campaign/hollowmere", "/api/v1/listings/campaign/hollowmere"],
-    ["/api/hub/listings/game-day/arcs-afternoon", "/api/v1/listings/game-day/arcs-afternoon"],
     ["/api/hub/tables/campaign/hollowmere", "/api/v1/tables/campaign/hollowmere"],
     ["/api/hub/games", "/api/v1/games"],
     ["/api/hub/homes", "/api/v1/homes"],
     ["/api/hub/homes/hollowmere", "/api/v1/homes/hollowmere"],
-    ["/api/hub/homes/arcs", "/api/v1/homes/arcs"],
     ["/api/hub/agenda?scope=public", "/api/v1/agenda"],
     ["/api/hub/agenda?scope=mine", "/api/v1/me/agenda"],
     ["/api/hub/agenda?scope=mine", "/api/v1/agenda?scope=mine"],
     ["/api/hub/campaigns", "/api/v1/directory/campaigns"],
-    ["/api/hub/tables/game-day/arcs-afternoon", "/api/v1/tables/game-day/arcs-afternoon"],
-    ["/api/hub/tables/game-day/arcs-afternoon/pages/seating", "/api/v1/tables/game-day/arcs-afternoon/pages/seating"],
     ["/api/hub/tables/campaign/hollowmere/pages/house-rules", "/api/v1/tables/campaign/hollowmere/pages/house-rules"],
     ["/api/hub/copy", "/api/v1/copy"],
   ];
@@ -793,21 +710,6 @@ describe("the site's views under /api/v1", () => {
       endsAt: later + 3600,
     });
     await db(env).insert(schema.attendance).values({ sessionId: "s1", userId: "1001", intent: "out" });
-    // A day with no board game: the hub lists it as a day card of its own.
-    await db(env).insert(schema.gameDays).values({
-      id: "picnic",
-      kind: "multi",
-      title: "Picnic",
-      state: "SEATING",
-      startsAt: later,
-      endsAt: later + 3600,
-      visibility: "public",
-      circleId: FIRST_CIRCLE_ID,
-    });
-    await db(env).insert(schema.signups).values({ targetType: "game_day", targetId: "arcs-afternoon", userId: "1002", state: "in" });
-    await env.DB.prepare(
-      "INSERT INTO pages (target_type, target_id, slug, title, body, visibility, updated_by) VALUES ('game_day', 'arcs-afternoon', 'seating', 'Seating', 'Bring snacks.', 'public', '1003')",
-    ).run();
     cmsEntries = {
       games: [{ slug: "hollowmere", data: { title: "Hollowmere", tagline: "From the CMS", system: "Daggerheart", pitch: [{ _type: "block", style: "normal", children: [{ text: "Fog." }] }] } }],
       characters: [{ slug: "c", data: { name: "Vess", game: "hollowmere", player: "ada", sheet: "https://sheets.example/vess" } }],
@@ -851,12 +753,9 @@ describe("the site's views under /api/v1", () => {
     );
   });
 
-  it("finds what it compares: the CMS's words, a day card, a page", async () => {
+  it("finds what it compares: the CMS's words, a page", async () => {
     const copy = (await body("/api/v1/copy")) as { json: { copy: Record<string, unknown> } };
     expect(copy.json.copy.home).toMatchObject({ title: "Every game we run" });
-    const homes = (await body("/api/v1/homes")) as { json: { games: { kind: string; slug: string }[] } };
-    expect(homes.json.games).toContainEqual(expect.objectContaining({ kind: "day", slug: "picnic" }));
-    expect(await body("/api/v1/tables/game-day/arcs-afternoon/pages/seating")).toMatchObject({ status: 200 });
     expect(await body("/api/v1/tables/campaign/hollowmere/pages/house-rules")).toMatchObject({ status: 200 });
     expect(await body("/api/v1/tables/campaign/secret/pages/x")).toMatchObject({ status: 404 });
   });
@@ -975,9 +874,4 @@ describe("the site's writes under /api/v1", () => {
     await env.DB.prepare("DELETE FROM circles WHERE id = 'other'").run();
   });
 
-  it("seats somebody at a game day", async () => {
-    const res = await call("PUT", "/api/v1/game-days/arcs-afternoon/seat", await as("1001"), { action: "seat" });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ day: { listing: { id: "arcs-afternoon", taken: 1, mine: "in" } } });
-  });
 });

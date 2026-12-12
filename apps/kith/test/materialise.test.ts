@@ -44,7 +44,6 @@ beforeEach(async () => {
   await resetSettings();
   await setSetting(env, SETTING_KEYS.timezone, "Europe/London", FIRST_CIRCLE_ID);
   await setSetting(env, SETTING_KEYS.horizonSessions, 3, FIRST_CIRCLE_ID);
-  await setSetting(env, SETTING_KEYS.attendanceLeadDays, 10, FIRST_CIRCLE_ID);
 });
 
 describe("materialising the horizon", () => {

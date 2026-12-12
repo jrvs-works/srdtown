@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Navigate, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { ApiError, usePage, useTable, useTableEdits, type Visibility } from "../api.ts";
 import { Markdown } from "../markdown.tsx";
 import { ToTable } from "../components/To.tsx";
@@ -26,6 +26,8 @@ export function GameKnowledgePage() {
 export function TableKnowledgePage() {
   const { kind, id, slug } = useParams({ from: "/shell/table/$kind/$id/$slug" });
   const search = useSearch({ from: "/shell/table/$kind/$id/$slug" });
+  // Game days are retired: a day's old page link goes to the list of games.
+  if (kind !== "campaign") return <Navigate to="/games" replace />;
   return <KnowledgePage kind={kind} id={id} slug={slug} title={search.title} />;
 }
 

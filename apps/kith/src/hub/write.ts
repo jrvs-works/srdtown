@@ -31,7 +31,7 @@ export interface CatalogInput {
 
 export async function updateListing(
   env: Env,
-  kind: "campaign" | "game-day",
+  _kind: "campaign",
   id: string,
   input: ListingInput,
   actor: string,
@@ -47,7 +47,7 @@ export async function updateListing(
   url(set, "soundUrl", input.soundUrl);
   if (Object.keys(set).length === 0) throw new InvalidListing("nothing to change");
 
-  const table = kind === "campaign" ? schema.campaigns : schema.gameDays;
+  const table = schema.campaigns;
   const d = db(env);
   const before = await d.select().from(table).where(eq(table.id, id)).get();
   if (!before) return false;
@@ -57,8 +57,8 @@ export async function updateListing(
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: `${kind === "campaign" ? "campaign" : "game_day"}.listing`,
-      targetType: kind === "campaign" ? "campaign" : "game_day",
+      action: "campaign.listing",
+      targetType: "campaign",
       targetId: id,
       detail: { after: set },
     }),

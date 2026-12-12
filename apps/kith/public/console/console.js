@@ -137,9 +137,6 @@ const STATE_WORDS = {
   LOCKED: ["Locked in", "in"],
   PLAYED: ["Played", "done"],
   CANCELLED: ["Called off", "out"],
-  // Game days
-  PROPOSED: ["Proposed", "accent"],
-  SEATING: ["Seating", "in"],
 };
 
 function statePill(state) {
@@ -315,7 +312,6 @@ const AGENDA_VIEWS = {
     filters: {
       All: () => true,
       "Campaign sessions": (row) => row.campaignId !== null,
-      "Game days": (row) => row.gameDayId !== null,
     },
   },
 };
@@ -721,81 +717,6 @@ function modeLabel(mode) {
   return AGENDA_VIEWS[mode].title;
 }
 
-function gameDaysTable(days) {
-  if (days.length === 0) return emptyNote("No game days on the calendar.");
-  const table = document.createElement("table");
-  headRow(table, [
-    "Day",
-    "Where it stands",
-    "When",
-    "Where",
-    ["Seated", "numeric"],
-    ["Waiting", "numeric"],
-    ["", "actions"],
-  ]);
-
-  const body = document.createElement("tbody");
-  for (const day of days) {
-    const row = document.createElement("tr");
-
-    const name = cell(row, text(day.gameName ?? day.title ?? "Game day"));
-    name.style.fontWeight = "600";
-    name.append(subline(day.kind === "multi" ? `Several tables, ${day.id}` : day.id, "faint"));
-
-    stateCell(row, day.state);
-    cell(row, when(day.startsAt), "num");
-    cell(row, text(day.venue));
-    // The seat count as the day itself knows it, never as the post shows it.
-    cell(row, day.capacity ? `${day.seated} of ${day.capacity}` : String(day.seated), "numeric");
-    cell(row, day.waitlisted === 0 ? "—" : String(day.waitlisted), "numeric");
-    dayLifecycleCell(row, day);
-
-    body.append(row);
-  }
-  table.append(body);
-  return wrapTable(table);
-}
-
-/** What a day in this state may do next. `src/game-days/lifecycle.ts` holds the
- *  map that decides; this is the same shape, for buttons. */
-const DAY_NEXT = {
-  PROPOSED: [
-    ["SEATING", "Open seating"],
-    ["CANCELLED", "Call it off"],
-  ],
-  SEATING: [
-    ["LOCKED", "Lock it in"],
-    ["CANCELLED", "Call it off"],
-  ],
-  LOCKED: [["CANCELLED", "Call it off"]],
-  PLAYED: [],
-  CANCELLED: [],
-};
-
-function dayLifecycleCell(row, day) {
-  const td = el("td", "actions");
-  for (const [to, label] of DAY_NEXT[day.state] ?? []) {
-    const button = el("button", to === "CANCELLED" ? "small danger" : "small", label);
-    button.type = "button";
-    button.addEventListener("click", async () => {
-      // Opening seating posts a message nobody can unpost, and calling a day off
-      // is the end of it. Both are worth one sentence of friction.
-      const name = day.gameName ?? day.title ?? "this day";
-      if (!confirm(`${label}: ${name}?`)) return;
-
-      button.disabled = true;
-      await act(() =>
-        api(`/api/game-days/${encodeURIComponent(day.id)}/transition`, {
-          method: "POST",
-          body: JSON.stringify({ to }),
-        }),
-      );
-    });
-    td.append(button);
-  }
-  row.append(td);
-}
-
 /** What a campaign in this state may do next. The map that says so lives in
  *  `src/campaigns/lifecycle.ts`; this is the same shape, for buttons. */
 const NEXT = {
@@ -1020,34 +941,6 @@ function campaignPageSection(plan, history, polls, stats) {
  * as what it means — "not enough played yet" — never as a dash the reader has
  * to guess at.
  */
-function dayStatsSection(stats) {
-  if (stats.days.length === 0) return subsection("How the days went", el("p", "muted", "No day has been run yet."));
-
-  const average = el(
-    "p",
-    null,
-    stats.averageFillRate === null
-      ? "No day with a set number of seats yet, so there is nothing to fill."
-      : `Days with seats fill about ${Math.round(stats.averageFillRate * 100)}% of them.`,
-  );
-
-  const table = document.createElement("table");
-  headRow(table, ["Day", ["Seated", "numeric"], ["How full", "numeric"], ["Waiting", "numeric"], ["Tables", "numeric"]]);
-  const body = document.createElement("tbody");
-  for (const day of stats.days) {
-    const row = document.createElement("tr");
-    cell(row, day.title ?? when(day.startsAt));
-    cell(row, day.capacity === null ? `${day.seated}` : `${day.seated} of ${day.capacity}`, "numeric");
-    // A multi day has no capacity to be full of, so it says so.
-    cell(row, day.fillRate === null ? "Open to everybody" : `${Math.round(day.fillRate * 100)}%`, "numeric");
-    cell(row, day.waitlistDepth === null ? "Still seating" : `${day.waitlistDepth}`, "numeric");
-    cell(row, day.tablesRecorded === null ? "One game" : `${day.tablesRecorded}`, "numeric");
-    body.append(row);
-  }
-  table.append(body);
-  return subsection("How the days went", average, wrapTable(table));
-}
-
 function statsSection(stats) {
   const list = el("dl", "people");
   for (const member of stats.attendance.members) {
@@ -2018,12 +1911,10 @@ async function load() {
       agenda,
       { campaigns },
       { games },
-      { gameDays },
       settings,
       log,
       { actors },
       feeds,
-      dayStats,
       door,
       funnel,
       suggestions,
@@ -2035,7 +1926,6 @@ async function load() {
       // The admin list rather than the plain summaries: this page offers a
       // delete, and a delete needs to know what it would break.
       api("/api/games/usage"),
-      api("/api/game-days"),
       api("/api/settings"),
       api(
         `/api/audit?limit=50${auditState.actor ? `&actor=${encodeURIComponent(auditState.actor)}` : ""}${
@@ -2044,7 +1934,6 @@ async function load() {
       ).catch(() => null),
       api("/api/audit/actors").catch(() => ({ actors: [] })),
       api("/console/me/feeds").catch(() => null),
-      api("/api/game-days/stats").catch(() => null),
       api("/api/door").catch(() => null),
       api("/api/funnel").catch(() => null),
       api("/api/suggestions").catch(() => null),
@@ -2109,10 +1998,6 @@ async function load() {
     add(panel("campaigns", "Campaigns", "Pick a campaign's name to open its page.", campaignsTable(campaigns)), "Campaigns");
     if (plan) add(campaignPageSection(plan.campaign, history, polls, stats));
 
-    add(
-      panel("game-days", "Game days", null, gameDaysTable(gameDays), dayStats ? dayStatsSection(dayStats) : null),
-      "Game days",
-    );
     add(
       panel(
         "games",

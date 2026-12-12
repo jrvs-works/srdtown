@@ -27,6 +27,7 @@ import type {
   StSubmitEvent
 } from './search'
 import type { NoteTone } from './note'
+import type { StatusTone } from './status'
 import type { StInstallEvent } from './install-prompt'
 import type { StampVariant } from './jrvs-works-stamp'
 import type { StThemeEvent, ThemeChoice } from './theme-toggle'
@@ -208,6 +209,22 @@ declare module 'svelte/elements' {
       readonly 'onst-option'?: (event: StOptionEvent) => void
     }
     'st-prose': Base
+    'st-data-table': Base
+    'st-status': Base & {
+      readonly tone?: StatusTone
+    }
+    'st-inbox-item': Base & {
+      readonly heading?: string
+      readonly time?: string
+      readonly datetime?: string
+    }
+    'st-month': Base & {
+      readonly month?: string
+      readonly today?: string
+      readonly 'week-start'?: 0 | 1
+      readonly locale?: string
+      readonly heading?: string
+    }
     'st-theme-toggle': Base & {
       readonly 'storage-key'?: string
       readonly fallback?: ThemeChoice

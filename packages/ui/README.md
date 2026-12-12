@@ -28,7 +28,8 @@ an Astro site installs `@lit-labs/ssr` too.
 | Layout | `st-page` (shell: header, main column, footer), `st-box`, `st-stack`, `st-cluster`, `st-grid` |
 | Controls | `st-button`, `st-field`, `st-checkbox`, `st-radio-group` + `st-radio`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number; no `options` to group the site's own pressed buttons), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
 | Overlays | `st-dialog`, `st-confirm` (+ `confirmDialog()`), `st-popover`, `st-toaster` (+ `toast()`) |
-| States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable` |
+| States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable`; `st-status` (a state in a word with a dot in its tone: `success`, `warning`, `danger`, `brand`) |
+| Records | `st-data-table` (light DOM around the site's `<table>`; also `@srdtown/ui/data-table.css`; a header with `data-sort` of `text`, `number` or `date` sorts its column, a cell's `data-value` sorts in place of its text), `st-inbox-item` (one thing waiting on someone: status, source and time, a heading, a line of facts, its buttons), `st-month` (a month as a calendar; each day is a slot named by its ISO date) |
 | Reference | `st-entity-card` (header-only row that expands), `st-stat-block`, `st-citation` ("SRD 2.0 p.12", or with `printings` a line of them: "Core p.12 // Errata p.3") |
 | Search | `st-search` (combobox; `variant="hero"` for the landing box) |
 | Prose | `st-prose` (light DOM; also `@srdtown/ui/prose.css`), `st-note` (errata, notes, warnings; `inline` for one line with a tag) |

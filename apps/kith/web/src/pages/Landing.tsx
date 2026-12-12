@@ -243,12 +243,7 @@ function Slide({
 }
 
 function GameLink({ game, children }: { game: GameSummary; children: ReactNode }) {
-  // Signed out, a game day's page shows its slide: the only part of it that is public.
-  return game.kind === "day" ? (
-    <Link to="/table/$kind/$id" params={{ kind: "game-day", id: game.slug }}>
-      {children}
-    </Link>
-  ) : (
+  return (
     <Link to="/games/$slug" params={{ slug: game.slug }}>
       {children}
     </Link>

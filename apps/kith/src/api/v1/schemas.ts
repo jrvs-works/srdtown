@@ -65,15 +65,15 @@ export type Me = z.infer<typeof Me>;
 
 const Visibility = z.enum(["public", "members", "organisers"]).openapi("Visibility");
 
-/** A table people can join or sit at: a campaign or a game day, in one shape. */
+/** A table people can join or sit at: a campaign (a one-shot is a campaign of one session). */
 export const Listing = z
   .object({
-    kind: z.enum(["campaign", "game-day"]),
+    kind: z.enum(["campaign"]),
     id: z.string(),
     name: z.string(),
     state: z.string(),
     visibility: Visibility,
-    open: z.boolean().openapi({ description: "Takes signups: a FORMING campaign, a SEATING day." }),
+    open: z.boolean().openapi({ description: "Takes signups: a FORMING campaign." }),
     game: z.object({ id: z.string(), name: z.string(), category: z.enum(["ttrpg", "board"]) }).nullable(),
     tagline: z.string().nullable(),
     pitch: z.string().nullable().openapi({ description: "Markdown." }),
@@ -81,7 +81,7 @@ export const Listing = z
     logoUrl: z.string().nullable(),
     system: z.string().nullable(),
     soundUrl: z.string().nullable(),
-    lead: orNull(Person).openapi({ description: "A campaign's GM, a day's host." }),
+    lead: orNull(Person).openapi({ description: "The campaign's GM." }),
     capacity: z.number().int().nullable(),
     taken: z.number().int(),
     waitlist: z.number().int(),
@@ -130,7 +130,6 @@ export const AgendaEntry = z
     state: z.string(),
     location: z.string().nullable(),
     campaignId: z.string().nullable(),
-    gameDayId: z.string().nullable(),
     rosterSize: z.number().int(),
     tally: Tally,
     quorum: Quorum,
@@ -202,7 +201,6 @@ export const Session = z
   .object({
     id: z.string(),
     campaignId: z.string().nullable(),
-    gameDayId: z.string().nullable(),
     number: z.number().int().nullable(),
     title: z.string().nullable(),
     startsAt: z.number().int(),
@@ -220,11 +218,6 @@ export type CampaignSummary = z.infer<typeof CampaignSummary>;
 export type Seat = z.infer<typeof Seat>;
 export type Session = z.infer<typeof Session>;
 
-/** A game day you can see, and its seats (people only for those at it). */
-export const GameDay = z
-  .object({ id: z.string(), circleId: z.string(), listing: Listing, seats: z.array(Seat) })
-  .openapi("GameDay");
-
 /** One date a poll offers, and who can make it. */
 export const PollDate = z
   .object({
@@ -238,7 +231,7 @@ export const PollDate = z
       .nullable()
       .openapi({
         description:
-          "Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else); a game day's poll, to its circle.",
+          "Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else).",
       }),
     mine: z
       .boolean()
@@ -259,7 +252,6 @@ export const Poll = z
   })
   .openapi("Poll");
 
-export type GameDay = z.infer<typeof GameDay>;
 export type Poll = z.infer<typeof Poll>;
 
 /*
@@ -303,7 +295,7 @@ export const Copy = z
 
 export const GameSummary = z
   .object({
-    kind: z.enum(["campaign", "board", "day"]),
+    kind: z.enum(["campaign"]),
     slug: z.string(),
     name: z.string(),
     state: z.string(),
@@ -339,20 +331,8 @@ const CampaignHome = z
   })
   .openapi("CampaignHome");
 
-const BoardHome = z
-  .object({
-    kind: z.literal("board"),
-    slug: z.string(),
-    game: CatalogEntry,
-    canEdit: z.boolean(),
-    upcoming: z.array(z.object({ listing: Listing, seats: z.array(Seat) })),
-    calendarUrl: z.string().nullable(),
-    played: z.number().int(),
-  })
-  .openapi("BoardHome");
-
-/** A game's home base: a campaign's roster and sessions, or a board game's days. */
-export const HomeBase = z.discriminatedUnion("kind", [CampaignHome, BoardHome]).openapi("HomeBase");
+/** A game's home base: a campaign's roster and sessions. */
+export const HomeBase = z.discriminatedUnion("kind", [CampaignHome]).openapi("HomeBase");
 
 export const PublicCampaign = z
   .object({

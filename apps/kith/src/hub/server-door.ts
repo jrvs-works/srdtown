@@ -326,24 +326,13 @@ export async function turnAway(env: Env, userId: string, deciderId: string): Pro
 
 /**
  * The same withdrawals they could have made themselves, so a freed seat lets
- * the waitlist in exactly as it would have. A game day's goes through its lock,
- * like every other click on that day.
+ * the waitlist in exactly as it would have.
  */
 async function giveBackPlaces(env: Env, userId: string): Promise<string[]> {
   const held = await signupsOf(env, userId);
   if (held.length === 0) return [];
-  const user = await db(env).select().from(schema.users).where(eq(schema.users.discordId, userId)).get();
-  const actor = { id: userId, username: user?.username ?? userId, global_name: user?.globalName ?? null };
-  for (const signup of held) {
-    if (signup.kind === "campaign") {
-      await leaveForming(env, signup.id, userId);
-    } else {
-      const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(signup.id));
-      await lock.leaveSeat({ gameDayId: signup.id, actor });
-    }
-  }
-  // A started campaign or a locked day refuses a withdrawal, as it would
-  // refuse theirs. Say which, rather than claim they were all given back.
+  for (const signup of held) await leaveForming(env, signup.id, userId);
+  // A started campaign refuses a withdrawal, as it would refuse theirs. Say which, rather than claim they were all given back.
   return (await signupsOf(env, userId)).map((signup) => signup.name);
 }
 
@@ -414,7 +403,7 @@ export async function serverStatusFor(env: Env, userId: string): Promise<ServerS
 }
 
 export interface HeldSignup {
-  kind: "campaign" | "game-day";
+  kind: "campaign";
   id: string;
   name: string;
   state: "in" | "waitlisted" | "interested";
@@ -429,26 +418,19 @@ export async function signupsOf(env: Env, userId: string): Promise<HeldSignup[]>
       targetId: schema.signups.targetId,
       state: schema.signups.state,
       campaignName: schema.campaigns.name,
-      dayTitle: schema.gameDays.title,
-      gameName: schema.games.name,
     })
     .from(schema.signups)
-    .leftJoin(
+    .innerJoin(
       schema.campaigns,
       and(eq(schema.signups.targetType, "campaign_forming"), eq(schema.signups.targetId, schema.campaigns.id)),
     )
-    .leftJoin(
-      schema.gameDays,
-      and(eq(schema.signups.targetType, "game_day"), eq(schema.signups.targetId, schema.gameDays.id)),
-    )
-    .leftJoin(schema.games, eq(schema.gameDays.gameId, schema.games.id))
     .where(and(eq(schema.signups.userId, userId), ne(schema.signups.state, "out")))
     .orderBy(schema.signups.createdAt)
     .all();
   return rows.map((row) => ({
-    kind: row.targetType === "campaign_forming" ? "campaign" : "game-day",
+    kind: "campaign",
     id: row.targetId,
-    name: (row.targetType === "campaign_forming" ? row.campaignName : (row.dayTitle ?? row.gameName)) ?? "Game day",
+    name: row.campaignName,
     state: row.state as HeldSignup["state"],
   }));
 }
@@ -583,25 +565,16 @@ export async function askPayload(env: Env, userId: string): Promise<MessagePaylo
 }
 
 /**
- * Who answers for this person: the GM of each campaign they signed up for, and
- * the host of each game day. Jrvs, 2026-11-24: admin asks such as letting
+ * Who answers for this person: the GM of each campaign they signed up for.
+ * Jrvs, 2026-11-24: admin asks such as letting
  * somebody into the server go to the GM by DM, and the bot DMs nobody else.
  */
 export async function decidersFor(env: Env, userId: string): Promise<string[]> {
   const signups = await signupsOf(env, userId);
   const ids = new Set<string>();
   for (const signup of signups) {
-    if (signup.kind === "campaign") {
-      const gm = await gmOf(env, signup.id);
-      if (gm) ids.add(gm);
-    } else {
-      const day = await db(env)
-        .select({ host: schema.gameDays.hostUserId })
-        .from(schema.gameDays)
-        .where(eq(schema.gameDays.id, signup.id))
-        .get();
-      if (day?.host) ids.add(day.host);
-    }
+    const gm = await gmOf(env, signup.id);
+    if (gm) ids.add(gm);
   }
   // Kith's admin, when Settings names one, hears about everybody waiting,
   // whoever runs what they signed up for (Jrvs, 2026-12-09: "kith.town needs

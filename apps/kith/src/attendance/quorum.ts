@@ -100,9 +100,7 @@ export interface Quorum {
  * jeopardy notice and the console's quorum field are still asking for.
  */
 export function requiredFor(target: ProjectionTarget): number | null {
-  if (target.campaign) return target.campaign.quorum ?? null;
-  if (target.gameDay?.kind === "single") return target.game?.minPlayers ?? null;
-  return null;
+  return target.campaign?.quorum ?? null;
 }
 
 /**

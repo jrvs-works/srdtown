@@ -22,8 +22,8 @@ import type { ProjectionTarget } from "../projection/target.ts";
 export const DAY_OF_JOB = "session.day-of";
 
 /** Whether this session gets the day-of reminder rather than a post at the lead time. */
-export function isDayOf(target: Pick<ProjectionTarget, "session" | "gameDay">): boolean {
-  return target.session.kind === "campaign_session" && target.gameDay === null;
+export function isDayOf(target: Pick<ProjectionTarget, "session">): boolean {
+  return target.session.kind === "campaign_session";
 }
 
 /**

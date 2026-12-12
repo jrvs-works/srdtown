@@ -1,9 +1,7 @@
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte, ne, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte, notInArray } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
-import { signupsForDay } from "../game-days/signups.ts";
 import { agendaFor, type HubAgendaRow } from "./agenda.ts";
-import { catalog, type CatalogEntry } from "./catalog.ts";
 import { linksFor, pagesFor, type PageSummary, type TableLink } from "./knowledge.ts";
 import { listingFor, type Listing } from "./listings.ts";
 import { isMemberOf, isPlayingIn } from "./membership.ts";
@@ -16,19 +14,13 @@ import { HOME_CIRCLE, circleOfCampaign } from "../circles/index.ts";
  * Every game's home base, at `/games/<slug>`.
  *
  * There are only ever a handful of games, so the site is a hub of them rather
- * than a place to go looking. A "game" is one of two things:
- *
- * - a **campaign**, slugged by its id: the recurring table, its roster of
- *   players and characters, and its next sessions;
- * - a **board game** from the catalog, slugged by the game's id: its game days,
- *   each with who has a seat.
- *
- * A campaign wins a slug both could answer to, because the campaign is the
- * thing people come back to. Visibility is never decided here: every campaign
- * and every day goes through `listingFor`, which goes through `canSee`.
+ * than a place to go looking. A game is a campaign (a one-shot is a campaign of
+ * one session), slugged by its id: the table, its roster of players and
+ * characters, and its next sessions. Visibility is never decided here: every
+ * campaign goes through `listingFor`, which goes through `canSee`.
  */
 
-/** How far ahead a home base looks for sessions and days. */
+/** How far ahead a home base looks for sessions. */
 const HORIZON_DAYS = 120;
 
 /** One seat at a table: a person (when the viewer may see who) and who they play. */
@@ -87,37 +79,16 @@ export interface PastSession {
 /** Enough for years of a fortnightly game, without letting one page grow forever. */
 const PAST_LIMIT = 200;
 
-export interface BoardDay {
-  listing: Listing;
-  seats: Seat[];
-}
+export type HomeBase = CampaignHome;
 
-export interface BoardHome {
-  kind: "board";
-  slug: string;
-  game: CatalogEntry;
-  canEdit: boolean;
-  upcoming: BoardDay[];
-  /** The viewer's own subscribable feed of this game's days; null signed out. */
-  calendarUrl: string | null;
-  /** How many days of it have been played, for a line of history. */
-  played: number;
-}
-
-export type HomeBase = CampaignHome | BoardHome;
-
-/**
- * A card on the `/games` hub. `day` is a game day with no board game to hang
- * off (a multi-table day, a one-shot): it has no home base, so its card goes to
- * the day's own page.
- */
+/** A card on the `/games` hub. */
 export interface GameSummary {
-  kind: "campaign" | "board" | "day";
+  kind: "campaign";
   slug: string;
   name: string;
-  /** A campaign's state; for a board game, SEATING when a day is taking seats. */
+  /** The campaign's state. */
   state: string;
-  /** "Daggerheart", or "Board game". */
+  /** "Daggerheart". */
   label: string | null;
   tagline: string | null;
   /** The longer description, in Markdown: what the slideshow shows under the tagline. */
@@ -128,14 +99,14 @@ export interface GameSummary {
   lead: Person | null;
   /** The game's theme: a link or uploaded file, played only when someone asks. */
   soundUrl: string | null;
-  /** How many players the roster or the next day holds. */
+  /** How many players the roster holds. */
   players: number;
   capacity: number | null;
-  /** Unix seconds of the next session or day, if one is on the calendar. */
+  /** Unix seconds of the next session, if one is on the calendar. */
   next: number | null;
-  /** The viewer is on it: roster, signup, seat, or host. */
+  /** The viewer is on it: roster or signup. */
   mine: boolean;
-  /** Takes signups right now: a FORMING campaign, a SEATING day. */
+  /** Takes signups right now: a FORMING campaign. */
   open: boolean;
 }
 
@@ -147,40 +118,24 @@ export async function homeBase(
   now = new Date(),
 ): Promise<HomeBase | undefined> {
   const campaign = await listingFor(env, "campaign", slug, viewer);
-  if (campaign) return campaignHome(env, campaign, viewer, origin, now);
-  const game = (await catalog(env, viewer)).find((g) => g.id === slug && g.category === "board");
-  if (game) return boardHome(env, game, viewer, origin, now);
-  return undefined;
+  return campaign ? campaignHome(env, campaign, viewer, origin, now) : undefined;
 }
 
 /**
- * The viewer's own feed URL for one game, from their feed token, offered only
- * to the players in it (`isPlayingIn`): a campaign's roster, or somebody In on
- * one of a board game's coming days. Everyone else, organisers included, gets
- * no link.
+ * The viewer's own feed URL for one campaign, from their feed token, offered
+ * only to the players in it (`isPlayingIn`). Everyone else, organisers
+ * included, gets no link.
  */
-async function calendarUrlFor(
-  env: Env,
-  viewer: Viewer,
-  origin: string,
-  path: "campaign" | "game",
-  id: string,
-  dayIds: string[] = [],
-): Promise<string | null> {
+async function calendarUrlFor(env: Env, viewer: Viewer, origin: string, id: string): Promise<string | null> {
   if (!viewer.userId) return null;
-  const userId = viewer.userId;
-  const playing =
-    path === "campaign"
-      ? await isPlayingIn(env, "campaign", id, userId)
-      : (await Promise.all(dayIds.map((day) => isPlayingIn(env, "game-day", day, userId)))).some(Boolean);
-  if (!playing) return null;
+  if (!(await isPlayingIn(env, "campaign", id, viewer.userId))) return null;
   const holder = await db(env)
     .select({ feedToken: schema.users.feedToken })
     .from(schema.users)
     .where(eq(schema.users.discordId, viewer.userId))
     .get();
   if (!holder) return null;
-  return `${origin}/ics/${encodeURIComponent(holder.feedToken)}/${path}/${encodeURIComponent(id)}.ics`;
+  return `${origin}/ics/${encodeURIComponent(holder.feedToken)}/campaign/${encodeURIComponent(id)}.ics`;
 }
 
 /**
@@ -209,7 +164,7 @@ async function campaignHome(env: Env, listing: Listing, viewer: Viewer, origin: 
     upcoming: agenda.rows.filter((row) => row.campaignId === listing.id),
     past: viewer.userId ? await pastSessions(env, listing.id, now) : [],
     canName: await mayName(env, listing.id, viewer),
-    calendarUrl: await calendarUrlFor(env, viewer, origin, "campaign", listing.id),
+    calendarUrl: await calendarUrlFor(env, viewer, origin, listing.id),
     links: await linksFor(env, "campaign", listing.id, viewer, member),
     pages: await pagesFor(env, "campaign", listing.id, viewer, member),
   };
@@ -313,98 +268,8 @@ async function campaignRoster(
 }
 
 /**
- * The days still to come for one game (or, with `null`, for no board game at
- * all), oldest first, as the viewer may see them. Past days are never loaded:
- * history only grows, and this runs on every hub load.
- */
-async function upcomingDays(env: Env, gameId: string | null, viewer: Viewer, now: Date): Promise<Listing[]> {
-  const nowUnix = Math.floor(now.getTime() / 1000);
-  const days = await db(env)
-    .select({ id: schema.gameDays.id })
-    .from(schema.gameDays)
-    .where(
-      and(
-        gameId === null ? isNull(schema.gameDays.gameId) : eq(schema.gameDays.gameId, gameId),
-        inArray(schema.gameDays.state, ["PROPOSED", "SEATING", "LOCKED"]),
-        gt(schema.gameDays.endsAt, nowUnix),
-        lte(schema.gameDays.startsAt, nowUnix + HORIZON_DAYS * 86_400),
-      ),
-    )
-    .orderBy(asc(schema.gameDays.startsAt))
-    .all();
-  const out: Listing[] = [];
-  for (const day of days) {
-    const listing = await listingFor(env, "game-day", day.id, viewer);
-    if (listing) out.push(listing);
-  }
-  return out;
-}
-
-/** How many days of a game have been played: a line of history, so a count, not rows. */
-async function playedCount(env: Env, gameId: string, now: Date): Promise<number> {
-  const nowUnix = Math.floor(now.getTime() / 1000);
-  const row = await db(env)
-    .select({ n: count() })
-    .from(schema.gameDays)
-    .where(
-      and(
-        eq(schema.gameDays.gameId, gameId),
-        ne(schema.gameDays.state, "CANCELLED"),
-        or(eq(schema.gameDays.state, "PLAYED"), lte(schema.gameDays.endsAt, nowUnix)),
-      ),
-    )
-    .get();
-  return row?.n ?? 0;
-}
-
-async function boardHome(env: Env, game: CatalogEntry, viewer: Viewer, origin: string, now: Date): Promise<BoardHome> {
-  const upcoming: BoardDay[] = [];
-  for (const listing of await upcomingDays(env, game.id, viewer, now)) {
-    upcoming.push({ listing, seats: await daySeats(env, listing, viewer) });
-  }
-  return {
-    kind: "board",
-    slug: game.id,
-    game,
-    canEdit: viewer.organiser,
-    upcoming,
-    calendarUrl: await calendarUrlFor(env, viewer, origin, "game", game.id, upcoming.map((day) => day.listing.id)),
-    played: await playedCount(env, game.id, now),
-  };
-}
-
-export async function daySeats(env: Env, listing: Listing, viewer: Viewer): Promise<Seat[]> {
-  const signups = (await signupsForDay(env, listing.id)).filter((s) => s.state === "in" || s.state === "waitlisted");
-  // On the table is what `isMemberOf` says (a live claim, not one held at the
-  // server door, or hosting), or running the circle.
-  const showPeople =
-    viewer.organiser ||
-    (viewer.userId !== undefined && listing.lead?.id === viewer.userId) ||
-    (await isMemberOf(env, "game-day", listing.id, viewer.userId));
-  const ids = signups.map((s) => s.userId);
-  const users = showPeople && ids.length
-    ? await db(env).select().from(schema.users).where(inArray(schema.users.discordId, ids)).all()
-    : [];
-  const byId = new Map(users.map((u) => [u.discordId, u]));
-  return signups.map((s) => {
-    const user = byId.get(s.userId);
-    return {
-      person: user ? personFrom(user) : null,
-      character: s.characterName ?? null,
-      sheetUrl: null,
-      description: null,
-      mine: viewer.userId !== undefined && s.userId === viewer.userId,
-      role: "player" as const,
-      state: s.state as Seat["state"],
-    };
-  });
-}
-
-/**
- * The hub: every campaign the viewer may see, then every board game with a day
- * coming up the viewer may see or a day already played, then any day with no
- * board game to hang off. Concluded campaigns come last so their pages are
- * still one click away.
+ * The hub: every campaign the viewer may see. Concluded campaigns come last so
+ * their pages are still one click away.
  */
 export async function gamesFor(env: Env, viewer: Viewer, now = new Date()): Promise<GameSummary[]> {
   const d = db(env);
@@ -438,63 +303,6 @@ export async function gamesFor(env: Env, viewer: Viewer, now = new Date()): Prom
       next: nextFor(id),
       mine,
       open: listing.open,
-    });
-  }
-
-  const games = await catalog(env, viewer);
-  for (const game of games.filter((g) => g.category === "board")) {
-    const days = await upcomingDays(env, game.id, viewer, now);
-    // A board game with nothing coming and nothing played is a catalog entry, not a game here yet.
-    if (days.length === 0 && (await playedCount(env, game.id, now)) === 0) continue;
-    const next = days[0];
-    const isMine = (l: Listing) => l.mine !== null || (viewer.userId !== undefined && l.lead?.id === viewer.userId);
-    out.push({
-      kind: "board",
-      slug: game.id,
-      name: game.name,
-      state: days.some((l) => l.open) ? "SEATING" : (next?.state ?? "IDLE"),
-      label: "Board game",
-      tagline: game.summary,
-      pitch: null,
-      imageUrl: game.coverUrl,
-      logoUrl: null,
-      lead: next?.lead ?? null,
-      soundUrl: next?.soundUrl ?? null,
-      players: next?.taken ?? 0,
-      capacity: next?.capacity ?? game.maxPlayers,
-      next: next?.when.startsAt ?? null,
-      mine: days.some(isMine),
-      open: days.some((l) => l.open),
-    });
-  }
-
-  // Days with no home base of their own: a multi-table day, or a single day of
-  // a game that is not a board game. They still need to be findable.
-  const boards = new Set(games.filter((g) => g.category === "board").map((g) => g.id));
-  const loose = [
-    ...(await upcomingDays(env, null, viewer, now)),
-    ...(
-      await Promise.all(games.filter((g) => !boards.has(g.id)).map((g) => upcomingDays(env, g.id, viewer, now)))
-    ).flat(),
-  ].sort((a, b) => (a.when.startsAt ?? 0) - (b.when.startsAt ?? 0));
-  for (const day of loose) {
-    out.push({
-      kind: "day",
-      slug: day.id,
-      name: day.name,
-      state: day.state,
-      label: day.game?.name ?? "Game day",
-      tagline: day.tagline,
-      pitch: day.pitch,
-      imageUrl: day.heroUrl,
-      logoUrl: null,
-      lead: day.lead,
-      soundUrl: day.soundUrl,
-      players: day.taken,
-      capacity: day.capacity,
-      next: day.when.startsAt,
-      mine: day.mine !== null || (viewer.userId !== undefined && day.lead?.id === viewer.userId),
-      open: day.open,
     });
   }
 

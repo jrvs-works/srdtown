@@ -90,6 +90,29 @@ export const circleSettings = sqliteTable(
 );
 
 /**
+ * Every word a visitor reads, moved out of EmDash (docs/CMS.md): one row per
+ * entry of a collection (`games`, `characters`, `pages`, `links`, `sections`),
+ * with the entry's fields as EmDash shaped them, so src/cms/content.ts reads
+ * a row exactly as it read an entry. `position` keeps EmDash's order;
+ * `source_id` is the entry's EmDash id, kept so a re-import updates in place.
+ */
+export const words = sqliteTable(
+  "words",
+  {
+    collection: text("collection").notNull(),
+    slug: text("slug").notNull(),
+    circleId: text("circle_id")
+      .notNull()
+      .references(() => circles.id, { onDelete: "cascade" }),
+    data: text("data", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    position: integer("position").notNull().default(0),
+    sourceId: text("source_id"),
+    updatedAt: integer("updated_at").notNull().default(now),
+  },
+  (t) => [primaryKey({ columns: [t.collection, t.slug] })],
+);
+
+/**
  * The people who may run a circle beside its owner: add a game, change its
  * Settings, answer for any table in it. Kith keeps them itself, so a circle can
  * be administered without a Discord role; a server's organiser role (the

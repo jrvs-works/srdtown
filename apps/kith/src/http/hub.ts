@@ -15,7 +15,7 @@ import { publicCampaigns } from "../hub/public-campaigns.ts";
 import { agendaFor } from "../hub/agenda.ts";
 import { isMemberOf } from "../hub/membership.ts";
 import { linksFor, pageFor, pagesFor } from "../hub/knowledge.ts";
-import { answerSession, seatAtDay, signUpForming, type Refused } from "../api/v1/writes.ts";
+import { answerSession, signUpForming, type Refused } from "../api/v1/writes.ts";
 import type { InteractionUser } from "../discord/types.ts";
 import { cmsSections, toMarkdown } from "../cms/content.ts";
 import { serverStatusFor } from "../hub/server-door.ts";
@@ -90,7 +90,7 @@ export function hubRoutes() {
 
   hub.get("/listings/:kind/:id", async (c) => {
     const kind = c.req.param("kind");
-    if (kind !== "campaign" && kind !== "game-day") return c.json({ error: "No such listing." }, 404);
+    if (kind !== "campaign") return c.json({ error: "No such listing." }, 404);
     const listing = await listingFor(c.env, kind, c.req.param("id"), c.get("viewer"));
     // Not there and not yours to see are the same answer, so a guess learns nothing.
     return listing
@@ -105,7 +105,7 @@ export function hubRoutes() {
    */
   hub.get("/tables/:kind/:id", async (c) => {
     const kind = c.req.param("kind");
-    if (kind !== "campaign" && kind !== "game-day") return c.json({ error: "No such table." }, 404);
+    if (kind !== "campaign") return c.json({ error: "No such table." }, 404);
     const id = c.req.param("id");
     const viewer = c.get("viewer");
     const listing = await listingFor(c.env, kind, id, viewer);
@@ -122,7 +122,7 @@ export function hubRoutes() {
 
   hub.get("/tables/:kind/:id/pages/:slug", async (c) => {
     const kind = c.req.param("kind");
-    if (kind !== "campaign" && kind !== "game-day") return c.json({ error: "No such page." }, 404);
+    if (kind !== "campaign") return c.json({ error: "No such page." }, 404);
     const id = c.req.param("id");
     const viewer = c.get("viewer");
     const missing = c.json({ error: "Kith has no page here, or it is not yours to see." }, 404);
@@ -160,7 +160,7 @@ export function hubRoutes() {
     });
   });
 
-  /** One game's home base: a campaign's roster and sessions, or a board game's days. */
+  /** One game's home base: a campaign's roster and sessions. */
   hub.get("/homes/:slug", async (c) => {
     const home = await homeBase(c.env, c.req.param("slug"), c.get("viewer"), new URL(c.req.url).origin);
     return home
@@ -195,43 +195,25 @@ export function hubRoutes() {
    * username, noted as unconfirmed Interested (src/hub/interest-claims.ts).
    * No sign-in needed, so it is only for listings anybody may see.
    */
-  hub.post("/:kind{campaigns|game-days}/:id/interest", async (c) => {
+  hub.post("/campaigns/:id/interest", async (c) => {
     const mediaType = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (mediaType !== "application/json") return c.json({ error: "Send JSON." }, 415);
     if (!sameOrigin(c)) return c.json({ error: "That did not come from Kith." }, 403);
-    const kind = c.req.param("kind") === "campaigns" ? "campaign" : "game-day";
     const id = c.req.param("id");
-    const listing = await listingFor(c.env, kind, id, ANONYMOUS);
+    const listing = await listingFor(c.env, "campaign", id, ANONYMOUS);
     if (!listing) return c.json({ error: "Kith has no listing here, or it is not public." }, 404);
     if (!listing.open) return c.json({ error: "That has stopped taking signups." }, 409);
     const username = normaliseUsername((await body(c)).username);
     if (!username) {
       return c.json({ error: "That doesn't look like a Discord username. It's the name under your display name, like jarvis_42." }, 400);
     }
-    const outcome = await addClaim(c.env, kind === "campaign" ? "campaign_forming" : "game_day", id, username);
+    const outcome = await addClaim(c.env, "campaign_forming", id, username);
     if (outcome === "full" || outcome === "busy") {
       // Logged, not written: anybody can ask, and this is the path that stops them writing.
-      await track(c.env, "claim.refused", { target: `${kind}:${id}`, detail: outcome, persist: false });
+      await track(c.env, "claim.refused", { target: `campaign:${id}`, detail: outcome, persist: false });
       return c.json({ error: "Kith can't take a name for this right now. Sign in with Discord instead." }, 429);
     }
     return c.json({ ok: true, username });
-  });
-
-  hub.post("/game-days/:id/seat", async (c) => {
-    const actor = await signedInActor(c);
-    if (actor instanceof Response) return actor;
-    const action = signupAction((await body(c)).action);
-    const id = c.req.param("id");
-    // Visibility answers before the action is read, as it always has.
-    if (!action) {
-      const listing = await listingFor(c.env, "game-day", id, c.get("viewer"));
-      if (!listing) return c.json({ error: "Kith has no listing here, or it is not public." }, 404);
-      if (!listing.open) return c.json({ error: "Seating for that day is closed." }, 409);
-      return c.json({ error: "action is in, interested or out" }, 400);
-    }
-    const outcome = await seatAtDay(c.env, id, actor, action, c.get("viewer"));
-    if ("refused" in outcome) return refusedHere(c, outcome);
-    return c.json({ listing: outcome.listing });
   });
 
   hub.post("/sessions/:id/intent", async (c) => {

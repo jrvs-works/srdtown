@@ -580,27 +580,16 @@ export interface RegisterRow {
  * register and there is a line on the post saying so, but nothing else writes a
  * recap or records what somebody played.
  *
- * One number now, because **Tables played** and **Recap** share the row.
+ * One number, because the toggles and the row under them share the post's
+ * component budget.
  */
 const MAX_TOGGLES = 20;
-
-export interface CorrectionOptions {
-  /**
-   * Whether this session is a multi game day's. Passed in rather than read off
-   * the target, because the renderer is pure and because `ProjectionTarget` does
-   * not know about game days until `p5/4` — this slice forks below that and has
-   * no business waiting for it.
-   */
-  multiDay?: boolean | undefined;
-}
 
 export function correctionPost(
   target: ProjectionTarget,
   register: RegisterRow[],
   asOf: Date,
-  options: CorrectionOptions = {},
 ): MessagePayload {
-  const tables = options.multiDay === true;
   const shown = register.slice(0, MAX_TOGGLES);
   const dropped = register.length - shown.length;
 
@@ -609,33 +598,20 @@ export function correctionPost(
   // reads badly, it is a post Discord rejects — and `attendance.assume` would
   // retry it into the identical 400 for ever. Twenty free-text lines of a
   // hundred and forty characters each is three and a half thousand on their
-  // own, so this is reachable on any real games day.
+  // own, so this is reachable on a long roster.
   //
-  // What is shed, in order: the free text somebody typed, then the list of
-  // names. The count and the toggles are what the post is for, and they survive
-  // every pass.
-  let content = correctionBody(target, shown, register, dropped, asOf, tables, {
-    tables: true,
-    names: true,
-  });
+  // What is shed: the list of names. The count and the toggles are what the
+  // post is for, and they survive.
+  let content = correctionBody(target, register, dropped, asOf, { names: true });
   if (content.length > LIMIT) {
-    content = correctionBody(target, shown, register, dropped, asOf, tables, {
-      tables: false,
-      names: true,
-    });
-  }
-  if (content.length > LIMIT) {
-    content = correctionBody(target, shown, register, dropped, asOf, tables, {
-      tables: false,
-      names: false,
-    });
+    content = correctionBody(target, register, dropped, asOf, { names: false });
   }
 
   return {
     content,
     components: [
       ...rowsOf(shown.map((row) => toggle(target.session.id, row))),
-      afterRow(target.session.id, tables),
+      afterRow(target.session.id),
     ],
     allowed_mentions: { parse: [], roles: [] },
   };
@@ -643,12 +619,10 @@ export function correctionPost(
 
 function correctionBody(
   target: ProjectionTarget,
-  shown: RegisterRow[],
   register: RegisterRow[],
   dropped: number,
   asOf: Date,
-  tables: boolean,
-  detail: { tables: boolean; names: boolean },
+  detail: { names: boolean },
 ): string {
   const came = register.filter((row) => row.attended);
   const names =
@@ -662,25 +636,6 @@ function correctionBody(
     "Kith guessed this from what people said. Tap anybody it got wrong.",
   ];
 
-  // Somebody else's free text on a post Kith can never edit, so it is escaped
-  // exactly like a note is — a stray backtick would break this post's layout
-  // permanently. Only the rows with a toggle on this post: a name in the block
-  // that has no button beside it is a correction nobody can make from here.
-  const played = tables ? shown.filter((row) => row.tablesPlayed) : [];
-  if (played.length > 0) {
-    lines.push(
-      "",
-      "**Tables**",
-      ...(detail.tables
-        ? played.map(
-            (row) => `${escapeMarkdown(row.name)} — ${escapeMarkdown(row.tablesPlayed as string)}`,
-          )
-        : // Shed rather than silently gone: the lines are on the register, and
-          // the console is where a post this long gets read anyway.
-          [`-# ${played.length} recorded — read them in the console.`]),
-    );
-  }
-
   if (dropped > 0) {
     lines.push(
       `-# ${dropped} more on the roster than there are buttons; correct those in the console.`,
@@ -692,17 +647,16 @@ function correctionBody(
 }
 
 /**
- * The row under the toggles: **Recap** always, **Tables played** on a multi day.
+ * The row under the toggles: **Recap**, and **Game was cancelled**.
  *
  * One row rather than two, because a row holds five buttons and the toggles
  * above have already spent most of the post's component budget — a second row
  * for one button would cost a toggle.
  */
-export function afterRow(sessionId: string, tables: boolean): Record<string, unknown> {
+export function afterRow(sessionId: string): Record<string, unknown> {
   return {
     type: ComponentType.ACTION_ROW,
     components: [
-      ...(tables ? (tablesRow(sessionId).components as Record<string, unknown>[]) : []),
       {
         type: ComponentType.BUTTON,
         style: ButtonStyle.SECONDARY,
@@ -710,57 +664,18 @@ export function afterRow(sessionId: string, tables: boolean): Record<string, unk
         custom_id: encodeCustomId({ action: "recap", target: sessionId }),
       },
       // The GM's own post (it goes to them by DM), so the GM's own answer: it
-      // never happened. A multi day's post is everybody's, and stays without it.
-      ...(tables
-        ? []
-        : [
-            {
-              type: ComponentType.BUTTON,
-              style: ButtonStyle.DANGER,
-              label: GAME_WAS_CANCELLED,
-              custom_id: encodeCustomId({ action: "nogame", target: sessionId }),
-            },
-          ]),
+      // never happened.
+      {
+        type: ComponentType.BUTTON,
+        style: ButtonStyle.DANGER,
+        label: GAME_WAS_CANCELLED,
+        custom_id: encodeCustomId({ action: "nogame", target: sessionId }),
+      },
     ],
   };
 }
 
 export const GAME_WAS_CANCELLED = "Game was cancelled";
-
-/**
- * One button, and a chain that is ephemeral from there on.
- *
- * The post has already spent its component budget on one toggle per person, and
- * a modal holds five inputs — which a multi day's roster outgrows immediately.
- * So this opens an ephemeral select of the people marked attended, that select
- * opens a modal, and the modal answers ephemerally.
- *
- * The correction post itself is never rewritten by any of it. Rewriting it would
- * replace the toggles everyone else is using with one organiser's select, for
- * good. The line appears on the post's next Refresh, which is beside it.
- */
-export function tablesRow(sessionId: string): Record<string, unknown> {
-  return {
-    type: ComponentType.ACTION_ROW,
-    components: [
-      {
-        type: ComponentType.BUTTON,
-        style: ButtonStyle.SECONDARY,
-        label: "Tables played",
-        custom_id: encodeCustomId({ action: "tables", target: sessionId }),
-      },
-      // What "it will be on the post on its next Refresh" refers to. Without it
-      // there is no next render of this post at all: the correction post has no
-      // other button that rewrites it, and send-only means nothing else can.
-      {
-        type: ComponentType.BUTTON,
-        style: ButtonStyle.SECONDARY,
-        label: "Refresh",
-        custom_id: encodeCustomId({ action: "correction", arg: "refresh", target: sessionId }),
-      },
-    ],
-  };
-}
 
 function toggle(sessionId: string, row: RegisterRow): Record<string, unknown> {
   return {

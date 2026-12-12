@@ -19,11 +19,10 @@ import { circleForPoll } from "../circles/index.ts";
 export interface ConsolePollBody {
   /**
    * The session this poll is about moving. Set for the session rail's action;
-   * absent for the untargeted poll that goes looking for a game day.
+   * absent for a forming campaign's poll, which names its campaign instead.
    */
   targetSessionId?: unknown;
   gameId?: unknown;
-  gameDayKind?: unknown;
   campaignId?: unknown;
   winRule?: unknown;
   winThreshold?: unknown;
@@ -36,7 +35,6 @@ export type ConsolePollResult =
   | { ok: true; pollId: string }
   | { ok: false; error: string; status: 400 | 409 | 503 };
 
-const KINDS = new Set(["single", "multi"]);
 const RULES = new Set<WinRule>([
   "min_players",
   "quorum_of_roster",
@@ -53,10 +51,6 @@ export async function openPollFromConsole(
   actorUserId: string,
 ): Promise<ConsolePollResult> {
   const gameId = typeof body.gameId === "string" ? body.gameId : undefined;
-  const gameDayKind =
-    typeof body.gameDayKind === "string" && KINDS.has(body.gameDayKind)
-      ? (body.gameDayKind as "single" | "multi")
-      : undefined;
   const winRule =
     typeof body.winRule === "string" && RULES.has(body.winRule as WinRule)
       ? (body.winRule as WinRule)
@@ -125,7 +119,6 @@ export async function openPollFromConsole(
       global_name: actor?.globalName ?? null,
     },
     ...(gameId ? { gameId } : {}),
-    ...(gameDayKind ? { gameDayKind } : {}),
     ...(typeof body.campaignId === "string" ? { campaignId: body.campaignId } : {}),
     ...(typeof body.targetSessionId === "string"
       ? { targetSessionId: body.targetSessionId }
@@ -140,10 +133,8 @@ export async function openPollFromConsole(
   if (opened.ok) return { ok: true, pollId: opened.pollId };
 
   switch (opened.reason) {
-    case "needs-game":
-      return { ok: false, error: "which game is it for?", status: 400 };
-    case "needs-kind":
-      return { ok: false, error: "one table or several?", status: 400 };
+    case "needs-campaign":
+      return { ok: false, error: "a poll moves a session or finds a forming campaign its slot", status: 400 };
     case "no-dates":
       return { ok: false, error: "say which days might work", status: 400 };
     case "already-open":

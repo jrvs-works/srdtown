@@ -1,6 +1,5 @@
 import type { Env } from "../env.ts";
 import { isGm } from "../campaigns/roster.ts";
-import { dayOfSession } from "../attendance/tables.ts";
 import { escapeMarkdown } from "../discord/markdown.ts";
 import { postToSession } from "../attendance/thread.ts";
 import { loadProjectionTarget, sessionTitle } from "../projection/target.ts";
@@ -24,8 +23,7 @@ export type RecapOutcome =
   | { outcome: "written"; body: string }
   | { outcome: "nothing-written" }
   | { outcome: "no-session" }
-  | { outcome: "not-yours" }
-  | { outcome: "nobody-running-it" };
+  | { outcome: "not-yours" };
 
 export async function writeRecap(
   env: Env,
@@ -35,7 +33,7 @@ export async function writeRecap(
   if (!target) return { outcome: "no-session" };
 
   const may = await mayRecap(env, target.session.campaignId, entry.sessionId, entry.authorId);
-  if (may !== "yes") return may === "no-host" ? { outcome: "nobody-running-it" } : { outcome: "not-yours" };
+  if (may !== "yes") return { outcome: "not-yours" };
 
   const log = await addSessionLog(env, entry);
   // An empty box is not an error and is not an empty row. A recap is appended,
@@ -62,20 +60,15 @@ export async function writeRecap(
 /**
  * Who may write one.
  *
- * A campaign session's is its GM's, read off `campaign_members`. A game day has
- * no GM, so it is whoever is down as running the day — the same question
- * `tablesPlayed` asks, and the same answer, because it is the same person.
+ * A campaign session's GM's, read off `campaign_members`. A session with no
+ * campaign has nobody to write one.
  */
 export async function mayRecap(
   env: Env,
   campaignId: string | null,
-  sessionId: string,
+  _sessionId: string,
   userId: string,
-): Promise<"yes" | "no" | "no-host"> {
-  if (campaignId) return (await isGm(env, campaignId, userId)) ? "yes" : "no";
-
-  const day = await dayOfSession(env, sessionId);
-  if (!day) return "no";
-  if (!day.hostUserId) return "no-host";
-  return day.hostUserId === userId ? "yes" : "no";
+): Promise<"yes" | "no"> {
+  if (!campaignId) return "no";
+  return (await isGm(env, campaignId, userId)) ? "yes" : "no";
 }

@@ -47,10 +47,9 @@ const signupRoute = createRoute({
   },
 });
 
-const interestRoute = (plural: "campaigns" | "game-days") =>
-  createRoute({
+const interestRoute = createRoute({
   method: "post",
-  path: `/${plural}/{id}/interest`,
+  path: "/campaigns/{id}/interest",
   middleware: [originGuard] as const,
   summary: "Interested by typed Discord username, for somebody who could not sign in; public listings only",
   request: { params: Id, ...body(z.object({ username: z.unknown().optional() })) },
@@ -63,7 +62,7 @@ const interestRoute = (plural: "campaigns" | "game-days") =>
     415: refusal("Not JSON"),
     429: refusal("Kith is not taking names for this right now"),
   },
-  });
+});
 
 const titleRoute = createRoute({
   method: "put",
@@ -142,7 +141,7 @@ const viewRoute = createRoute({
   method: "post",
   path: "/views",
   summary:
-    "One public page opened, for the visit counts: { page: front | game | game-day, id? }. Always 204; only this origin's own requests count",
+    "One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin's own requests count",
   responses: { 204: { description: "Counted, or not" } },
 });
 
@@ -175,13 +174,9 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     return c.json({ outcome: outcome.outcome, listing: outcome.listing ? Listing.parse(outcome.listing) : null }, 200);
   });
 
-  for (const [plural, kind] of [
-    ["campaigns", "campaign"],
-    ["game-days", "game-day"],
-  ] as const) {
-  v1.openapi(interestRoute(plural), async (c) => {
+  v1.openapi(interestRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const listing = await listingFor(c.env, kind, id, ANONYMOUS);
+    const listing = await listingFor(c.env, "campaign", id, ANONYMOUS);
     if (!listing) return refuse(c, "not_found", "Kith has no listing here, or it is not public.");
     if (!listing.open) return refuse(c, "conflict", "That has stopped taking signups.");
     const username = normaliseUsername(c.req.valid("json").username);
@@ -192,15 +187,14 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
         "That doesn't look like a Discord username. It's the name under your display name, like jarvis_42.",
       );
     }
-    const outcome = await addClaim(c.env, kind === "campaign" ? "campaign_forming" : "game_day", id, username);
+    const outcome = await addClaim(c.env, "campaign_forming", id, username);
     if (outcome === "full" || outcome === "busy") {
       // Logged, not written: anybody can ask, and this is the path that stops them writing.
-      await track(c.env, "claim.refused", { target: `${kind}:${id}`, detail: outcome, persist: false });
+      await track(c.env, "claim.refused", { target: `campaign:${id}`, detail: outcome, persist: false });
       return refuse(c, "rate_limited", "Kith can't take a name for this right now. Sign in with Discord instead.");
     }
     return c.json({ ok: true as const, username }, 200);
   });
-  }
 
   v1.openapi(titleRoute, async (c) => {
     const actor = await actorOf(c.env, c.get("userId")!);

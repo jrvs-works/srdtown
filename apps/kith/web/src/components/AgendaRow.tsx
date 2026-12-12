@@ -42,10 +42,10 @@ export function AgendaRow({
         {time(row.startsAt)}
       </span>
       <div style={{ flex: "1 1 220px", display: "flex", flexDirection: "column" }}>
-        {row.campaignId || row.gameDayId ? (
+        {row.campaignId ? (
           <ToTable
-            kind={row.campaignId ? "campaign" : "game-day"}
-            id={(row.campaignId ?? row.gameDayId)!}
+            kind="campaign"
+            id={row.campaignId}
             style={{ fontWeight: 600, color: "var(--text)" }}
           >
             {row.title}
