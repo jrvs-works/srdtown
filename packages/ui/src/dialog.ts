@@ -13,7 +13,9 @@
 // itself. Focus starts on `initialFocus` (else the first thing Tab reaches)
 // and goes back to `returnFocus` (else what had it before) when it closes.
 // The toaster moved into a modal is `position: fixed`: a modal <dialog> that
-// takes a transform, filter or containment would box it in, so don't give it one.
+// takes a transform, filter or containment would box it in, so don't give it
+// one. It also inherits the dialog's text styles there, and `body >` selectors
+// stop matching it: style the toaster on its own.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit, hasSlotted, watchChildren } from './internal/element'
@@ -365,6 +367,8 @@ export class StDialog extends StElement {
   #nativeKey(event: KeyboardEvent): void {
     if (!this.#front(event) || event.defaultPrevented) return
     if (event.key === 'Escape' && !event.isComposing) {
+      // A toast the modal holds is not the dialog: Escape there leaves it open.
+      if (onToaster(event)) return
       event.preventDefault()
       this.close('escape')
     } else if (event.key === 'Tab' && this.contained) {
@@ -397,7 +401,7 @@ export class StDialog extends StElement {
   #strayFocus(event: FocusEvent): void {
     const dialog = this.#shown
     if (this.#closing || dialog === undefined || !(event.target instanceof Node)) return
-    if (within(dialog, event.target) || onToaster(event)) return
+    if (within(dialog, event.target) || onToaster(event) || this.#inOtherModal(event)) return
     this.#focusStart(dialog)
   }
 
@@ -405,7 +409,7 @@ export class StDialog extends StElement {
   #outside(event: PointerEvent): void {
     const dialog = this.#shown
     if (dialog === undefined || this.alert || !(event.target instanceof Node)) return
-    if (within(dialog, event.target) || onToaster(event)) return
+    if (within(dialog, event.target) || onToaster(event) || this.#inOtherModal(event)) return
     // A press on what opened it is that control's to answer (a toggle closes it itself).
     // Both what opened it and where focus goes back count as its controls.
     const path = event.composedPath()
@@ -415,6 +419,16 @@ export class StDialog extends StElement {
       if (path.includes(control)) return
     }
     this.close('backdrop')
+  }
+
+  /** `contained`: the event is in a modal opened over the page (a confirm it asked): not a press outside. */
+  #inOtherModal(event: Event): boolean {
+    return event
+      .composedPath()
+      .some(
+        node =>
+          node instanceof HTMLDialogElement && node !== this.#shown && node.open && isModal(node)
+      )
   }
 
   #nativeCancel(event: Event): void {

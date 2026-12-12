@@ -141,13 +141,30 @@ export function tabbables(root: Element | ShadowRoot, inert = false): HTMLElemen
       !blocked &&
       element.matches(TABBABLE) &&
       element.tabIndex >= 0 &&
-      (typeof element.checkVisibility !== 'function' || element.checkVisibility())
+      (typeof element.checkVisibility !== 'function' ||
+        element.checkVisibility({ visibilityProperty: true })) &&
+      !uncheckedInGroup(element)
     ) {
       found.push(element)
     }
     if (element.shadowRoot !== null) found.push(...tabbables(element.shadowRoot, blocked))
   }
   return found
+}
+
+/** An unchecked radio whose group has a checked one: Tab stops only on the checked one. */
+function uncheckedInGroup(element: HTMLElement): boolean {
+  if (!(element instanceof HTMLInputElement) || element.type !== 'radio' || element.checked)
+    return false
+  if (element.name === '') return false
+  const scope = element.form ?? element.getRootNode()
+  if (
+    !(scope instanceof HTMLFormElement || scope instanceof Document || scope instanceof ShadowRoot)
+  )
+    return false
+  return [...scope.querySelectorAll<HTMLInputElement>('input[type="radio"]')].some(
+    radio => radio.name === element.name && radio.checked
+  )
 }
 
 /** Whether `node` is in `root`, looking out through shadow roots. */
