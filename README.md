@@ -1,8 +1,8 @@
-# SrdTown
+# SRD.town
 
 The game-neutral kit behind the JRVS.works SRD sites ([SalvageUnion.io](https://salvageunion.io), [Duality.town](https://duality.town)), published as `@srdtown/*` packages on npm. Showcase and docs: [srd.town](https://srd.town).
 
-SrdTown holds code only: never game text, art or rules. Each site brings its own game config, schemas, pages and theme, and installs only the packages it uses.
+SRD.town holds code only: never game text, art or rules. Each site brings its own game config, schemas, pages and theme, and installs only the packages it uses.
 
 ## Packages
 

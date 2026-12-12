@@ -52,4 +52,4 @@ import Head from '@srdtown/astro/Head.astro'
 
 The checks are exported on their own too (`refusals`, `deadLinks`, `uuidLinks`, `homeProblems`, `headProblems`, `readBuild`, `redirectsFile`, `sitemapFilter`, `redirectProblems`), for a site that runs them from its own gates.
 
-MIT. Part of [SrdTown](https://srd.town).
+MIT. Part of [SRD.town](https://srd.town).

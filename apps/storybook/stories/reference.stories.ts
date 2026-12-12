@@ -1,4 +1,4 @@
-// Reference entries for an invented game, Lanternfall: SrdTown ships no game text.
+// Reference entries for an invented game, Lanternfall: SRD.town ships no game text.
 import '@srdtown/ui/citation'
 import '@srdtown/ui/entity-card'
 import '@srdtown/ui/note'

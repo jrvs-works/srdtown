@@ -15,4 +15,4 @@ if (url.pathname === INFO_PATH) return infoResponse(request, info)
 
 The site's hosted connector endpoint (`/mcp`) will live here too.
 
-MIT. Part of [SrdTown](https://srd.town).
+MIT. Part of [SRD.town](https://srd.town).

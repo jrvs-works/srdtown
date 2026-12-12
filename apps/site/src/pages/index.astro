@@ -1,5 +1,5 @@
 ---
-// srd.town is one page: what SrdTown is, a live specimen that wears every
+// srd.town is one page: what SRD.town is, a live specimen that wears every
 // family site's theme, where each package runs, every package (its README
 // opens in place), the sites on the kit, and the UI kit as an embedded Storybook.
 import '@fontsource/barlow/latin-400.css'
@@ -52,7 +52,7 @@ const themes = [
   ...family.map(site => ({ value: site.theme, label: site.name.replace(/\.(io|town)$/, '') }))
 ]
 
-// The invented game the specimen shows: SrdTown ships no game text.
+// The invented game the specimen shows: SRD.town ships no game text.
 const keeper = [
   { label: 'Grit', value: 3 },
   { label: 'Wick', value: 2 },
@@ -73,7 +73,7 @@ const map = layers.map(layer => ({
     <div class="hero-copy">
       <h1 id="title">Put a game's rules <span class="mark-under">on the web.</span></h1>
       <p class="lede">
-        An SRD is the rules text a game's publisher releases for anyone to build on. SrdTown puts one
+        An SRD is the rules text a game's publisher releases for anyone to build on. SRD.town puts one
         online: TypeScript packages for citations, data checks, a Cloudflare Workers server, a Discord
         bot and themeable web components.
       </p>

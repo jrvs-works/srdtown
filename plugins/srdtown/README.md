@@ -1,6 +1,6 @@
-# SrdTown agent plugin
+# SRD.town agent plugin
 
-The shared Claude Code layer for JRVS.works repos (SalvageUnion.io, Duality Town, Kith, Vellum, jrvs.works, SrdTown, RANDSUM). Each repo enables it and keeps its own skills, agents and hooks beside it.
+The shared Claude Code layer for JRVS.works repos (SalvageUnion.io, Duality Town, Kith, Vellum, jrvs.works, SRD.town, RANDSUM). Each repo enables it and keeps its own skills, agents and hooks beside it.
 
 ## What you get
 

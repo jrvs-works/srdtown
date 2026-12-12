@@ -38,4 +38,4 @@ bunx srdtown-rules extract rules
 import { findHits, formatHit } from '@srdtown/rules'
 ```
 
-MIT. Part of [SrdTown](https://srd.town).
+MIT. Part of [SRD.town](https://srd.town).

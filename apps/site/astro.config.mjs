@@ -1,4 +1,4 @@
-// srd.town: a static Astro build of the SrdTown showcase, served as assets by a
+// srd.town: a static Astro build of the SRD.town showcase, served as assets by a
 // script-less Cloudflare Worker (wrangler.jsonc). Every element on it is
 // @srdtown/ui, server-rendered by its Astro wrapper and themed by Sage.
 import { fileURLToPath } from 'node:url'

@@ -1,6 +1,6 @@
 # @srdtown/core
 
-Game-neutral contracts every SrdTown package and SRD site shares. No game text lives here.
+Game-neutral contracts every SRD.town package and SRD site shares. No game text lives here.
 
 - `Source`, `formatCitation`, `isSource`: where a rule came from (`SRD 2.0 p.12`).
 - `slugify`, `isSlug`, `entityPath`: slugs are the only ids links use (`/classes/bard/`).
@@ -15,4 +15,4 @@ Game-neutral contracts every SrdTown package and SRD site shares. No game text l
 import { defineGame, formatCitation } from '@srdtown/core'
 ```
 
-MIT. Part of [SrdTown](https://srd.town).
+MIT. Part of [SRD.town](https://srd.town).
