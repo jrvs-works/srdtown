@@ -15,7 +15,7 @@
 // in a shadow root, and brings no styles: the site's stylesheet draws them
 // from the same `part` attributes, and the page's own queries see them.
 import { css, html, nothing } from 'lit'
-import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
+import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
 import { StElement, define } from './internal/element'
@@ -441,6 +441,27 @@ export class StToaster extends StElement {
     return svg === undefined
       ? nothing
       : html`<span class="icon" part="icon" aria-hidden="true">${unsafeHTML(svg)}</span>`
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed)
+    // A notice taken away with the focus on its button: browsers often send no
+    // focusout for a node that leaves, so the clocks would wait for good.
+    if (this.#focused && !this.#holdsFocus()) {
+      this.#focused = false
+      this.#release()
+    }
+  }
+
+  /**
+   * The focus is in a notice. Read in the root the toaster stands in (the
+   * page, or a site component's shadow root); its own shadow root's focus
+   * shows there as the toaster itself.
+   */
+  #holdsFocus(): boolean {
+    const root = this.getRootNode() as Document | ShadowRoot
+    const active = root.activeElement
+    return active !== null && this.contains(active)
   }
 
   protected override render(): TemplateResult {

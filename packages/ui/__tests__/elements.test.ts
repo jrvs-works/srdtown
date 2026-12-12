@@ -1501,6 +1501,28 @@ describe('overlays', () => {
     }
   }, 10_000)
 
+  test('st-toaster lets go when the notice holding the focus is taken away', async () => {
+    const toaster = await mount<StToaster>('<st-toaster native></st-toaster>')
+    toaster.post('Deleted', {
+      id: 'deleted',
+      duration: 0,
+      action: { label: 'Undo', onClick: () => {} }
+    })
+    await toaster.updateComplete
+    const undo = toaster.querySelector<HTMLButtonElement>('[part="action"]')
+    undo?.focus()
+    undo?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    toaster.post('Saved', { id: 'saved', duration: 40 })
+    await new Promise(resolve => setTimeout(resolve, 80))
+    expect(toaster.list()).toHaveLength(2)
+    // Its button leaves with it, and no focusout comes (as in Firefox).
+    toaster.dismiss('deleted')
+    await toaster.updateComplete
+    expect(document.activeElement).not.toBe(undo)
+    await new Promise(resolve => setTimeout(resolve, 80))
+    expect(toaster.list()).toEqual([])
+  })
+
   test('toast() adds a toaster and posts to it', async () => {
     const dismiss = toast('Copied', { tone: 'success', duration: 0 })
     const toaster = document.querySelector('st-toaster') as LitElement
