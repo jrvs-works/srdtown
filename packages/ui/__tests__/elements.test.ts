@@ -1143,7 +1143,10 @@ describe('overlays', () => {
     host.open = true
     await host.updateComplete
     const reasons: string[] = []
-    host.addEventListener('st-close', event => reasons.push((event as CustomEvent).detail.reason))
+    host.addEventListener('st-close', event => {
+      reasons.push((event as CustomEvent).detail.reason)
+      if ((event as CustomEvent).detail.reason === 'action') host.open = false
+    })
     toggle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
     expect(reasons).toEqual([])
     const dialog = host.querySelector('dialog') as HTMLDialogElement
@@ -1167,6 +1170,7 @@ describe('overlays', () => {
     let heard = 0
     host.addEventListener('st-close', () => {
       heard++
+      host.open = false
       dialog.close()
       // A browser fires `close` as a task of its own, after the handler.
       setTimeout(() => dialog.dispatchEvent(new Event('close')), 0)
@@ -1179,6 +1183,24 @@ describe('overlays', () => {
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(heard).toBe(1)
     expect(host.open).toBe(false)
+  })
+
+  test('st-dialog native: closed by the browser while the site keeps it open, it comes back', async () => {
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><input /></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const dialog = host.querySelector('dialog') as HTMLDialogElement
+    const reasons: string[] = []
+    host.addEventListener('st-close', event => reasons.push((event as CustomEvent).detail.reason))
+    dialog.close()
+    dialog.dispatchEvent(new Event('close'))
+    await Promise.resolve()
+    expect(reasons).toEqual(['escape'])
+    expect(host.open).toBe(true)
+    expect(dialog.open).toBe(true)
   })
 
   test('st-dialog native opens again when moved while open', async () => {

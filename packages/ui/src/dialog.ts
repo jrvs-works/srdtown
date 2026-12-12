@@ -6,7 +6,8 @@
 // With `native` it draws nothing: the site's own <dialog> goes in the slot,
 // in the site's look, and the element drives it. The site owns `open`: Escape,
 // a press outside (not with `alert`) and `close()` fire `st-close`, and the
-// site closes it by setting `open` to false. It opens as a modal (the page
+// site closes it by setting `open` to false, in its handler or later (not by
+// closing its <dialog> itself: one closed while `open` stays true comes back). It opens as a modal (the page
 // behind inert and still, the page's <st-toaster> moved in front with it), or
 // with `contained` as a dialog over one part of the page that keeps focus in
 // itself. Focus starts on `initialFocus` (else the first thing Tab reaches)
@@ -179,6 +180,10 @@ export class StDialog extends StElement {
     const opener = this.#opener
     this.#hide()
     this.#movedOpener = this.open && opener?.isConnected ? opener : null
+    // Taken out for good, not moved: forget it.
+    queueMicrotask(() => {
+      if (!this.isConnected) this.#movedOpener = null
+    })
   }
 
   /** `native`: the opener kept over a move. */
@@ -262,7 +267,11 @@ export class StDialog extends StElement {
     // again our way, without the `close` event `close()` would fire.
     const modal = dialog.open && isModal(dialog)
     if (this.contained || !modal) {
-      if (dialog.open) dialog.removeAttribute('open')
+      // A modal is closed properly (taking it out of the top layer; the
+      // `close` event that follows finds it open again and is ignored); a
+      // plain open one just loses its attribute, with no `close` event.
+      if (modal) dialog.close()
+      else if (dialog.open) dialog.removeAttribute('open')
       if (this.contained) dialog.show()
       else if (typeof dialog.showModal === 'function') dialog.showModal()
       else dialog.setAttribute('open', '')
@@ -316,8 +325,8 @@ export class StDialog extends StElement {
     dialog.focus()
   }
 
-  /** Lets go of the shown dialog. `refocus`: focus goes back even if it has already moved (the browser moved it). */
-  #hide(refocus = false): void {
+  /** Lets go of the shown dialog, and gives focus back. */
+  #hide(): void {
     const dialog = this.#shown
     if (dialog === undefined) return
     this.#shown = undefined
@@ -329,9 +338,14 @@ export class StDialog extends StElement {
     if (this.#gaveTabindex) dialog.removeAttribute('tabindex')
     this.#gaveTabindex = false
     modalClosed(dialog)
-    // Give focus back only if it was still in the dialog (or lost with it),
+    // Give focus back only if it was still in the dialog, lost with it, or
+    // already back on the opener (where the browser's own close puts it),
     // never taking it from where the person has since put it.
-    const lost = refocus || active === null || active === document.body || within(dialog, active)
+    const lost =
+      active === null ||
+      active === document.body ||
+      within(dialog, active) ||
+      (this.#opener !== null && document.activeElement === this.#opener)
     const target = this.returnFocus?.isConnected ? this.returnFocus : this.#opener
     this.#opener = null
     if (lost && target instanceof HTMLElement && target.isConnected) target.focus()
@@ -420,12 +434,11 @@ export class StDialog extends StElement {
     const answering = this.#closing
     const submitted = this.#submit !== undefined && !this.#submit.defaultPrevented
     this.#submit = undefined
-    // The browser closed it and put focus back where it was: send it on to
-    // `returnFocus`. A close the site made in its answer moves focus only if
-    // it was still in the dialog.
-    this.#hide(!answering)
+    this.#hide()
     if (!answering) this.close(submitted ? 'action' : 'escape')
-    this.open = false
+    // The site owns `open`: if it still says open once it has answered, the
+    // dialog comes back, so `open` always says what is on screen.
+    queueMicrotask(() => this.#sync())
   }
 
   #nativeBackdrop(event: MouseEvent): void {
