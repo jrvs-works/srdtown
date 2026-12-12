@@ -15,6 +15,8 @@ import { Table } from "./pages/Table.tsx";
 import { GameKnowledgePage, TableKnowledgePage } from "./pages/KnowledgePage.tsx";
 import { Broken, NotFound } from "./pages/NotFound.tsx";
 import { Rules } from "./pages/Rules.tsx";
+import { Dashboard } from "./components/Dashboard.tsx";
+import { Inbox } from "./pages/Inbox.tsx";
 
 /**
  * Every page here wears the site header, and every one of them is for people
@@ -97,7 +99,20 @@ const gamePage = createRoute({
   component: GameKnowledgePage,
   validateSearch: titleSearch,
 });
-const agenda = createRoute({ getParentRoute: () => shell, path: "/agenda", component: Agenda });
+/** The signed-in frame: the dashboard's pages, side by side under the site header. */
+const dashboard = createRoute({ getParentRoute: () => shell, id: "dashboard", component: Dashboard });
+const inbox = createRoute({ getParentRoute: () => dashboard, path: "/inbox", component: Inbox });
+
+/** The agenda as a list or a month; `month` is YYYY-MM. Anything else reads as the list. */
+export interface AgendaSearch {
+  view?: "list" | "month";
+  month?: string;
+}
+const agendaSearch = (search: Record<string, unknown>): AgendaSearch => ({
+  ...(search.view === "month" ? { view: "month" as const } : {}),
+  ...(typeof search.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month) ? { month: search.month } : {}),
+});
+const agenda = createRoute({ getParentRoute: () => dashboard, path: "/agenda", component: Agenda, validateSearch: agendaSearch });
 const coc = createRoute({ getParentRoute: () => shell, path: "/coc", component: Rules });
 /** The rules' first address, kept for links already shared. */
 const rules = createRoute({
@@ -126,7 +141,7 @@ const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slidesh
  */
 const join = createRoute({ getParentRoute: () => rootRoute, path: "/join/$kind/$id", component: Join });
 
-const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, agenda, coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
+const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

@@ -83,6 +83,10 @@ export interface AgendaRow {
   mine: boolean;
   canAnswer: boolean;
   myIntent: Intent | null;
+  /** The circle the table belongs to. */
+  circleId: string;
+  /** Your seat at the table: running it, playing, or none (a row you only see). */
+  role: "gm" | "player" | null;
 }
 
 export class ApiError extends Error {
@@ -432,5 +436,117 @@ export function useCharacter(slug: string) {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["home", slug] });
     },
+  });
+}
+
+/** One of your circles, with your role in it. Mirrors `Circle` in src/api/v1/schemas.ts. */
+export interface Circle {
+  id: string;
+  name: string;
+  slug: string;
+  timezone: string;
+  role: "owner" | "organiser" | "member";
+}
+
+/** Your circles, for naming the circle a row or an inbox item belongs to. */
+export const useCircles = () =>
+  useQuery({
+    queryKey: ["circles"],
+    queryFn: () => api<{ user: Person; circles: Circle[] }>("/api/v1/me"),
+    staleTime: 5 * 60_000,
+    select: (data) => data.circles,
+  });
+
+interface InboxSession {
+  id: string;
+  title: string;
+  startsAt: number;
+}
+
+interface InboxBase {
+  /** Stable for as long as the item waits. */
+  id: string;
+  /** When it started waiting, unix seconds. */
+  at: number;
+  circleId: string;
+  table: { id: string; name: string } | null;
+}
+
+/** One thing waiting on you. Mirrors `InboxItem` in src/api/v1/schemas.ts. */
+export type InboxItem =
+  | (InboxBase & { kind: "on-hold"; session: InboxSession; out: string[]; saidIn: number; roster: number })
+  | (InboxBase & { kind: "door"; person: Person; tables: string[] })
+  | (InboxBase & { kind: "recap"; session: InboxSession })
+  | (InboxBase & { kind: "stop-sign"; game: string; person: Person | null })
+  | (InboxBase & {
+      kind: "suggestion";
+      game: string;
+      suggestionId: string;
+      body: string;
+      author: Person | null;
+      dayOnly: boolean;
+    });
+
+export const useInbox = (enabled = true) =>
+  useQuery({
+    queryKey: ["inbox"],
+    queryFn: () => api<{ asOf: number; items: InboxItem[] }>("/api/v1/me/inbox"),
+    enabled,
+  });
+
+/** After an answer from the inbox: the inbox, and whatever the answer moved on the agenda. */
+function useInboxRefresh() {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: ["inbox"] });
+    void client.invalidateQueries({ queryKey: ["agenda"] });
+    void client.invalidateQueries({ queryKey: ["home"] });
+  };
+}
+
+/** An evening on hold: call it off, or find another date. The DM's own buttons. */
+export function useGmCall() {
+  const refresh = useInboxRefresh();
+  return useMutation({
+    mutationFn: ({ sessionId, choice, startsAt }: { sessionId: string; choice: "cancel" | "move"; startsAt: number }) =>
+      api<{ outcome: "cancelled" | "moving"; message: string }>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/gm-call`, {
+        method: "POST",
+        body: { choice, startsAt },
+      }),
+    onSettled: refresh,
+  });
+}
+
+/** Somebody at the door: let them into the server, or turn them away. */
+export function useDoor() {
+  const refresh = useInboxRefresh();
+  return useMutation({
+    mutationFn: ({ userId, answer }: { userId: string; answer: "let-in" | "turn-away" }) =>
+      api<{ outcome: "let-in" | "turned-away" | "unchanged"; inviteUrl: string | null }>(`/api/v1/door/${encodeURIComponent(userId)}`, {
+        method: "PUT",
+        body: { answer },
+      }),
+    onSettled: refresh,
+  });
+}
+
+/** The recap of a session you ran, posted in its thread. */
+export function useRecap() {
+  const refresh = useInboxRefresh();
+  return useMutation({
+    mutationFn: ({ sessionId, body }: { sessionId: string; body: string }) =>
+      api<{ body: string }>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/recap`, { method: "POST", body: { body } }),
+    // Refused too: written already, or no longer theirs, it may have left the inbox.
+    onSettled: refresh,
+  });
+}
+
+/** Mark a suggestion read: it leaves the inbox. */
+export function useSuggestionRead() {
+  const refresh = useInboxRefresh();
+  return useMutation({
+    mutationFn: ({ suggestionId, read }: { suggestionId: string; read: boolean }) =>
+      api<{ read: boolean }>(`/api/v1/suggestions/${encodeURIComponent(suggestionId)}`, { method: "PUT", body: { read } }),
+    onSettled: refresh,
   });
 }

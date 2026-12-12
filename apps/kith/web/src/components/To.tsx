@@ -13,6 +13,8 @@ interface Common {
   children: ReactNode;
   className?: string;
   style?: CSSProperties;
+  /** For a link placed inside a kit element's named slot (a day of `<st-month>`). */
+  slot?: string;
 }
 
 export function ToTable({ kind, id, ...rest }: Common & { kind: Kind | string; id: string }) {
