@@ -21,13 +21,7 @@
 // one. It also inherits the dialog's text styles there, and `body >` selectors
 // stop matching it: style the toaster on its own.
 import { css, html, nothing } from 'lit'
-import type {
-  CSSResultGroup,
-  PropertyDeclaration,
-  PropertyDeclarations,
-  PropertyValues,
-  TemplateResult
-} from 'lit'
+import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit, hasSlotted, watchChildren } from './internal/element'
 import { deepActive, modalClosed, modalOpened, tabbables, within } from './internal/modal'
 import { tokens } from './internal/styles'
@@ -387,13 +381,9 @@ export class StDialog extends StElement {
 
   // Any write of `open = false` ends a browser dismissal, even one undone
   // before the next update (false then true again in one task).
-  override requestUpdate(
-    name?: PropertyKey,
-    oldValue?: unknown,
-    options?: PropertyDeclaration
-  ): void {
-    if (name === 'open' && this.open === false) this.#dismissed = false
-    super.requestUpdate(name, oldValue, options)
+  override requestUpdate(...args: Parameters<StElement['requestUpdate']>): void {
+    if (args[0] === 'open' && this.open === false) this.#dismissed = false
+    super.requestUpdate(...args)
   }
 
   /** Lets go of the shown dialog, and gives focus back. */
