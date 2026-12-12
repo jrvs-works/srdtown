@@ -16,4 +16,4 @@ await kith.rsvp(sessionId, { intent: 'in', note: 'running late' })
 
 Today `/v1` is signed in with kith.town's own cookie, so the client works from kith.town's pages. A service-binding door for the JRVS.works sites and a token door for everybody else follow.
 
-MIT. Part of [SrdTown](https://srd.town).
+MIT. Part of [SRD.town](https://srd.town).

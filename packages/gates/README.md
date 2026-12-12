@@ -80,4 +80,4 @@ if (import.meta.main) process.exit(run(process.argv.slice(2), process.env, nodeS
 | `secretNames`, `previewUrlOf` | Read wrangler's JSON output |
 | `workersBuilds(commands, { script })` | The command table as a CLI: exit 0, 1 on `FATAL:`, 2 for usage |
 
-Runs under Node 20+ and Bun. MIT. Part of [SrdTown](https://srd.town).
+Runs under Node 20+ and Bun. MIT. Part of [SRD.town](https://srd.town).

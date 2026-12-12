@@ -13,7 +13,7 @@ import type { GameConfig } from '@srdtown/core'
 export const INFO_PATH = '/api/info.json'
 
 /**
- * The contract version this release of SrdTown speaks: the shapes of
+ * The contract version this release of SRD.town speaks: the shapes of
  * `/api/info.json`, `Source`, `Identity` and the table and character
  * contracts. Bump the minor for an addition, the major for a removal.
  */

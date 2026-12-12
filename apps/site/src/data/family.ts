@@ -34,7 +34,7 @@ export interface FamilySite {
   readonly uses: string
 }
 
-/** The sites built on SrdTown, each shown in its own theme. */
+/** The sites built on SRD.town, each shown in its own theme. */
 export const family: readonly FamilySite[] = [
   {
     name: 'SalvageUnion.io',

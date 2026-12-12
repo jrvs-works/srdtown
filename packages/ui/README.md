@@ -95,4 +95,4 @@ a neutral fallback, so an unthemed page still reads.
 `@srdtown/ui/themes/sage.css` is srd.town's theme (Sage, light and dark), and
 an example of a full set.
 
-MIT. Part of [SrdTown](https://srd.town).
+MIT. Part of [SRD.town](https://srd.town).

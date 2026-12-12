@@ -47,4 +47,4 @@ observability.installChunkRecovery()
 
 Never logged: a page's query or hash (stripped from every URL in a report), what a player wrote, an address (the rate limiter's key only).
 
-MIT. Part of [SrdTown](https://srd.town).
+MIT. Part of [SRD.town](https://srd.town).

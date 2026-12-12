@@ -1,7 +1,7 @@
 {
   "name": "srdtown",
-  "displayName": "SrdTown",
-  "version": "0.1.0",
+  "displayName": "SRD.town",
+  "version": "0.1.1",
   "description": "Shared subagents, skills and hooks for JRVS.works repos: rules lookup, gate fixing, design review, opening and stacking PRs, site operations, and session install, generated-file and typecheck hooks",
   "author": {
     "name": "JRVS.works",

@@ -4,7 +4,7 @@ For every coding agent. Instructions only: history is in git.
 
 ## What this is
 
-A Bun workspace that publishes the SrdTown kit as `@srdtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group).
+A Bun workspace that publishes the SRD.town kit as `@srdtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group).
 
 It also holds the apps built on the kit here: srd.town (`apps/site`, its showcase) and Kith (`apps/kith`, the campaign hub at kith.town, with its own Worker, D1, domain and deploy). Kith's rules are in `apps/kith/AGENTS.md`; it is not published, keeps vitest and its own style, and Biome skips it for now. Packages never import an app.
 
@@ -13,7 +13,7 @@ It also holds the apps built on the kit here: srd.town (`apps/site`, its showcas
 - Never add game text, art, rules or any content from a private rules repo (`su-rules`, `dh-rules`). This repo is public; tests use invented games only.
 - Never run `npm publish` or `bun publish`. Publishing goes only through `scripts/publish.ts` in the Release workflow.
 - Never import another package's `src/` or `dist/`; import its published entry (`@srdtown/core`). Biome enforces this.
-- `@randsum/ui` extends `@srdtown/ui` (an optional peer of it), so `@srdtown/ui` (and `@srdtown/core` under it) never imports `@randsum/*`: dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`. No other RANDSUM package depends on SrdTown. The other SrdTown packages may depend on `@randsum/*`; sites reach Discord through `@srdtown/bot`, never `@randsum/discord` directly.
+- `@randsum/ui` extends `@srdtown/ui` (an optional peer of it), so `@srdtown/ui` (and `@srdtown/core` under it) never imports `@randsum/*`: dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`. No other RANDSUM package depends on SRD.town. The other SRD.town packages may depend on `@randsum/*`; sites reach Discord through `@srdtown/bot`, never `@randsum/discord` directly.
 
 ## The agent plugin
 
