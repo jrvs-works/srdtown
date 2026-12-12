@@ -1,5 +1,18 @@
 # @srdtown/ui
 
+## 0.30.0
+
+### Minor Changes
+
+- [#115](https://github.com/jrvs-works/srdtown/pull/115) [`7b486c6`](https://github.com/jrvs-works/srdtown/commit/7b486c67d052d4bbef8f486ec10c308bc4623bf6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Four elements for record-heavy pages such as a GM's dashboard. `st-status` is a state in a word with a dot in its tone (`success`, `warning`, `danger`, `brand`, or `neutral`), text rather than a pill. `st-data-table` wraps a site's own `<table>` in the light DOM (with `@srdtown/ui/data-table.css`), scrolls it sideways when it is wide, and sorts a column whose header has `data-sort` (`text`, `number` or `date`; a cell's `data-value` sorts in place of its text). `st-inbox-item` is one thing waiting on someone: its status, source and time, a heading, a line of facts and its buttons, which wrap under the words on a narrow screen. `st-month` is a month as a calendar, a week to a row, with a slot per day named by its ISO date (`monthWeeks()` gives the grid).
+
+- [#112](https://github.com/jrvs-works/srdtown/pull/112) [`0e8239f`](https://github.com/jrvs-works/srdtown/commit/0e8239f863145489b9b952e7a6dff803c7a6e987) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-toaster` grows what a site's toasts need: a `position` (bottom-center, bottom-left, bottom-right, top-center), `icons` per tone (and the close mark), and per toast an `id` (a toast posted with a live id replaces it in place), a `description`, an `action` and a `cancel` button, `closable`, `icon`, `onDismiss` and `onAutoClose`. A message may be a node. A toast's timer waits while it is hovered or focused, and while the toaster is out of the page. `native` draws the toasts in the toaster's light DOM, for a site that styles them itself. `label` names the region, now a labelled polite live region rather than `role="status"` (which re-read the whole stack on each change). `dismissToast(id?)` and `activeToasts()` join `toast()`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @srdtown/core@0.30.0
+
 ## 0.29.1
 
 ### Patch Changes
