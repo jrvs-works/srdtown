@@ -6,8 +6,10 @@
 // With `native` it draws nothing: the site's own <dialog> goes in the slot,
 // in the site's look, and the element drives it. The site owns `open`: Escape,
 // a press outside (not with `alert`) and `close()` fire `st-close`, and the
-// site closes it by setting `open` to false, in its handler or later (not by
-// closing its <dialog> itself: one closed while `open` stays true comes back). It opens as a modal (the page
+// site closes it by setting `open` to false, in its handler or later. If the
+// browser closes the <dialog> itself (a method="dialog" form), it stays
+// closed and `st-close` says so; the site still sets `open` to false, and to
+// true again to reopen it. It opens as a modal (the page
 // behind inert and still, the page's <st-toaster> moved in front with it), or
 // with `contained` as a dialog over one part of the page that keeps focus in
 // itself. Focus starts on `initialFocus` (else the first thing Tab reaches)
@@ -454,10 +456,9 @@ export class StDialog extends StElement {
     const submitted = this.#submit !== undefined && !this.#submit.defaultPrevented
     this.#submit = undefined
     this.#hide()
+    // The site owns `open`: it answers by setting it to false (when it likes;
+    // until then the dialog stays closed), and to true again to reopen it.
     if (!answering) this.close(submitted ? 'action' : 'escape')
-    // The site owns `open`: if it still says open once it has had a task to
-    // answer, the dialog comes back, so `open` always says what is on screen.
-    setTimeout(() => this.#sync(), 0)
   }
 
   #nativeBackdrop(event: MouseEvent): void {

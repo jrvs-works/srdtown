@@ -1185,7 +1185,7 @@ describe('overlays', () => {
     expect(host.open).toBe(false)
   })
 
-  test('st-dialog native: closed by the browser while the site keeps it open, it comes back', async () => {
+  test('st-dialog native: closed by the browser, it stays closed until the site answers', async () => {
     const host = document.createElement('st-dialog') as StDialog
     host.native = true
     host.innerHTML = '<dialog><input /></dialog>'
@@ -1199,7 +1199,11 @@ describe('overlays', () => {
     dialog.dispatchEvent(new Event('close'))
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(reasons).toEqual(['escape'])
-    expect(host.open).toBe(true)
+    expect(dialog.open).toBe(false)
+    host.open = false
+    await host.updateComplete
+    host.open = true
+    await host.updateComplete
     expect(dialog.open).toBe(true)
   })
 

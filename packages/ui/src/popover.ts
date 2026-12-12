@@ -143,6 +143,8 @@ export class StPopover extends StElement {
   readonly #escape = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || !this.open || !this.#byHover) return
     if (event.composedPath().includes(this)) return
+    // Taken, so a dialog around it does not also close on the same press.
+    event.preventDefault()
     this.toggle(false)
     if (this.#pointerIn) this.#hoverSpent = true
   }
@@ -307,7 +309,7 @@ export class StPopover extends StElement {
 
   #listen(on: boolean): void {
     document.removeEventListener('click', this.#outside)
-    document.removeEventListener('keydown', this.#escape)
+    document.removeEventListener('keydown', this.#escape, true)
     if (this.#frame !== undefined) cancelAnimationFrame(this.#frame)
     this.#frame = undefined
     this.#sight?.disconnect()
@@ -316,7 +318,9 @@ export class StPopover extends StElement {
     this.#seen = true
     if (!on) return
     document.addEventListener('click', this.#outside)
-    document.addEventListener('keydown', this.#escape)
+    // Capturing: a hover popover answers Escape before anything listening on
+    // the way back up (a dialog it is in) can.
+    document.addEventListener('keydown', this.#escape, true)
     // Only a panel in the top layer needs following; in place, it moves with the page.
     if (this.live && typeof requestAnimationFrame === 'function') {
       this.#frame = requestAnimationFrame(this.#follow)
