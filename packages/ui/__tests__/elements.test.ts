@@ -1138,7 +1138,7 @@ describe('overlays', () => {
     const host = document.createElement('st-dialog') as StDialog
     host.native = true
     host.contained = true
-    host.innerHTML = '<dialog><p>Body</p></dialog>'
+    host.innerHTML = '<dialog><form method="dialog"><button>OK</button></form></dialog>'
     document.body.append(host)
     host.open = true
     await host.updateComplete
@@ -1147,8 +1147,11 @@ describe('overlays', () => {
     toggle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
     expect(reasons).toEqual([])
     const dialog = host.querySelector('dialog') as HTMLDialogElement
-    dialog.close('saved')
-    if (dialog.returnValue === 'saved') dialog.dispatchEvent(new Event('close'))
+    dialog
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    dialog.close()
+    if (reasons.length === 0) dialog.dispatchEvent(new Event('close'))
     expect(reasons).toEqual(['action'])
     expect(host.open).toBe(false)
   })

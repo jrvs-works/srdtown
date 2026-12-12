@@ -118,7 +118,7 @@ const TABBABLE = [
   'video[controls]',
   'summary',
   '[contenteditable]:not([contenteditable="false"])',
-  '[tabindex]'
+  '[tabindex]:not(:disabled)'
 ].join(',')
 
 /**

@@ -139,8 +139,23 @@ export class StDialog extends StElement {
     this.addEventListener('cancel', event => this.#nativeCancel(event), true)
     this.addEventListener('close', event => this.#nativeClosed(event), true)
     this.addEventListener('pointerdown', event => {
-      if (this.native) this.#pressed = event.target
+      if (!this.native) return
+      this.#pressed = event.target
+      if (this.#front(event)) this.#closing = false
     })
+    this.addEventListener('keydown', event => {
+      if (this.native && this.#front(event)) this.#closing = false
+    })
+    this.addEventListener(
+      'submit',
+      event => {
+        const form = event.target
+        if (form instanceof HTMLFormElement && form.method === 'dialog' && this.#front(event)) {
+          this.#submitted = true
+        }
+      },
+      true
+    )
     this.addEventListener('click', event => {
       if (this.native) this.#nativeBackdrop(event)
     })
@@ -184,13 +199,16 @@ export class StDialog extends StElement {
     // While the site decides, focus it moves is not pulled back in.
     this.#closing = true
     emit(this, 'st-close', { reason })
-    void this.updateComplete.then(() => {
-      this.#closing = false
-    })
   }
 
-  /** `native`: `st-close` has just fired and the site is answering it. */
+  /**
+   * `native`: `st-close` fired and the site has not answered yet (it may
+   * await something first). Over when it closes, or when the person goes on
+   * using the dialog because the site kept it open.
+   */
   #closing = false
+  /** `native`: a form in it with method="dialog" was submitted, so the close that follows is an answer. */
+  #submitted = false
   /** `native`: the tabindex it gave the site's <dialog> to focus it, taken off again on close. */
   #gaveTabindex = false
 
@@ -226,7 +244,8 @@ export class StDialog extends StElement {
     // Shown already (markup that ships `open`, or opened by the site): open it
     // again our way, without the `close` event `close()` would fire.
     if (dialog.open) dialog.removeAttribute('open')
-    dialog.returnValue = ''
+    this.#submitted = false
+    this.#closing = false
     if (this.contained) dialog.show()
     else if (typeof dialog.showModal === 'function') dialog.showModal()
     else dialog.setAttribute('open', '')
@@ -260,7 +279,10 @@ export class StDialog extends StElement {
 
   #focusStart(dialog: HTMLDialogElement): void {
     const wanted = this.initialFocus
-    const start = wanted?.isConnected ? wanted : tabbables(dialog)[0]
+    // The site's choice, then its own `autofocus`, then the first Tab stop.
+    const start = wanted?.isConnected
+      ? wanted
+      : (dialog.querySelector<HTMLElement>('[autofocus]') ?? tabbables(dialog)[0])
     if (start !== undefined) {
       start.focus()
       return
@@ -276,6 +298,7 @@ export class StDialog extends StElement {
     const dialog = this.#shown
     if (dialog === undefined) return
     this.#shown = undefined
+    this.#closing = false
     this.#unlisten?.()
     this.#unlisten = undefined
     const active = deepActive()
@@ -363,11 +386,11 @@ export class StDialog extends StElement {
   #nativeClosed(event: Event): void {
     const dialog = this.#shown
     if (!this.native || event.target !== dialog || dialog.open) return
-    // The browser closed it itself: a form with method="dialog" (an answer,
-    // with its returnValue) or a close request (a dismissal). Follow it, as
+    // The browser closed it itself: a form with method="dialog" (an answer)
+    // or a close request (a dismissal). Follow it, as
     // the drawn dialog does, so `open` says what is on screen.
     this.#hide()
-    this.close(dialog.returnValue === '' ? 'escape' : 'action')
+    this.close(this.#submitted ? 'action' : 'escape')
     this.open = false
   }
 
@@ -382,6 +405,11 @@ export class StDialog extends StElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has('native') && !this.native) this.#hide()
+    if (changed.has('contained') && this.#shown !== undefined) {
+      // Another kind of dialog now: open it again as that.
+      this.#hide()
+      this.#sync()
+    }
     if (this.native) {
       if (changed.has('open') || changed.has('native')) this.#sync()
       return
