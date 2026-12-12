@@ -1456,6 +1456,51 @@ describe('overlays', () => {
     expect(why).toEqual(['timeout'])
   })
 
+  test('st-toaster waits while the page is hidden, then times out', async () => {
+    const own = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    let state: DocumentVisibilityState = 'visible'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+    const shown = (next: DocumentVisibilityState) => {
+      state = next
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    const gone = async (toaster: StToaster) => {
+      for (let tries = 0; tries < 60 && toaster.list().length > 0; tries++) {
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      return toaster.list()
+    }
+    try {
+      const toaster = await mount<StToaster>('<st-toaster></st-toaster>')
+      toaster.post('Deleted', { duration: 40 })
+      shown('hidden')
+      await new Promise(resolve => setTimeout(resolve, 80))
+      expect(toaster.list()).toHaveLength(1)
+      // Posted while hidden, a notice waits too.
+      toaster.post('Saved', { id: 'saved', duration: 40 })
+      await new Promise(resolve => setTimeout(resolve, 80))
+      expect(toaster.list()).toHaveLength(2)
+      shown('visible')
+      // Shown again, they stay long enough to be read, then go.
+      await new Promise(resolve => setTimeout(resolve, 200))
+      expect(toaster.list()).toHaveLength(2)
+      expect(await gone(toaster)).toEqual([])
+      toaster.remove()
+      // A toaster that arrives on a hidden page holds from the start.
+      shown('hidden')
+      const late = await mount<StToaster>('<st-toaster></st-toaster>')
+      late.post('Saved', { duration: 40 })
+      await new Promise(resolve => setTimeout(resolve, 80))
+      expect(late.list()).toHaveLength(1)
+      shown('visible')
+      expect(await gone(late)).toEqual([])
+    } finally {
+      // Back to what the document had: its own property, or the prototype's getter.
+      if (own === undefined) delete (document as { visibilityState?: unknown }).visibilityState
+      else Object.defineProperty(document, 'visibilityState', own)
+    }
+  }, 10_000)
+
   test('toast() adds a toaster and posts to it', async () => {
     const dismiss = toast('Copied', { tone: 'success', duration: 0 })
     const toaster = document.querySelector('st-toaster') as LitElement

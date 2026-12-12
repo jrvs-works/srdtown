@@ -2,7 +2,8 @@
 // reach the server"), announced to screen readers through a live region.
 // `toast()` posts one; it finds the page's <st-toaster> or adds one to the
 // body. Notices go away after `duration` ms (0 keeps them until closed), and
-// wait while the pointer or the keyboard focus is on them.
+// wait while the pointer or the keyboard focus is on them, and while the page is
+// hidden (so `onAutoClose` waits for the reader to come back).
 //
 // A notice can carry a second line (`description`), one action ("Undo") and an
 // `id`: posting again under an id replaces that notice where it stands.
@@ -83,6 +84,9 @@ interface Timer {
   left: number
   started: number
 }
+
+/** The least a held notice has left when the page is shown again, so it can be read. */
+const RETURN_MS = 1000
 
 let nextId = 1
 let nextSerial = 1
@@ -236,6 +240,10 @@ export class StToaster extends StElement {
   #hovered = false
   /** The keyboard focus is in the notices. */
   #focused = false
+  /** The document whose visibility holds the clocks, while connected. */
+  #watched: Document | undefined
+  /** The page was hidden since the clocks last ran on a shown page. */
+  #wasHidden = false
 
   constructor() {
     super()
@@ -271,6 +279,8 @@ export class StToaster extends StElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.#watched?.removeEventListener('visibilitychange', this.#visibility)
+    this.#watched = undefined
     // Moved (into an open dialog, say): its timers start again where it lands.
     this.#hovered = false
     this.#focused = false
@@ -279,7 +289,14 @@ export class StToaster extends StElement {
 
   override connectedCallback(): void {
     super.connectedCallback()
-    this.#release()
+    // The document it listens on, kept: a node adopted into another
+    // has a new owner by the time it leaves.
+    this.#watched = this.ownerDocument
+    this.#watched.addEventListener('visibilitychange', this.#visibility)
+    if (this.#pageHidden) {
+      this.#wasHidden = true
+      this.#hold()
+    } else this.#shown()
   }
 
   /** Shows `message` (words, or a node the site built); returns a function that takes it away. */
@@ -320,7 +337,38 @@ export class StToaster extends StElement {
   }
 
   get #held(): boolean {
-    return this.#hovered || this.#focused || !this.isConnected
+    return this.#hovered || this.#focused || !this.isConnected || this.#pageHidden
+  }
+
+  /** The page is out of sight (another tab, a minimised window): nobody can read a notice. */
+  get #pageHidden(): boolean {
+    return this.ownerDocument.visibilityState === 'hidden'
+  }
+
+  /** The page was hidden or shown again: the clocks wait while nobody can see them. */
+  readonly #visibility = (): void => {
+    if (this.#pageHidden) {
+      this.#wasHidden = true
+      this.#hold()
+      return
+    }
+    this.#shown()
+  }
+
+  /**
+   * The page is in sight: after a hidden spell, a notice that was about to go
+   * stays long enough to be read.
+   */
+  #shown(): void {
+    if (this.#wasHidden) {
+      this.#wasHidden = false
+      // Every clock stopped, so each gets its floor.
+      this.#hold()
+      for (const timer of this.#timers.values()) {
+        if (timer.handle === undefined) timer.left = Math.max(timer.left, RETURN_MS)
+      }
+    }
+    this.#release()
   }
 
   #run(id: string | number, timer: Timer, serial: number): void {
@@ -334,7 +382,7 @@ export class StToaster extends StElement {
     this.#timers.delete(id)
   }
 
-  /** The pointer or focus came in: every notice waits. */
+  /** The pointer or focus came in, or the page was hidden: every notice waits. */
   #hold(): void {
     for (const timer of this.#timers.values()) {
       if (timer.handle === undefined) continue
@@ -344,7 +392,7 @@ export class StToaster extends StElement {
     }
   }
 
-  /** Neither the pointer nor focus holds them: the clocks run again. */
+  /** Neither the pointer, focus nor a hidden page holds them: the clocks run again. */
   #release(): void {
     if (this.#held) return
     for (const [id, timer] of this.#timers) {
