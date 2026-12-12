@@ -1168,13 +1168,15 @@ describe('overlays', () => {
     host.addEventListener('st-close', () => {
       heard++
       dialog.close()
-      dialog.dispatchEvent(new Event('close'))
+      // A browser fires `close` as a task of its own, after the handler.
+      setTimeout(() => dialog.dispatchEvent(new Event('close')), 0)
     })
     host
       .querySelector('input')
       ?.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
       )
+    await new Promise(resolve => setTimeout(resolve, 10))
     expect(heard).toBe(1)
     expect(host.open).toBe(false)
   })
