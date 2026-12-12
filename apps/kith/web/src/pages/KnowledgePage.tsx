@@ -41,9 +41,9 @@ function KnowledgePage({ kind, id, slug, title }: { kind: string; id: string; sl
   // Only a 404 is a page that does not exist yet. Any other failure must never
   // open an empty editor over a page that is really there.
   const missing = page.error instanceof ApiError && page.error.status === 404;
-  // A campaign's pages are kept in the words table (docs/CMS.md), new ones too; a
-  // game day's here, and so is a campaign page not moved over yet.
-  const inCms = page.data ? page.data.page.source === "cms" : kind === "campaign";
+  // A page imported from EmDash is kept in the words table (docs/CMS.md) and
+  // can't be edited here yet; a new page, and any written here, is Kith's own.
+  const inCms = page.data ? page.data.page.source === "cms" : false;
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {

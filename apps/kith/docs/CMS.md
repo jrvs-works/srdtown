@@ -30,8 +30,9 @@ EmDash's paths (`/_emdash/api/media/file/<key>`); `mediaUrl` turns them into
 The rule of thumb: if a rule reads it (attendance, quorum, who sees a table),
 it is a state table. If a person reads it, it is `words`.
 
-**A game's row is made with the game.** A new campaign gets its D1 row when it
-is created; its words are written beside it.
+**Nothing writes `words` yet.** A new campaign gets its D1 row when it is
+created, and no `words` entry: its page shows D1's name and its own pages
+until the dashboard's editors write words for it.
 
 **A character belongs to a game and a player.** `game` is the game's slug and
 `player` is the player's Discord username or user id. A player can write
@@ -46,8 +47,8 @@ sound, system and logo (`src/hub/listings.ts`); a game's summary and cover
 media at `/media/<key>`. A campaign's pages and links kept in the older
 `pages` and `links` tables are listed after the ones in `words`. A session's
 episode name stays on the session row (`sessions.title`).
-Reads are cached for 30 seconds per isolate (`CMS_TTL_MS`); a write clears
-the cache (`resetCmsCache`).
+Reads are cached for 30 seconds per isolate (`CMS_TTL_MS`), so a change made
+in D1 by hand shows within that.
 
 ## Editing
 
@@ -55,6 +56,15 @@ Until the dashboard's Table Page tab and Site words page land (phase 11,
 steps 5 and 8), the words imported from EmDash can't be edited on the site.
 They are rows in D1, so an urgent fix is an UPDATE on `words` (keep `data`'s
 shape).
+
+## Taking down kith-cms
+
+The code is gone, but the kith-cms Worker, its D1 (`kith-emdash`), its KV
+(`kith-cms-sessions`) and admin.kith.town (a hostname on the Access app that
+guards admin.alxjrvs.com) are still in the Cloudflare account until someone
+deletes them by hand. Anything saved there no longer reaches the site. Keep
+the `kith-emdash-media` bucket: it is Kith's `MEDIA`. The Kith Worker's
+`CMS_TOKEN` secret can go too.
 
 ## Recovery
 
