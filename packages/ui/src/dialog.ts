@@ -208,6 +208,13 @@ export class StDialog extends StElement {
    */
   close(reason: DialogCloseReason = 'action'): void {
     if (!this.open) return
+    // `native` with nothing on screen (closed by the browser, or no <dialog>): nothing to ask.
+    if (this.native && this.#shown === undefined) return
+    this.#ask(reason)
+  }
+
+  /** Closes a drawn dialog, or asks the site to close a native one, by `st-close`. */
+  #ask(reason: DialogCloseReason): void {
     if (!this.native) this.open = false
     // While the site answers, focus it moves is not pulled back in, and its
     // own <dialog>.close() is the answer, not a new dismissal.
@@ -462,7 +469,7 @@ export class StDialog extends StElement {
     this.#dismissed = true
     // The site owns `open`: it answers by setting it to false (when it likes;
     // until then the dialog stays closed), and to true again to reopen it.
-    if (!answering) this.close(submitted ? 'action' : 'escape')
+    if (!answering) this.#ask(submitted ? 'action' : 'escape')
     this.#closing = false
   }
 

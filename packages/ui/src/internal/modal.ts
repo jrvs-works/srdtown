@@ -41,8 +41,15 @@ export function heldToaster(): Element | undefined {
 
 /** Before a post: if the site re-rendered the modal's content and took the toaster out with it, put it back. */
 export function restoreToaster(): void {
+  if (adopted === undefined || adopted.isConnected) return
   const front = modals.at(-1)
-  if (adopted !== undefined && !adopted.isConnected && front?.isConnected) front.append(adopted)
+  if (front?.isConnected) {
+    front.append(adopted)
+    return
+  }
+  // The modal itself is gone too (its going not yet seen): back home for now.
+  const home = toasterHome?.parent.isConnected ? toasterHome.parent : document.body
+  home.appendChild(adopted)
 }
 
 function adoptToaster(): void {

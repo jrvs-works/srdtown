@@ -143,9 +143,10 @@ export class StPopover extends StElement {
   readonly #escape = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || !this.open || !this.#byHover) return
     if (event.composedPath().includes(this)) return
-    // Taken when pressed in the same dialog (or neither in one), so that
-    // dialog does not also close on it; a press in another is that one's too.
-    if (openDialogIn(event.composedPath()) === openDialogAround(this)) event.preventDefault()
+    // Taken when pressed in the dialog it stands in, so that dialog does not
+    // also close on it; any other press is left for its own handlers.
+    const dialog = openDialogAround(this)
+    if (dialog !== null && openDialogIn(event.composedPath()) === dialog) event.preventDefault()
     this.toggle(false)
     if (this.#pointerIn) this.#hoverSpent = true
   }
@@ -481,12 +482,13 @@ function openDialogIn(path: readonly EventTarget[]): HTMLDialogElement | null {
   return found instanceof HTMLDialogElement ? found : null
 }
 
-/** The open <dialog> an element stands in, looking out through shadow roots. */
+/** The open <dialog> an element stands in, through the slots it is shown in and out of shadow roots. */
 function openDialogAround(element: Element): HTMLDialogElement | null {
   let at: Node | null = element
   while (at !== null) {
     if (at instanceof HTMLDialogElement && at.open) return at
-    at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null)
+    const slot: HTMLSlotElement | null = at instanceof Element ? at.assignedSlot : null
+    at = slot ?? (at instanceof ShadowRoot ? at.host : at.parentNode)
   }
   return null
 }

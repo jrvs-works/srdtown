@@ -103,9 +103,10 @@ export class StTooltip extends StElement {
     })
     this.addEventListener('focusout', () => this.#hide())
     this.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !this.#open) return
-      // Taken: a dialog around it does not close on the same press.
-      event.preventDefault()
+      if (event.key !== 'Escape') return
+      // Taken when it was showing: a dialog around it does not close on the same press.
+      if (this.#open) event.preventDefault()
+      // Hidden, or kept from showing if it was about to.
       this.#hide()
     })
   }
