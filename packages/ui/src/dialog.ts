@@ -227,6 +227,8 @@ export class StDialog extends StElement {
    * it by setting `open`.
    */
   #closing = false
+  /** `native`: the browser closed it while `open` stayed true; over when the site sets `open` to false. */
+  #dismissed = false
   /** `native`: the last method="dialog" submit in it: unless stopped, the close that follows is an answer. */
   #submit: Event | undefined
   /** `native`: the tabindex it gave the site's <dialog> to focus it, taken off again on close. */
@@ -252,7 +254,8 @@ export class StDialog extends StElement {
     const own = this.#own
     // The site took its <dialog> away (or swapped it) while open: let go of the old one.
     if (this.#shown !== undefined && this.#shown !== own) this.#hide()
-    if (this.open && this.isConnected && own !== null) this.#reveal(own)
+    // Closed by the browser: it waits for the site's `open` to go false.
+    if (this.open && this.isConnected && own !== null && !this.#dismissed) this.#reveal(own)
     else this.#hide()
   }
 
@@ -456,9 +459,11 @@ export class StDialog extends StElement {
     const submitted = this.#submit !== undefined && !this.#submit.defaultPrevented
     this.#submit = undefined
     this.#hide()
+    this.#dismissed = true
     // The site owns `open`: it answers by setting it to false (when it likes;
     // until then the dialog stays closed), and to true again to reopen it.
     if (!answering) this.close(submitted ? 'action' : 'escape')
+    this.#closing = false
   }
 
   #nativeBackdrop(event: MouseEvent): void {
@@ -472,6 +477,7 @@ export class StDialog extends StElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has('native') && !this.native) this.#hide()
+    if (changed.has('open') && !this.open) this.#dismissed = false
     if (changed.has('contained') && this.#shown !== undefined) {
       // Another kind of dialog now: open it again as that.
       this.#hide()

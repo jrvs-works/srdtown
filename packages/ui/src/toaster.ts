@@ -489,10 +489,12 @@ export function toast(message: string | Node, options: ToastOptions = {}): () =>
 
 /** Takes away the page's notice with `id`, or every notice. */
 export function dismissToast(id?: string | number): void {
+  restoreToaster()
   pageToaster()?.dismiss(id)
 }
 
 /** The page's notices showing, oldest first. */
 export function activeToasts(): readonly ToastRecord[] {
+  restoreToaster()
   return pageToaster()?.list() ?? []
 }

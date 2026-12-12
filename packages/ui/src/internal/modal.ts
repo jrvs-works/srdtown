@@ -92,22 +92,27 @@ function lockScroll(): () => void {
   const locked = [html, body]
   const was = locked.map(element => [element.style.overflowX, element.style.overflowY] as const)
   const gutter = html.style.scrollbarGutter
+  let setGutter: string | undefined
   const inset = window.innerWidth - html.clientWidth > 0
   if (inset && typeof CSS !== 'undefined' && CSS.supports?.('scrollbar-gutter', 'stable')) {
-    html.style.scrollbarGutter = getComputedStyle(html).scrollbarGutter.includes('both-edges')
+    setGutter = getComputedStyle(html).scrollbarGutter.includes('both-edges')
       ? 'stable both-edges'
       : 'stable'
+    html.style.scrollbarGutter = setGutter
   }
   for (const element of locked) {
     element.style.overflowX = 'hidden'
     element.style.overflowY = 'hidden'
   }
   return () => {
-    html.style.scrollbarGutter = gutter
+    // Put back only what the lock still holds: a change the site made meanwhile stays.
+    if (setGutter !== undefined && html.style.scrollbarGutter === setGutter) {
+      html.style.scrollbarGutter = gutter
+    }
     locked.forEach((element, at) => {
       const [x, y] = was[at] ?? ['', '']
-      element.style.overflowX = x
-      element.style.overflowY = y
+      if (element.style.overflowX === 'hidden') element.style.overflowX = x
+      if (element.style.overflowY === 'hidden') element.style.overflowY = y
     })
   }
 }
