@@ -289,5 +289,10 @@ declare module 'svelte/elements' {
       readonly target?: string
       readonly variant?: StampVariant
     }
+    'st-srdtown-stamp': Base & {
+      readonly href?: string
+      readonly target?: string
+      readonly 'mark-only'?: boolean
+    }
   }
 }

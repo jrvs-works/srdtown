@@ -35,7 +35,7 @@ an Astro site installs `@lit-labs/ssr` too.
 | Prose | `st-prose` (light DOM; also `@srdtown/ui/prose.css`), `st-note` (errata, notes, warnings; `inline` for one line with a tag) |
 | Account | `st-account-menu` (sign-in link, or the signed-in player's menu; `native` runs a menu of the site's own trigger and rows) |
 | App | `st-install-prompt` (`native` keeps the site's own button as its child; `holdInstallOffer` takes an offer caught before it loads; hide `st-install-prompt[native]:not([available])` in the site's stylesheet, since the child shows until the element is defined), `st-offline-banner`, `st-backup-tools` (Import and Export all for a list kept in the browser; the site's own buttons in its `import` and `export` slots), `st-discord-reply` (a picture of the site's bot answering, in Discord's own colours) |
-| Footer | `st-footer` with the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice (it comes first: Rolls by RANDSUM, then JRVS.works) |
+| Footer | `st-footer` with the `st-srdtown-stamp` and the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice (it comes first: Rolls by RANDSUM, SRD.town, then JRVS.works) |
 
 `st-button` with `toggle` is a toggle button: it announces whether it is
 `pressed`, and a pressed one is lit in the brand. The page sets `pressed` on
@@ -48,8 +48,11 @@ drawing one: it stays in the page, so it is the form's default button, tests
 find it by role and it works before script. Its look is the site's own rules,
 or the kit's from `@srdtown/ui/button.css` (by `variant` and `size`, every
 selector in `:where()`), so a site keeps its current button styles by keeping
-its classes. `st-jrvs-works-stamp` takes `target` (and
+its classes. `st-srdtown-stamp` and `st-jrvs-works-stamp` take `target` (and
 `st-footer` passes its `stamp-target` on), for a screen a click must not leave.
+`st-footer`'s `stamp` (`framed` or `open`) is the JRVS.works stamp's finish only;
+the SRD.town stamp is always framed, takes `mark-only` for a narrow row, and is
+the footer's `srdtown-stamp` part.
 
 `st-field`, `st-checkbox` and `st-radio` take `native` the same way: the
 site's own label and `<input>` (or `<textarea>`, `<select>`) go in the slot and
