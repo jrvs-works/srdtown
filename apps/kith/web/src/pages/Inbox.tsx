@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@srdtown/ui/react/button";
 import { Confirm } from "@srdtown/ui/react/confirm";
@@ -19,6 +19,18 @@ export function Inbox() {
   const circles = useCircles().data ?? [];
   // What the last answer did, in Kith's words: the item itself leaves the list.
   const [done, setDone] = useState<ReactNode>(null);
+  // It is news for a moment, then it goes, so it never sits beside later items.
+  useEffect(() => {
+    if (done === null) return;
+    const timer = setTimeout(() => setDone(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [done]);
+  // "12 min ago" keeps counting while the page stays open.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const items = inbox.data?.items ?? [];
   const circleName = (id: string) => (circles.length > 1 ? circles.find((c) => c.id === id)?.name ?? null : null);
 
@@ -115,6 +127,12 @@ function InboxEntry({ item, circle, onDone }: { item: InboxItem; circle: string 
   }
 }
 
+/**
+ * A refusal, shown at the top: the inbox is read again after it (it may have
+ * been answered elsewhere), and the item may leave with any words beside it.
+ */
+const refused = (error: Error): ReactNode => <span className="inbox-error">{error.message}</span>;
+
 type Shell = (heading: string, detail: ReactNode, actions?: ReactNode, below?: ReactNode) => ReactNode;
 type Of<K extends InboxItem["kind"]> = Extract<InboxItem, { kind: K }>;
 interface EntryProps<K extends InboxItem["kind"]> {
@@ -130,7 +148,7 @@ function OnHold({ item, shell, onDone }: EntryProps<"on-hold">) {
     onDone(null);
     call.mutate(
       { sessionId: item.session.id, choice, startsAt: item.session.startsAt },
-      { onSuccess: (result) => onDone(result.message) },
+      { onSuccess: (result) => onDone(result.message), onError: (error) => onDone(refused(error)) },
     );
   };
   const who = item.out.length > 0 ? item.out.join(", ") : "Somebody";
@@ -139,7 +157,6 @@ function OnHold({ item, shell, onDone }: EntryProps<"on-hold">) {
     <>
       {stamp(item.session.startsAt)}. <span className="num">{item.saidIn} of {item.roster}</span> in. Nothing reaches the
       table until you pick.
-      {call.error ? <span className="inbox-error"> {call.error.message}</span> : null}
     </>,
     <>
       <Button slot="actions" variant="primary" disabled={call.isPending} onClick={() => choose("move")}>
@@ -186,6 +203,7 @@ function Door({ item, shell, onDone }: EntryProps<"door">) {
               `${item.person.name} is let in.`
             ),
           ),
+        onError: (error) => onDone(refused(error)),
       },
     );
   };
@@ -193,7 +211,6 @@ function Door({ item, shell, onDone }: EntryProps<"door">) {
     `${item.person.name} is waiting to be let in`,
     <>
       {item.tables.length > 0 ? `Signed up to ${item.tables.join(", ")}.` : "Not signed up to a game yet."}
-      {door.error ? <span className="inbox-error"> {door.error.message}</span> : null}
     </>,
     <>
       <Button slot="actions" variant="primary" disabled={door.isPending} onClick={() => answer("let-in")}>
@@ -240,7 +257,7 @@ function Recap({ item, shell, onDone }: EntryProps<"recap">) {
           onDone(null);
           recap.mutate(
             { sessionId: item.session.id, body },
-            { onSuccess: () => onDone(`The recap of ${item.session.title} is posted.`) },
+            { onSuccess: () => onDone(`The recap of ${item.session.title} is posted.`), onError: (error) => onDone(refused(error)) },
           );
         }}
       >
@@ -268,14 +285,16 @@ function Suggestion({ item, shell, onDone }: EntryProps<"suggestion">) {
     `A suggestion for ${item.game}`,
     <>
       “{item.body}” {item.author ? `From ${item.author.name}.` : "Left anonymously."}
-      {mark.error ? <span className="inbox-error"> {mark.error.message}</span> : null}
     </>,
     <Button
       slot="actions"
       disabled={mark.isPending}
       onClick={() => {
         onDone(null);
-        mark.mutate({ suggestionId: item.suggestionId, read: true }, { onSuccess: () => onDone(`The suggestion for ${item.game} is marked read.`) });
+        mark.mutate({ suggestionId: item.suggestionId, read: true }, {
+          onSuccess: () => onDone(`The suggestion for ${item.game} is marked read.`),
+          onError: (error) => onDone(refused(error)),
+        });
       }}
     >
       Mark it read

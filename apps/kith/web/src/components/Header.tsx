@@ -20,9 +20,10 @@ export function Header({ over = false }: { over?: boolean }) {
   // One link for the dashboard, so the header keeps its five and fits a phone.
   // On a dashboard page it names that page; elsewhere it goes to the inbox,
   // with its count, when something waits there, and to the agenda when nothing does.
-  const waiting = useInbox(me?.signedIn === true).data?.items.length ?? 0;
+  const inbox = useInbox(me?.signedIn === true);
+  const waiting = inbox.data?.items.length ?? 0;
   const path = useRouterState({ select: (state) => state.location.pathname });
-  const page = path === "/inbox" || path === "/agenda" ? path : waiting > 0 ? "/inbox" : "/agenda";
+  const page = path === "/inbox" || path === "/agenda" ? path : waiting > 0 || inbox.isLoading ? "/inbox" : "/agenda";
   const inDashboard = page === path;
   return (
     <header className={over ? "site-header over" : "site-header"}>

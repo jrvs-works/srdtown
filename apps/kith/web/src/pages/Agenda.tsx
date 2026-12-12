@@ -179,7 +179,9 @@ function MonthView({
   const horizon = isoDay(new Date(now.getTime() + HORIZON_DAYS * 86_400_000)).slice(0, 7);
   const first = [today.slice(0, 7), ...days.slice(0, 1)].sort()[0]!;
   const last = [horizon, ...days.slice(-1)].sort().at(-1)!;
-  const shown = month && month >= first && month <= last ? month : first;
+  // The router keeps a search key it did not validate, so a month that is no month is checked here too.
+  const real = month !== undefined && /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+  const shown = real && month >= first && month <= last ? month : first;
   const inMonth = rows.filter((row) => row.day.startsWith(shown));
   return (
     <section className="stack agenda-month" aria-label="Month">

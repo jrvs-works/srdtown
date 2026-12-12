@@ -110,7 +110,7 @@ export interface AgendaSearch {
 }
 const agendaSearch = (search: Record<string, unknown>): AgendaSearch => ({
   ...(search.view === "month" ? { view: "month" as const } : {}),
-  ...(typeof search.month === "string" && /^\d{4}-\d{2}$/.test(search.month) ? { month: search.month } : {}),
+  ...(typeof search.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month) ? { month: search.month } : {}),
 });
 const agenda = createRoute({ getParentRoute: () => dashboard, path: "/agenda", component: Agenda, validateSearch: agendaSearch });
 const coc = createRoute({ getParentRoute: () => shell, path: "/coc", component: Rules });

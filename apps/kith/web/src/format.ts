@@ -33,7 +33,7 @@ export function ago(unix: number, now = Date.now()): string {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
-  if (hours < 48) return "yesterday";
+  if (hours < 48) return "1 day ago";
   return dayMonthOnly.format(new Date(unix * 1000));
 }
 
