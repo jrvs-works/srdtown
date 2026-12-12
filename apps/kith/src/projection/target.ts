@@ -10,9 +10,11 @@ import { fingerprint } from "./fingerprint.ts";
  * truth, so a message that has been sitting in the queue for a minute must not
  * project what was true when it was produced.
  *
- * Kith runs campaigns only (a one-shot is a campaign of one session), so a
- * well-formed row has a campaign. A session left over from the retired game
- * days has none, and every function below treats that as nothing to publish.
+ * Kith runs campaigns only (a one-shot is a campaign of one session). A
+ * session left over from the retired game days has no campaign, and
+ * `loadProjectionTarget` answers nothing for it, so nothing loaded here ever
+ * has a null campaign. The type stays nullable for the rows callers build
+ * themselves (`campaignTarget`).
  */
 export interface ProjectionTarget {
   session: typeof schema.sessions.$inferSelect;

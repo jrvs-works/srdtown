@@ -43,6 +43,11 @@ function measure(value: string, kind: 'number' | 'date'): number {
   return kind === 'number' ? Number.parseFloat(value) : Date.parse(value)
 }
 
+/** An empty cell, or in a number or date column one that is neither. */
+function sortsLast(value: string, kind: SortKind): boolean {
+  return value === '' || (kind !== 'text' && Number.isNaN(measure(value, kind)))
+}
+
 /**
  * Compares two cell values of one kind. An empty value, and in a number or
  * date column one that is no number or date, sorts last either way.
@@ -129,8 +134,9 @@ export class StDataTable extends Base {
     const rows = [...body.children].sort((a, b) => {
       const x = cellValue(a, column)
       const y = cellValue(b, column)
-      // Empty cells stay last whichever way the column runs.
-      if (x === '' || y === '') return compareValues(x, y, kind)
+      // Empty cells, and in a number or date column unreadable ones, stay last
+      // whichever way the column runs.
+      if (sortsLast(x, kind) || sortsLast(y, kind)) return compareValues(x, y, kind)
       return sign * compareValues(x, y, kind)
     })
     body.append(...rows)

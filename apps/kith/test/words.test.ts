@@ -76,6 +76,9 @@ describe("words in D1", () => {
     expect(part.status).toBe(206);
     expect(part.headers.get("content-range")).toBe("bytes 0-3/7");
     expect(await part.text()).toBe("from");
+    const past = await app.fetch(new Request("https://kith.test/media/01R2.png", { headers: { Range: "bytes=100-200" } }), cmsEnv());
+    expect(past.status).toBe(200);
+    expect(await past.text()).toBe("from r2");
     const asking = await app.fetch(new Request("https://kith.test/media/01NEW.png"), cmsEnv());
     expect(await asking.text()).toBe("file 01NEW.png");
   });

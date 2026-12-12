@@ -47,7 +47,8 @@ export function GameHome() {
         <Header />
         <main className="page">
           <h1>Kith couldn't load this game</h1>
-          <p className="muted">{home.error.message} Try again in a moment.</p>
+          <p className="muted">{home.error.message}</p>
+          <p className="muted">Try again in a moment.</p>
         </main>
       </>
     );

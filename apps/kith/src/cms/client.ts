@@ -148,6 +148,15 @@ const TYPES: Record<string, string> = {
   pdf: "application/pdf",
 };
 
+function rangeOf(
+  range: { offset?: number; length?: number; suffix?: number },
+  size: number,
+): { offset: number; length: number } {
+  const offset = range.suffix !== undefined ? Math.max(size - range.suffix, 0) : (range.offset ?? 0);
+  const length = range.suffix !== undefined ? size - offset : (range.length ?? size - offset);
+  return { offset, length: Math.min(length, size - offset) };
+}
+
 /**
  * A file from the `MEDIA` bucket, honouring a Range request with a 206 (Safari
  * plays and seeks a game's sound only with one). Null when R2 lacks it.
@@ -155,7 +164,11 @@ const TYPES: Record<string, string> = {
 async function fromR2(env: Env, id: string, request?: Request): Promise<Response | null> {
   if (!env.MEDIA) return null;
   const ranged = request?.headers.has("range") === true;
-  const object = await env.MEDIA.get(id, ranged ? { range: request!.headers } : {});
+  // R2 refuses a range it can't satisfy (past the end, several at once): the
+  // whole file is the answer then, as it was before Range was honoured.
+  const object = ranged
+    ? await env.MEDIA.get(id, { range: request!.headers }).catch(() => env.MEDIA!.get(id))
+    : await env.MEDIA.get(id);
   if (!object) return null;
   const headers = new Headers();
   object.writeHttpMetadata(headers);
@@ -166,9 +179,10 @@ async function fromR2(env: Env, id: string, request?: Request): Promise<Response
   headers.set("etag", object.httpEtag);
   headers.set("accept-ranges", "bytes");
   const range = object.range as { offset?: number; length?: number; suffix?: number } | undefined;
-  if (ranged && range) {
-    const offset = range.suffix !== undefined ? Math.max(object.size - range.suffix, 0) : (range.offset ?? 0);
-    const length = range.suffix !== undefined ? object.size - offset : (range.length ?? object.size - offset);
+  // A range that is the whole file (or one R2 widened to it) is a plain 200.
+  const part = range ? rangeOf(range, object.size) : undefined;
+  if (ranged && part && part.length < object.size && part.length > 0) {
+    const { offset, length } = part;
     headers.set("content-range", `bytes ${offset}-${offset + length - 1}/${object.size}`);
     headers.set("content-length", String(length));
     return new Response(object.body, { status: 206, headers });
@@ -193,8 +207,9 @@ export async function media(env: Env, id: string, request?: Request): Promise<Re
   if (kept) return kept;
   if (!cmsConfigured(env)) return null;
   try {
+    const range = request?.headers.get("range");
     const response = await env.CMS!.fetch(new URL(`/_emdash/api/media/file/${id}`, CMS_ORIGIN), {
-      headers: { Authorization: `Bearer ${env.CMS_TOKEN}` },
+      headers: { Authorization: `Bearer ${env.CMS_TOKEN}`, ...(range ? { Range: range } : {}) },
     });
     return response.ok ? response : null;
   } catch (error) {
