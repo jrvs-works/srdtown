@@ -1,5 +1,13 @@
 # @srdtown/ui
 
+## 0.31.2
+
+### Patch Changes
+
+- [#122](https://github.com/jrvs-works/srdtown/pull/122) [`c99f064`](https://github.com/jrvs-works/srdtown/commit/c99f064dbe4e071e1aa39ca5fb148a73abeb1909) Thanks [@alxjrvs](https://github.com/alxjrvs)! - st-dialog's scroll lock locks the element(s) that hold the page's scroll and never makes a new scroll box, so `position: sticky` bars stay stuck behind a modal.
+- Updated dependencies []:
+  - @srdtown/core@0.31.2
+
 ## 0.31.1
 
 ### Patch Changes
