@@ -66,6 +66,9 @@ export class StMonth extends StElement {
         font-weight: 600;
         text-align: start;
       }
+      abbr {
+        text-decoration: none;
+      }
       td {
         block-size: var(--st-month-day-height, 6.5rem);
         padding: var(--_space-1) var(--_space-2) var(--_space-2);
