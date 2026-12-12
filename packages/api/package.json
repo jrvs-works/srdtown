@@ -1,7 +1,7 @@
 {
   "name": "@srdtown/api",
   "description": "An SRD site's public API: GET /api/info.json and the compat contract, the versioned dataset API files, and llms.txt",
-  "version": "0.29.1",
+  "version": "0.30.0",
   "type": "module",
   "license": "MIT",
   "repository": {
