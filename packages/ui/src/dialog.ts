@@ -325,6 +325,7 @@ export class StDialog extends StElement {
     const keydown = (event: KeyboardEvent): void => this.#nativeKey(event)
     const pointerdown = (event: PointerEvent): void => this.#outside(event)
     const focusin = (event: FocusEvent): void => this.#strayFocus(event)
+    const focusout = (event: FocusEvent): void => this.#droppedFocus(event)
     // On the window, in the bubbling phase: a press the page's own handlers
     // already took (an inline edit's Escape, a hover popover in it, anything
     // listening on the document) has been marked by then.
@@ -332,11 +333,13 @@ export class StDialog extends StElement {
     if (this.contained) {
       document.addEventListener('pointerdown', pointerdown, true)
       document.addEventListener('focusin', focusin)
+      document.addEventListener('focusout', focusout)
     }
     this.#unlisten = () => {
       window.removeEventListener('keydown', keydown)
       document.removeEventListener('pointerdown', pointerdown, true)
       document.removeEventListener('focusin', focusin)
+      document.removeEventListener('focusout', focusout)
     }
   }
 
@@ -370,18 +373,19 @@ export class StDialog extends StElement {
     this.#unlisten?.()
     this.#unlisten = undefined
     const active = deepActive()
-    if (dialog.open) dialog.close()
-    if (this.#gaveTabindex) dialog.removeAttribute('tabindex')
-    this.#gaveTabindex = false
-    modalClosed(dialog)
-    // Give focus back only if it was still in the dialog, lost with it, or
-    // already back on the opener (where the browser's own close puts it),
-    // never taking it from where the person has since put it.
+    // Give focus back only if it was still in the dialog (a toast it holds
+    // included), lost with it, or already back on the opener (where the
+    // browser's own close puts it), never taking it from where the person
+    // has since put it. Read before the toaster moves out.
     const lost =
       active === null ||
       active === document.body ||
       within(dialog, active) ||
       (this.#opener !== null && document.activeElement === this.#opener)
+    if (dialog.open) dialog.close()
+    if (this.#gaveTabindex) dialog.removeAttribute('tabindex')
+    this.#gaveTabindex = false
+    modalClosed(dialog)
     const target = this.returnFocus?.isConnected ? this.returnFocus : this.#opener
     this.#opener = null
     if (lost && target instanceof HTMLElement && target.isConnected) target.focus()
@@ -443,6 +447,25 @@ export class StDialog extends StElement {
     if (this.#closing || dialog === undefined || !(event.target instanceof Node)) return
     if (within(dialog, event.target) || onToaster(event) || this.#inOtherModal(event)) return
     this.#focusStart(dialog)
+  }
+
+  /**
+   * `contained`: focus that left it for nowhere (a press on the page's blank
+   * space, which fires no `focusin`) comes back to where it was, so Escape
+   * and Tab still reach it.
+   */
+  #droppedFocus(event: FocusEvent): void {
+    const dialog = this.#shown
+    const from = event.target
+    if (dialog === undefined || event.relatedTarget !== null || !(from instanceof Node)) return
+    if (!within(dialog, from)) return
+    setTimeout(() => {
+      if (this.#shown !== dialog || this.#closing) return
+      const now = document.activeElement
+      if (now !== null && now !== document.body) return
+      if (from instanceof HTMLElement && from.isConnected && within(dialog, from)) from.focus()
+      else this.#focusStart(dialog)
+    }, 0)
   }
 
   /** `contained`: a press outside it closes it, unless it is an `alert`. */
@@ -591,7 +614,11 @@ const CONTROL =
 function hasOpenPopover(dialog: HTMLDialogElement | undefined): boolean {
   if (dialog === undefined) return false
   try {
-    return dialog.querySelector(':popover-open') !== null
+    // Only popovers the browser closes on Escape (auto, hint); a manual one is the site's.
+    return (
+      dialog.querySelector(':popover-open:is([popover=""], [popover="auto"], [popover="hint"])') !==
+      null
+    )
   } catch {
     return false
   }
