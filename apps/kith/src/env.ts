@@ -11,14 +11,9 @@ export interface Env {
   SESSION_LOCK: DurableObjectNamespace<SessionLock>;
   POLL_LOCK: DurableObjectNamespace<PollLock>;
   /**
-   * kith-cms (cms/, EmDash), where every word lives (docs/CMS.md). Optional:
-   * until kith-cms is set up, and in tests, the site reads as if it were empty.
-   */
-  CMS?: Fetcher;
-  /**
    * Uploaded media (heroes, covers, sounds), served at `/media/<key>`. The
-   * bucket EmDash wrote them to, kept by Kith once EmDash is retired.
-   * Optional: without it media is asked of kith-cms, as before.
+   * bucket EmDash wrote them to, which Kith kept when EmDash was retired.
+   * Optional: without it there are no media (local dev).
    */
   MEDIA?: R2Bucket;
   /**
@@ -56,8 +51,6 @@ export interface Env {
   GOOGLE_SERVICE_ACCOUNT_EMAIL: string;
   GOOGLE_SERVICE_ACCOUNT_KEY: string;
   CONSOLE_SESSION_SECRET: string;
-  /** An EmDash API token with only `content:read`, for reading kith-cms. */
-  CMS_TOKEN?: string;
   /** Where the stop sign's email goes: the organiser's own address. A secret, so it isn't in the repo. */
   STOP_SIGN_EMAIL_TO?: string;
 }

@@ -8,7 +8,7 @@
 # CI deploys nothing. To redeploy, re-run the last green Deploy Kith run (a
 # re-run deploys whatever changed).
 #
-# The deploy is apps/kith/bin/deploy (kith-cms, then build the site, apply D1
+# The deploy is apps/kith/bin/deploy (build the site, apply D1
 # migrations, wrangler deploy). CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 # come from the jrvs-works-ci 1Password Environment (org secret
 # OP_SERVICE_ACCOUNT_TOKEN, org variable OP_ENVIRONMENT_ID), and every key named

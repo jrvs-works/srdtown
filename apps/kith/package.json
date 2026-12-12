@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "bun run build && wrangler deploy",
-    "typecheck": "tsc --noEmit && bun run --filter @kith/web typecheck && bun run --filter @kith/cms typecheck",
+    "typecheck": "tsc --noEmit && bun run --filter @kith/web typecheck",
     "test": "bun run build && vitest run",
     "test:watch": "vitest",
     "types": "wrangler types",
@@ -25,8 +25,6 @@
     "commands:clear": "node --experimental-strip-types scripts/register-commands.ts --clear",
     "build": "bun run --filter @kith/web build",
     "dev:web": "bun run --filter @kith/web dev",
-    "build:cms": "bun run --filter @kith/cms build",
-    "dev:cms": "bun run --filter @kith/cms dev",
     "contract": "bun scripts/contract.ts",
     "contract:check": "bun scripts/contract.ts --check"
   },

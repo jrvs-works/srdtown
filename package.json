@@ -4,8 +4,7 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "apps/kith/web",
-    "apps/kith/cms"
+    "apps/kith/web"
   ],
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
@@ -39,7 +38,7 @@
     "site:dev": "bun run --filter srd.town dev",
     "storybook": "bun run --filter srd.town-storybook dev",
     "test:plugin": "bun test ./scripts/plugin.test.ts",
-    "kith:check": "test -d packages/ui/dist || { echo 'kith:check uses the built kit: run bun run check (or bun run build) first' >&2; exit 1; }; bun run --filter kith typecheck && bun run --filter kith contract:check && bun run --filter kith test && bun run --filter @kith/cms build",
+    "kith:check": "test -d packages/ui/dist || { echo 'kith:check uses the built kit: run bun run check (or bun run build) first' >&2; exit 1; }; bun run --filter kith typecheck && bun run --filter kith contract:check && bun run --filter kith test",
     "kith:dev": "bun run --filter kith dev"
   }
 }

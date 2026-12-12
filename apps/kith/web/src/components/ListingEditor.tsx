@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useListingEdit, type Listing, type Visibility } from "../api.ts";
-import { EditInCms } from "./EditInCms.tsx";
 import { SubmitButton } from "./SubmitButton.tsx";
 
 /**
- * What organisers see at the foot of a game's page. A campaign's words are written in
- * kith-cms (docs/CMS.md), so for a campaign this sets only who may see it; a
- * game day's words are still edited here.
+ * What organisers see at the foot of a game's page. A campaign's words are kept
+ * in the words table (docs/CMS.md) and edited in the dashboard, so this sets
+ * only who may see it.
  */
 export function ListingEditor({ listing }: { listing: Listing }) {
   return listing.kind === "campaign" ? <VisibilityEditor listing={listing} /> : <DayListingEditor listing={listing} />;
@@ -43,7 +42,6 @@ function VisibilityEditor({ listing }: { listing: Listing }) {
         </div>
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
       </div>
-      <EditInCms collection="games">Edit the tagline, pitch, hero and sound in the CMS</EditInCms>
     </form>
   );
 }

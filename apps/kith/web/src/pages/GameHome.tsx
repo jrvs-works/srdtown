@@ -6,7 +6,6 @@ import { SignupButtons } from "../components/SignupButtons.tsx";
 import { ToPage } from "../components/To.tsx";
 import { cadence, inDays, stamp } from "../format.ts";
 import { LinkRow, VIS_LABEL } from "./Table.tsx";
-import { EditInCms } from "../components/EditInCms.tsx";
 import { Markdown } from "../markdown.tsx";
 import { TableMotif } from "../components/TableMotif.tsx";
 import { ListingEditor } from "../components/ListingEditor.tsx";
@@ -273,7 +272,6 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                 </div>
               ))
             )}
-            {canEdit ? <EditInCms collection="pages">Add or edit pages in the CMS</EditInCms> : null}
           </section>
         </div>
 
@@ -290,7 +288,6 @@ function CampaignBase({ home }: { home: CampaignHome }) {
             {links.map((link) => (
               <LinkRow key={link.id} link={link} canEdit={canEdit} removable={!link.id.startsWith("cms:")} kind={kind} id={id} />
             ))}
-            {canEdit ? <EditInCms collection="links">Add or edit links in the CMS</EditInCms> : null}
           </section>
           <SuggestionBox slug={home.slug} />
         </aside>

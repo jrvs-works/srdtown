@@ -373,8 +373,7 @@ export const sessions = sqliteTable(
      * The episode's name, given after it is played by the table's GM or an
      * organiser ("The One Where the Mech Fell Over"). Optional, and words a
      * person reads rather than state a rule reads; it lives here rather than in
-     * kith-cms because it belongs to one session row, the way a game day's own
-     * words do (docs/CMS.md). Nothing projects it: Discord and Google never see it.
+     * `words` because it belongs to one session row (docs/CMS.md). Nothing projects it: Discord and Google never see it.
      */
     title: text("title"),
     /**
@@ -638,7 +637,7 @@ export const campaignMembers = sqliteTable(
     characterDescription: text("character_description"),
     /**
      * When the player last saved their character on the site. Set, their
-     * words win over a character written in kith-cms; null, the CMS's do.
+     * words win over a character kept in the words table; null, the CMS's do.
      */
     characterSetAt: integer("character_set_at"),
     joinedAt: integer("joined_at").notNull().default(now),

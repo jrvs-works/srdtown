@@ -7,7 +7,7 @@ import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import { canSee } from "../src/hub/visibility.ts";
 import { forgetOrganisers } from "../src/http/hub.ts";
-import { resetCmsCache } from "../src/cms/client.ts";
+import { setWords } from "./words-fixture.ts";
 import { plain } from "../src/hub/public-campaigns.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { resetSettings } from "./reset-settings.ts";
@@ -24,20 +24,9 @@ const later = Math.floor(Date.now() / 1000) + 7 * 86_400;
 
 let roles: Record<string, string[]> = {};
 
-/** kith-cms's published entries, by collection, when a test sets them (src/cms/client.ts). */
-let cmsEntries: Record<string, Array<{ slug: string; data: Record<string, unknown> }>> | null = null;
-const fakeCms = {
-  fetch: async (input: RequestInfo | URL) => {
-    const collection = new URL(String(input instanceof Request ? input.url : input)).pathname.split("/").pop()!;
-    const items = (cmsEntries?.[collection] ?? []).map((e, i) => ({ id: `e${i}`, status: "published", ...e }));
-    return Response.json({ success: true, data: { items } });
-  },
-} as unknown as Fetcher;
-
 function hubEnv() {
   return {
     ...env,
-    ...(cmsEntries ? { CMS: fakeCms, CMS_TOKEN: "ec_pat_test" } : {}),
     CONSOLE_SESSION_SECRET: "a-secret",
     DISCORD_APPLICATION_ID: "app-1",
     DISCORD_CLIENT_SECRET: "shh",
@@ -356,15 +345,14 @@ describe("each game's home base", () => {
     expect(home.upcoming.map((r) => r.sessionId)).toEqual(["s1"]);
   });
 
-  it("takes a game's words, characters, sheets and pages from kith-cms", async () => {
+  it("takes a game's words, characters, sheets and pages from its words", async () => {
     await runHollowmere();
-    cmsEntries = {
+    await setWords({
       games: [{ slug: "hollowmere", data: { title: "Hollowmere", tagline: "From the CMS", system: "Daggerheart", cover: { id: "m", src: "/_emdash/api/media/file/01AB.01CD.png" }, pitch: [{ _type: "block", style: "normal", children: [{ text: "Fog on the moor." }] }] } }],
       characters: [{ slug: "c", data: { name: "Vess", game: "hollowmere", player: "ada", sheet: "https://sheets.example/vess" } }],
       pages: [{ slug: "house-rules", data: { title: "House rules", game: "hollowmere", visibility: "members", content: [{ _type: "block", style: "h2", children: [{ text: "Dice" }] }] } }],
       links: [{ slug: "l", data: { label: "Foundry", url: "https://vtt.example", game: "hollowmere", kind: "vtt", visibility: "public" } }],
-    };
-    resetCmsCache();
+    });
     try {
       const { home } = (await (await call("GET", "/api/hub/homes/hollowmere", await as("1001"))).json()) as { home: Home };
       expect(home.listing?.tagline).toBe("From the CMS");
@@ -380,23 +368,20 @@ describe("each game's home base", () => {
       const outside = (await (await call("GET", "/api/hub/homes/hollowmere")).json()) as { home: Home };
       expect(outside.home.pages?.map((p) => p.slug) ?? []).not.toContain("house-rules");
     } finally {
-      cmsEntries = null;
-      resetCmsCache();
+      await setWords(null);
     }
   });
 
-  it("serves the site's own copy from kith-cms, and nothing when it is not there", async () => {
+  it("serves the site's own copy from its words, and nothing when it is not there", async () => {
     expect(await (await call("GET", "/api/hub/copy")).json()).toEqual({ copy: {} });
-    cmsEntries = {
+    await setWords({
       sections: [{ slug: "home", data: { title: "Every game we run", kicker: "Kith", body: [{ _type: "block", style: "normal", children: [{ text: "Pull up a chair." }] }] } }],
-    };
-    resetCmsCache();
+    });
     try {
       const { copy } = (await (await call("GET", "/api/hub/copy")).json()) as { copy: Record<string, unknown> };
       expect(copy.home).toEqual({ title: "Every game we run", kicker: "Kith", body: "Pull up a chair." });
     } finally {
-      cmsEntries = null;
-      resetCmsCache();
+      await setWords(null);
     }
   });
 
@@ -539,10 +524,9 @@ describe("a player writing their own character", () => {
     expect(audit.find((a) => a.action === "member.character")).toMatchObject({ actorUserId: "1001", targetId: "hollowmere" });
   });
 
-  it("wins over a character written in kith-cms once the player has written theirs", async () => {
+  it("wins over a character written in the words once the player has written theirs", async () => {
     await runHollowmere();
-    cmsEntries = { characters: [{ slug: "c", data: { name: "From the CMS", game: "hollowmere", player: "ada", sheet: "https://cms.example/sheet" } }] };
-    resetCmsCache();
+    await setWords({ characters: [{ slug: "c", data: { name: "From the CMS", game: "hollowmere", player: "ada", sheet: "https://cms.example/sheet" } }] });
     try {
       const ada = await as("1001");
       expect((await roster(ada))[1]).toMatchObject({ character: "From the CMS", sheetUrl: "https://cms.example/sheet" });
@@ -550,8 +534,7 @@ describe("a player writing their own character", () => {
       expect((await put(ada, { name: "Vess", sheetUrl: "", description: "" })).status).toBe(200);
       expect((await roster(ada))[1]).toMatchObject({ character: "Vess", sheetUrl: null, description: null });
     } finally {
-      cmsEntries = null;
-      resetCmsCache();
+      await setWords(null);
     }
   });
 
@@ -710,19 +693,17 @@ describe("the site's views under /api/v1", () => {
       endsAt: later + 3600,
     });
     await db(env).insert(schema.attendance).values({ sessionId: "s1", userId: "1001", intent: "out" });
-    cmsEntries = {
+    await setWords({
       games: [{ slug: "hollowmere", data: { title: "Hollowmere", tagline: "From the CMS", system: "Daggerheart", pitch: [{ _type: "block", style: "normal", children: [{ text: "Fog." }] }] } }],
       characters: [{ slug: "c", data: { name: "Vess", game: "hollowmere", player: "ada", sheet: "https://sheets.example/vess" } }],
       pages: [{ slug: "house-rules", data: { title: "House rules", game: "hollowmere", visibility: "public", content: [{ _type: "block", style: "normal", children: [{ text: "Dice." }] }] } }],
       links: [{ slug: "l", data: { label: "Foundry", url: "https://vtt.example", game: "hollowmere", kind: "vtt", visibility: "public" } }],
       sections: [{ slug: "home", data: { title: "Every game we run", kicker: "Kith", body: [{ _type: "block", style: "normal", children: [{ text: "Pull up a chair." }] }] } }],
-    };
-    resetCmsCache();
+    });
   });
 
   afterEach(async () => {
-    cmsEntries = null;
-    resetCmsCache();
+    await setWords(null);
     await env.DB.prepare("DELETE FROM pages").run();
   });
 

@@ -134,7 +134,7 @@ export function hubRoutes() {
 
   hub.get("/games", async (c) => c.json({ games: await catalog(c.env, c.get("viewer")) }));
 
-  /** The site's own copy, written in kith-cms's Site copy (docs/CMS.md), by slug. */
+  /** The site's own copy, kept in the words table's sections (docs/CMS.md), by slug. */
   hub.get("/copy", async (c) => {
     const sections = await cmsSections(c.env);
     const copy = Object.fromEntries(

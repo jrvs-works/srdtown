@@ -2,7 +2,7 @@ import type { Env } from "../env.ts";
 import { MEDIA_KEY, published, type CmsEntry } from "./client.ts";
 
 /**
- * kith-cms's collections, as Kith reads them (the model is cms/seed/seed.json).
+ * The words table's collections, as Kith reads them (shaped as EmDash wrote them).
  * Each reader turns EmDash's loose `data` into a typed shape and drops what it
  * can't use, so an entry with a missing field is shown with less, never a 500.
  */
