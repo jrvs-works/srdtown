@@ -1,5 +1,13 @@
 # @srdtown/ui
 
+## 0.31.1
+
+### Patch Changes
+
+- [#120](https://github.com/jrvs-works/srdtown/pull/120) [`147faeb`](https://github.com/jrvs-works/srdtown/commit/147faebd78da14365514aac15f2059bb25b640f0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-toaster` lets its notices' clocks run again when the notice that held the keyboard focus is taken away (its Undo pressed, say): browsers often send no `focusout` for a node that leaves, which held every later notice for good.
+- Updated dependencies []:
+  - @srdtown/core@0.31.1
+
 ## 0.31.0
 
 ### Minor Changes
