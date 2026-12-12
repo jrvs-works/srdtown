@@ -6,10 +6,12 @@
 // With `native` it draws nothing: the site's own <dialog> goes in the slot,
 // in the site's look, and the element drives it. The site owns `open`: Escape,
 // a press outside (not with `alert`) and `close()` fire `st-close`, and the
-// site closes it by setting `open` to false, in its handler or later. If the
-// browser closes the <dialog> itself (a method="dialog" form), it stays
-// closed and `st-close` says so; the site still sets `open` to false, and to
-// true again to reopen it. It opens as a modal (the page
+// site closes it by setting `open` to false, in its handler or later (not by
+// closing its <dialog> itself, except within the handler's turn). If the
+// browser closes the <dialog> itself (a method="dialog" form, a close
+// request), it stays closed and `st-close` says so (`escape` for any browser
+// dismissal); the site still sets `open` to false, and to true again to
+// reopen it. It opens as a modal (the page
 // behind inert and still, the page's <st-toaster> moved in front with it), or
 // with `contained` as a dialog over one part of the page that keeps focus in
 // itself. Focus starts on `initialFocus` (else the first thing Tab reaches)
@@ -236,15 +238,18 @@ export class StDialog extends StElement {
     setTimeout(() => {
       const dialog = this.#shown
       if (!this.open || dialog === undefined || !dialog.open) return
+      // Kept open: the question is over. A later close of its <dialog> is a
+      // new one to report (the site answers late by `open`, not by closing it).
       this.#closing = false
+      this.#pending = false
       // `contained`, kept open after a press outside: focus that went out comes back.
       if (this.contained && !within(dialog, deepActive())) this.#focusStart(dialog)
     }, 0)
   }
 
   /**
-   * `native`: `st-close` fired and the site has not set `open` since. Its own
-   * <dialog>.close() meanwhile (now or after an await) is its answer.
+   * `native`: `st-close` fired and the site has not set `open` since, within
+   * the task after it. Its own <dialog>.close() then is its answer.
    */
   #pending = false
 
