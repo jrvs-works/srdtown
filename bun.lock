@@ -112,6 +112,9 @@
       "peerDependencies": {
         "astro": "^7.4.0",
       },
+      "optionalPeers": [
+        "astro",
+      ],
     },
     "packages/bot": {
       "name": "@srdtown/bot",
@@ -151,19 +154,17 @@
       "version": "1.0.0",
       "bin": {
         "srdtown": "./bin/srdtown.js",
-        "srdtown-gates": "./bin/srdtown-gates.js",
-        "srdtown-rules": "./bin/srdtown-rules.js",
       },
       "dependencies": {
-        "@srdtown/api": "workspace:*",
-        "@srdtown/astro": "workspace:*",
-        "@srdtown/bot": "workspace:*",
-        "@srdtown/core": "workspace:*",
-        "@srdtown/gates": "workspace:*",
-        "@srdtown/kith": "workspace:*",
-        "@srdtown/rules": "workspace:*",
-        "@srdtown/ui": "workspace:*",
-        "@srdtown/worker": "workspace:*",
+        "@srdtown/api": "workspace:^",
+        "@srdtown/astro": "workspace:^",
+        "@srdtown/bot": "workspace:^",
+        "@srdtown/core": "workspace:^",
+        "@srdtown/gates": "workspace:^",
+        "@srdtown/kith": "workspace:^",
+        "@srdtown/rules": "workspace:^",
+        "@srdtown/ui": "workspace:^",
+        "@srdtown/worker": "workspace:^",
       },
       "peerDependencies": {
         "@lit-labs/ssr": ">=3",

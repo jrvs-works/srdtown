@@ -56,6 +56,8 @@ describe('srdtown', () => {
       import('@srdtown/worker/auth')
     ])
     expect(Object.keys(worker).sort()).toEqual(Object.keys(auth).sort())
+    for (const name of Object.keys(auth))
+      expect(worker[name as keyof typeof worker]).toBe(auth[name as keyof typeof auth])
     const [astro, integration] = await Promise.all([
       import('srdtown/astro'),
       import('@srdtown/astro')
@@ -78,12 +80,11 @@ describe('srdtown', () => {
     expect(usage.stderr.toString()).toContain('srdtown <gates|rules>')
     const unknown = Bun.spawnSync([process.execPath, join(ROOT, 'bin/srdtown.js'), 'nope'])
     expect(unknown.exitCode).toBe(1)
-    for (const [bin, args] of [
-      ['srdtown.js', ['rules', '--help']],
-      ['srdtown-rules.js', ['--help']]
-    ] as const) {
-      const run = Bun.spawnSync([process.execPath, join(ROOT, 'bin', bin), ...args])
-      expect(`${run.stdout}${run.stderr}`).toContain('srdtown-rules')
+    const inherited = Bun.spawnSync([process.execPath, join(ROOT, 'bin/srdtown.js'), 'constructor'])
+    expect(inherited.exitCode).toBe(1)
+    for (const tool of ['gates', 'rules']) {
+      const run = Bun.spawnSync([process.execPath, join(ROOT, 'bin/srdtown.js'), tool, '--help'])
+      expect(`${run.stdout}${run.stderr}`).toContain(`srdtown-${tool}`)
     }
   })
 })

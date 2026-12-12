@@ -21,9 +21,7 @@
     "README.md"
   ],
   "bin": {
-    "srdtown": "./bin/srdtown.js",
-    "srdtown-gates": "./bin/srdtown-gates.js",
-    "srdtown-rules": "./bin/srdtown-rules.js"
+    "srdtown": "./bin/srdtown.js"
   },
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -947,15 +945,15 @@
     "provenance": true
   },
   "dependencies": {
-    "@srdtown/api": "workspace:*",
-    "@srdtown/astro": "workspace:*",
-    "@srdtown/bot": "workspace:*",
-    "@srdtown/core": "workspace:*",
-    "@srdtown/gates": "workspace:*",
-    "@srdtown/kith": "workspace:*",
-    "@srdtown/rules": "workspace:*",
-    "@srdtown/ui": "workspace:*",
-    "@srdtown/worker": "workspace:*"
+    "@srdtown/api": "workspace:^",
+    "@srdtown/astro": "workspace:^",
+    "@srdtown/bot": "workspace:^",
+    "@srdtown/core": "workspace:^",
+    "@srdtown/gates": "workspace:^",
+    "@srdtown/kith": "workspace:^",
+    "@srdtown/rules": "workspace:^",
+    "@srdtown/ui": "workspace:^",
+    "@srdtown/worker": "workspace:^"
   },
   "peerDependencies": {
     "@lit-labs/ssr": ">=3",
@@ -980,5 +978,8 @@
     "vue": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=22.14"
   }
 }

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// `srdtown gates …` is `srdtown-gates …`; `srdtown rules …` is `srdtown-rules …`.
+// `srdtown gates …` runs @srdtown/gates' srdtown-gates; `srdtown rules …` runs @srdtown/rules' srdtown-rules.
 import { run } from './run.js'
 
 const tools = { gates: '@srdtown/gates', rules: '@srdtown/rules' }
 const [tool, ...rest] = process.argv.slice(2)
-const block = tools[tool ?? '']
+const block = tool !== undefined && Object.hasOwn(tools, tool) ? tools[tool] : undefined
 if (block === undefined) {
   console.error(`Usage: srdtown <${Object.keys(tools).join('|')}> [arguments]`)
   process.exit(tool === undefined || tool === '--help' || tool === '-h' ? 0 : 1)

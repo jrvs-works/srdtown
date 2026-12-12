@@ -1,4 +1,4 @@
-// Runs a block's command-line tool from srdtown, where its own bin is not linked.
+// Runs a block's command-line tool (its dist/bin.js) for the `srdtown` command.
 // The tools read process.argv.slice(2), so the arguments pass through untouched.
 export async function run(block) {
   const entry = import.meta.resolve(block)

@@ -58,7 +58,11 @@ function specifierOf(block: Block, key: string): string {
   return key === '.' ? block.name : `${block.name}/${key.slice(2)}`
 }
 
-const hasDefault = (dts: string): boolean => /\bexport default\b|\bas default\b/.test(dts)
+/** Whether a declaration file exports a default, ignoring comments (a JSDoc example may show one). */
+const hasDefault = (dts: string): boolean =>
+  /\bexport default\b|\bas default\b/.test(
+    dts.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  )
 
 /** An Astro wrapper imports its block's build as `../dist/x.js`; point it at the block's export. */
 function rewriteAstro(block: Block, source: string, file: string): string {
@@ -117,13 +121,26 @@ exports['./package.json'] = './package.json'
 
 const pkgFile = join(ROOT, 'package.json')
 const pkg = (await Bun.file(pkgFile).json()) as Record<string, unknown>
-const dependencies = Object.fromEntries(blocks.map(block => [block.name, 'workspace:*']))
-// A peer two blocks share must satisfy both: semver reads `>=5 ^7.4.0` as both ranges.
+// `workspace:^` publishes as `^<version>`, so a site that also installs a block on
+// its own resolves both to one copy.
+const dependencies = Object.fromEntries(blocks.map(block => [block.name, 'workspace:^']))
+// A peer two blocks share must satisfy both: semver reads `^7.4.0 >=5` as both
+// ranges. That only holds for plain comparator sets, so an `||` or hyphen range
+// shared by two blocks stops the build rather than being merged wrongly.
 const peers: Record<string, string> = {}
 for (const block of blocks) {
   for (const [name, range] of Object.entries(block.peerDependencies ?? {})) {
-    const ranges = new Set([...(peers[name]?.split(' ') ?? []), ...range.split(' ')])
-    peers[name] = [...ranges].join(' ')
+    const known = peers[name]
+    if (known === undefined || known === range) {
+      peers[name] = range
+      continue
+    }
+    if (/\|\|| - /.test(`${known} ${range}`)) {
+      throw new Error(
+        `${block.name}: peer ${name}@${range} cannot be merged with ${known}; write one range for both`
+      )
+    }
+    peers[name] = [...new Set([...known.split(' '), ...range.split(' ')])].join(' ')
   }
 }
 const peerDependencies = Object.fromEntries(
