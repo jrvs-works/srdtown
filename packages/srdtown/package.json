@@ -1,7 +1,7 @@
 {
   "name": "srdtown",
   "description": "SRD.town, the framework for SRD sites in one install: every @srdtown package as a subpath",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "license": "MIT",
   "repository": {

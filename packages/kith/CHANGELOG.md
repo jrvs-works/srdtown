@@ -1,5 +1,15 @@
 # @srdtown/kith
 
+## 1.1.0
+
+### Minor Changes
+
+- [#126](https://github.com/jrvs-works/srdtown/pull/126) [`48604fd`](https://github.com/jrvs-works/srdtown/commit/48604fd53d53c57582bedbec5d277fdc178bc37e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Adds Kith's inbox to the contract: `GET /me/inbox` (evenings on hold, people at the door, recaps due, stop signs and suggestions) and the answers it gives in place (`POST /sessions/{id}/gm-call`, `PUT /door/{id}`, `POST /sessions/{id}/recap`, `PUT /suggestions/{id}`). Agenda entries gain `circleId` and `role`.
+
+### Patch Changes
+
+- [#125](https://github.com/jrvs-works/srdtown/pull/125) [`69c7013`](https://github.com/jrvs-works/srdtown/commit/69c701371d568a1350548a0dc5f4598f18acade2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The kit's name in the READMEs is now SRD.town. Package names stay `@srdtown/*`.
+
 ## 1.0.0
 
 ### Major Changes

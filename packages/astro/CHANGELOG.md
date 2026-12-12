@@ -1,5 +1,16 @@
 # @srdtown/astro
 
+## 1.1.0
+
+### Patch Changes
+
+- [#125](https://github.com/jrvs-works/srdtown/pull/125) [`69c7013`](https://github.com/jrvs-works/srdtown/commit/69c701371d568a1350548a0dc5f4598f18acade2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The kit's name in the READMEs is now SRD.town. Package names stay `@srdtown/*`.
+
+- [#127](https://github.com/jrvs-works/srdtown/pull/127) [`0f7192d`](https://github.com/jrvs-works/srdtown/commit/0f7192dd4a8bd0dd64b7756266fb24aff777aa17) Thanks [@alxjrvs](https://github.com/alxjrvs)! - New package `srdtown`: the whole framework in one install, every `@srdtown` package as a subpath (`srdtown/ui/button`, `srdtown/worker/auth`; `srdtown` itself is `@srdtown/core`), with the `srdtown` command (`srdtown gates`, `srdtown rules`). `@srdtown/astro`'s `astro` peer is now optional, so a site without Astro that installs `srdtown` is not given Astro.
+- Updated dependencies [[`69c7013`](https://github.com/jrvs-works/srdtown/commit/69c701371d568a1350548a0dc5f4598f18acade2)]:
+  - @srdtown/api@1.1.0
+  - @srdtown/core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
