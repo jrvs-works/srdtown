@@ -60,12 +60,22 @@ describe("words in D1", () => {
     expect((await published(cmsEnv(), "sections")).map((e) => e.slug)).toEqual(["home"]);
   });
 
+  it("names a file's type by its extension when R2 has none", async () => {
+    await (env as Env).MEDIA!.put("01KEPT.png", "bare");
+    const res = await createApp().fetch(new Request("https://kith.test/media/01KEPT.png"), env as Env);
+    expect(res.headers.get("content-type")).toBe("image/png");
+  });
+
   it("serves media from R2 first, and from EmDash for a file R2 lacks", async () => {
     await (env as Env).MEDIA!.put("01R2.png", "from r2", { httpMetadata: { contentType: "image/png" } });
     const app = createApp();
     const kept = await app.fetch(new Request("https://kith.test/media/01R2.png"), cmsEnv());
     expect(await kept.text()).toBe("from r2");
     expect(kept.headers.get("content-type")).toBe("image/png");
+    const part = await app.fetch(new Request("https://kith.test/media/01R2.png", { headers: { Range: "bytes=0-3" } }), cmsEnv());
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe("bytes 0-3/7");
+    expect(await part.text()).toBe("from");
     const asking = await app.fetch(new Request("https://kith.test/media/01NEW.png"), cmsEnv());
     expect(await asking.text()).toBe("file 01NEW.png");
   });

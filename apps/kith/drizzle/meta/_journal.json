@@ -232,6 +232,13 @@
       "when": 1797056654223,
       "tag": "0032_words",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797057202784,
+      "tag": "0033_retire_game_day_jobs",
+      "breakpoints": true
     }
   ]
 }

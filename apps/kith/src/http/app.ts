@@ -130,7 +130,7 @@ export function createApp() {
   app.route("/games", gameAppRoutes());
 
   app.get("/media/:key", async (c) => {
-    const file = await media(c.env, c.req.param("key"));
+    const file = await media(c.env, c.req.param("key"), c.req.raw);
     if (!file) return c.text("Not found", 404);
     const out = new Response(file.body, file);
     out.headers.set("Cache-Control", "public, max-age=31536000, immutable");

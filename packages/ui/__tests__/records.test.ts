@@ -128,6 +128,15 @@ describe('st-data-table', () => {
     expect(compareValues('2026-01-02', '2025-12-31', 'date')).toBeGreaterThan(0)
     expect(compareValues('', 'a', 'text')).toBeGreaterThan(0)
   })
+
+  test('compareValues sorts a cell that is no number or date last, every time', () => {
+    const cells = ['88', '—', '9', 'n/a', '', '12']
+    const up = [...cells].sort((a, b) => compareValues(a, b, 'number'))
+    expect(up.slice(0, 3)).toEqual(['9', '12', '88'])
+    expect(compareValues('—', '9', 'number')).toBeGreaterThan(0)
+    expect(compareValues('9', 'Today', 'date')).toBeLessThan(0)
+    expect(compareValues('n/a', '—', 'number')).toBe(0)
+  })
 })
 
 describe('st-month', () => {
@@ -162,6 +171,12 @@ describe('st-month', () => {
   test('draws nothing for a month it cannot read, and no caption for an empty heading', async () => {
     const bad = await mount<StMonth>('<st-month month="soon"></st-month>')
     expect(shadow(bad).querySelector('table')).toBeNull()
+    const thirteenth = await mount<StMonth>('<st-month month="2026-13"></st-month>')
+    expect(shadow(thirteenth).querySelector('table')).toBeNull()
+    const odd = await mount<StMonth>(
+      '<st-month month="2026-12" week-start="sunday" locale="en-GB"></st-month>'
+    )
+    expect(shadow(odd).querySelector('thead abbr')?.getAttribute('title')).toBe('Monday')
     const bare = await mount<StMonth>('<st-month month="2026-12" heading=""></st-month>')
     expect(shadow(bare).querySelector('caption')).toBeNull()
   })

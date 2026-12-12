@@ -128,19 +128,23 @@ export class StMonth extends StElement {
   }
 
   /** Weekday names in the week's order, long (for screen readers) and short. */
-  #weekdays(): { long: string; short: string }[] {
+  #weekdays(weekStart: 0 | 1): { long: string; short: string }[] {
     const long = new Intl.DateTimeFormat(this.locale, { weekday: 'long', timeZone: 'UTC' })
     const short = new Intl.DateTimeFormat(this.locale, { weekday: 'short', timeZone: 'UTC' })
     // 2023-01-01 was a Sunday.
     return Array.from({ length: 7 }, (_, i) => {
-      const day = new Date(Date.UTC(2023, 0, 1 + ((i + this.weekStart) % 7)))
+      const day = new Date(Date.UTC(2023, 0, 1 + ((i + weekStart) % 7)))
       return { long: long.format(day), short: short.format(day) }
     })
   }
 
   protected override render(): TemplateResult | typeof nothing {
-    if (!/^\d{4}-\d{2}$/.test(this.month)) return nothing
-    const weeks = monthWeeks(this.month, this.weekStart === 0 ? 0 : 1)
+    // Anything but a real YYYY-MM month (2026-13 included) renders nothing,
+    // rather than throwing out of a render or a server-side page.
+    const month = /^\d{4}-(\d{2})$/.exec(this.month)
+    if (month === null || Number(month[1]) < 1 || Number(month[1]) > 12) return nothing
+    const weekStart = this.weekStart === 0 ? 0 : 1
+    const weeks = monthWeeks(this.month, weekStart)
     const caption =
       this.heading ??
       new Intl.DateTimeFormat(this.locale, {
@@ -150,7 +154,7 @@ export class StMonth extends StElement {
       }).format(new Date(`${this.month}-01T00:00:00Z`))
     return html`<table part="month">
       ${caption === '' ? nothing : html`<caption part="caption">${caption}</caption>`}
-      <thead><tr>${this.#weekdays().map(
+      <thead><tr>${this.#weekdays(weekStart).map(
         day => html`<th scope="col" part="weekday"><abbr title=${day.long}>${day.short}</abbr></th>`
       )}</tr></thead>
       <tbody>${weeks.map(

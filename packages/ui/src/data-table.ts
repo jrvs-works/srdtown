@@ -7,6 +7,8 @@
 // (`text`, `number` or `date`): the header's words become a button, and a
 // press sorts the body's rows by that column, the other way on a second press.
 // A cell's `data-value` sorts in place of its text ("2026-12-18" for "Thu 18 Dec").
+// Sorting moves the rows themselves, so leave `data-sort` off a table whose rows
+// a framework re-renders (a keyed React or Vue list): sort that data instead.
 import sheetText from '../css/data-table.css' with { type: 'text' }
 import { define } from './internal/element'
 
@@ -36,12 +38,25 @@ function headerCells(table: Element): HTMLElement[] {
   return [...(table.querySelector(':scope > thead > tr')?.children ?? [])] as HTMLElement[]
 }
 
-/** Compares two cell values of one kind; empty values sort last either way. */
+/** A cell's value as a number or a date, or NaN when it is neither (a dash, "n/a"). */
+function measure(value: string, kind: 'number' | 'date'): number {
+  return kind === 'number' ? Number.parseFloat(value) : Date.parse(value)
+}
+
+/**
+ * Compares two cell values of one kind. An empty value, and in a number or
+ * date column one that is no number or date, sorts last either way.
+ */
 export function compareValues(a: string, b: string, kind: SortKind): number {
-  if (a === '' || b === '') return a === b ? 0 : a === '' ? 1 : -1
-  if (kind === 'number') return Number.parseFloat(a) - Number.parseFloat(b)
-  if (kind === 'date') return Date.parse(a) - Date.parse(b)
-  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+  if (kind === 'text') {
+    if (a === '' || b === '') return a === b ? 0 : a === '' ? 1 : -1
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+  }
+  const x = a === '' ? Number.NaN : measure(a, kind)
+  const y = b === '' ? Number.NaN : measure(b, kind)
+  if (Number.isNaN(x) || Number.isNaN(y))
+    return Number.isNaN(x) === Number.isNaN(y) ? 0 : Number.isNaN(x) ? 1 : -1
+  return x - y
 }
 
 const Base: typeof HTMLElement =

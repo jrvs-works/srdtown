@@ -130,6 +130,53 @@ export async function fetchAll(env: Env, collection: string): Promise<CmsEntry[]
   return out;
 }
 
+/** Types for a file stored without one, by its extension. */
+const TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  svg: "image/svg+xml",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  wav: "audio/wav",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  pdf: "application/pdf",
+};
+
+/**
+ * A file from the `MEDIA` bucket, honouring a Range request with a 206 (Safari
+ * plays and seeks a game's sound only with one). Null when R2 lacks it.
+ */
+async function fromR2(env: Env, id: string, request?: Request): Promise<Response | null> {
+  if (!env.MEDIA) return null;
+  const ranged = request?.headers.has("range") === true;
+  const object = await env.MEDIA.get(id, ranged ? { range: request!.headers } : {});
+  if (!object) return null;
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  if (!headers.has("content-type")) {
+    const type = TYPES[id.slice(id.lastIndexOf(".") + 1).toLowerCase()];
+    if (type) headers.set("content-type", type);
+  }
+  headers.set("etag", object.httpEtag);
+  headers.set("accept-ranges", "bytes");
+  const range = object.range as { offset?: number; length?: number; suffix?: number } | undefined;
+  if (ranged && range) {
+    const offset = range.suffix !== undefined ? Math.max(object.size - range.suffix, 0) : (range.offset ?? 0);
+    const length = range.suffix !== undefined ? object.size - offset : (range.length ?? object.size - offset);
+    headers.set("content-range", `bytes ${offset}-${offset + length - 1}/${object.size}`);
+    headers.set("content-length", String(length));
+    return new Response(object.body, { status: 206, headers });
+  }
+  headers.set("content-length", String(object.size));
+  return new Response(object.body, { headers });
+}
+
 /**
  * A media storage key: one path segment of dot-separated parts, as EmDash
  * writes them (`<ULID>.<ULID>.png`). No slash and no empty part, so never `..`.
@@ -140,15 +187,10 @@ export const MEDIA_KEY = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/;
  * Uploaded media (a hero, a cover, a sound), fetched from kith-cms for the
  * `/media/:id` route. Media ids are fresh per upload, so a copy never changes.
  */
-export async function media(env: Env, id: string): Promise<Response | null> {
+export async function media(env: Env, id: string, request?: Request): Promise<Response | null> {
   if (!MEDIA_KEY.test(id)) return null;
-  const kept = await env.MEDIA?.get(id);
-  if (kept) {
-    const headers = new Headers();
-    kept.writeHttpMetadata(headers);
-    headers.set("etag", kept.httpEtag);
-    return new Response(kept.body, { headers });
-  }
+  const kept = await fromR2(env, id, request);
+  if (kept) return kept;
   if (!cmsConfigured(env)) return null;
   try {
     const response = await env.CMS!.fetch(new URL(`/_emdash/api/media/file/${id}`, CMS_ORIGIN), {

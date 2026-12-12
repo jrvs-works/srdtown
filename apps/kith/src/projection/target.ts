@@ -30,7 +30,9 @@ export async function loadProjectionTarget(
     .where(eq(schema.sessions.id, sessionId))
     .get();
 
-  return row ? { session: row.session, campaign: row.campaign } : undefined;
+  // A session with no campaign is a retired game day's: nothing posts,
+  // reminds or projects for it any more.
+  return row?.campaign ? { session: row.session, campaign: row.campaign } : undefined;
 }
 
 /**

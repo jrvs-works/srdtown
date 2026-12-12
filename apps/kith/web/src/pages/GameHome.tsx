@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
-import { useCancelSession, useCharacter, useHome, useMe, type CampaignHome, type GameSummary, type HomeBase, type Listing, type AgendaRow as Row, type Seat } from "../api.ts";
+import { ApiError, useCancelSession, useCharacter, useHome, useMe, type CampaignHome, type GameSummary, type HomeBase, type Listing, type AgendaRow as Row, type Seat } from "../api.ts";
 import { AgendaRow } from "../components/AgendaRow.tsx";
 import { SignupButtons } from "../components/SignupButtons.tsx";
 import { ToPage } from "../components/To.tsx";
@@ -38,8 +38,20 @@ export function GameHome() {
   if (home.isPending || me.isPending) return <div className={signedIn ? "splash base" : "show"} aria-busy="true" />;
   // An old address must never dead-end (Jrvs): a board game's page (retired
   // with game days) or a campaign this person cannot see goes to the list of
-  // games, which the signed-out shell turns into the front page.
-  if (home.isError) return <Navigate to="/games" replace />;
+  // games, which the signed-out shell turns into the front page. Any other
+  // failure says so, and keeps the address to try again.
+  if (home.error instanceof ApiError && home.error.status === 404) return <Navigate to="/games" replace />;
+  if (home.isError) {
+    return (
+      <>
+        <Header />
+        <main className="page">
+          <h1>Kith couldn't load this game</h1>
+          <p className="muted">{home.error.message} Try again in a moment.</p>
+        </main>
+      </>
+    );
+  }
   const data = home.data.home;
   if (!signedIn) return <PublicGame home={data} />;
   return <CampaignBase home={data} />;

@@ -26,8 +26,10 @@ in place:
   makes sure each file they name is in R2, and answers what it did. It can be
   run again: it updates by slug and deletes nothing.
 
-After the import, the dashboard's Table Page tab and Site words page edit
-`words` directly. Then the `CMS` binding, kith-cms (`cms/`) and
+**After the import, EmDash is frozen.** Kith no longer reads a collection
+that has rows in `words`, so anything published at admin.kith.town afterwards
+does not show until the import is run again. Run it at cutover, then edit in
+the dashboard: its Table Page tab and Site words page edit `words` directly. Then the `CMS` binding, kith-cms (`cms/`) and
 admin.kith.town are removed.
 
 ## What lives where
