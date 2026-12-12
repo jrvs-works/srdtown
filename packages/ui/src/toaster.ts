@@ -18,7 +18,7 @@ import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
 import { StElement, define } from './internal/element'
-import { heldToaster, placeToaster } from './internal/modal'
+import { heldToaster, placeToaster, restoreToaster } from './internal/modal'
 import { tokens } from './internal/styles'
 
 /** A notice's colour: `info` (the default), `success`, `warning` or `danger`. */
@@ -462,6 +462,7 @@ const settling = new WeakMap<StToaster, Promise<void>>()
 
 /** Posts a notice to the page's <st-toaster>, adding one if there is none. Returns its dismiss function. */
 export function toast(message: string | Node, options: ToastOptions = {}): () => void {
+  restoreToaster()
   let toaster = pageToaster()
   if (toaster === null) {
     // A live region that arrives holding its message is often not read out,

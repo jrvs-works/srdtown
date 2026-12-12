@@ -148,12 +148,9 @@ export class StDialog extends StElement {
         if (!(form instanceof HTMLFormElement) || !this.#front(event)) return
         const submitter = (event as SubmitEvent).submitter
         const method = submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? ''
-        this.#submitted = method.toLowerCase() === 'dialog'
-        // Once every handler has had it (a framework's root listener too): a
-        // submit the site stopped is no answer after all.
-        queueMicrotask(() => {
-          if (event.defaultPrevented) this.#submitted = false
-        })
+        // Whether the site stopped it is read when the close comes, after
+        // every handler (a framework's root listener too) has had it.
+        this.#submit = method.toLowerCase() === 'dialog' ? event : undefined
       },
       true
     )
@@ -178,8 +175,14 @@ export class StDialog extends StElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     this.#stop?.()
+    // Moved while open, it opens again where it lands, going back to the same opener.
+    const opener = this.#opener
     this.#hide()
+    this.#movedOpener = this.open && opener?.isConnected ? opener : null
   }
+
+  /** `native`: the opener kept over a move. */
+  #movedOpener: Element | null = null
 
   get #dialog(): HTMLDialogElement | null {
     return this.renderRoot.querySelector('dialog')
@@ -214,8 +217,8 @@ export class StDialog extends StElement {
    * it by setting `open`.
    */
   #closing = false
-  /** `native`: a form in it with method="dialog" was submitted, so the close that follows is an answer. */
-  #submitted = false
+  /** `native`: the last method="dialog" submit in it: unless stopped, the close that follows is an answer. */
+  #submit: Event | undefined
   /** `native`: the tabindex it gave the site's <dialog> to focus it, taken off again on close. */
   #gaveTabindex = false
 
@@ -246,9 +249,13 @@ export class StDialog extends StElement {
   #reveal(dialog: HTMLDialogElement): void {
     if (this.#shown === dialog) return
     // The light-DOM element with focus (a kit button's host, not its inner
-    // <button>), as presses outside are seen from the document.
-    this.#opener = document.activeElement
-    this.#submitted = false
+    // <button>), as presses outside are seen from the document. Moved while
+    // open: the one from before the move. Focus already inside (the site
+    // opened it first): no opener to go back to.
+    const active = this.#movedOpener ?? document.activeElement
+    this.#movedOpener = null
+    this.#opener = active !== null && within(dialog, active) ? null : active
+    this.#submit = undefined
     this.#closing = false
     // Shown already (markup that ships `open`, or opened by the site): a
     // modal the site opened itself is taken as it is; anything else opens
@@ -411,11 +418,13 @@ export class StDialog extends StElement {
     // method="dialog" (an answer) or a close request (a dismissal). Follow
     // it, as the drawn dialog does, so `open` says what is on screen.
     const answering = this.#closing
-    const reason = this.#submitted ? 'action' : 'escape'
-    this.#submitted = false
-    // The browser has already put focus back where it was: send it on to `returnFocus`.
-    this.#hide(true)
-    if (!answering) this.close(reason)
+    const submitted = this.#submit !== undefined && !this.#submit.defaultPrevented
+    this.#submit = undefined
+    // The browser closed it and put focus back where it was: send it on to
+    // `returnFocus`. A close the site made in its answer moves focus only if
+    // it was still in the dialog.
+    this.#hide(!answering)
+    if (!answering) this.close(submitted ? 'action' : 'escape')
     this.open = false
   }
 

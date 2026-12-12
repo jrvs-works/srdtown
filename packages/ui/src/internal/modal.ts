@@ -36,10 +36,13 @@ export function modalClosed(dialog: HTMLDialogElement): void {
 
 /** The toaster a modal holds, if one does: post there, even while that modal leaves the page. */
 export function heldToaster(): Element | undefined {
-  // The site re-rendered the modal's content and took the toaster out with it: put it back.
+  return adopted
+}
+
+/** Before a post: if the site re-rendered the modal's content and took the toaster out with it, put it back. */
+export function restoreToaster(): void {
   const front = modals.at(-1)
   if (adopted !== undefined && !adopted.isConnected && front?.isConnected) front.append(adopted)
-  return adopted
 }
 
 function adoptToaster(): void {
