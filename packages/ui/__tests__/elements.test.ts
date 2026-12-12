@@ -1075,6 +1075,36 @@ describe('overlays', () => {
     expect(reasons).toEqual(['backdrop'])
   })
 
+  test('st-dialog native takes a dialog that arrives open, and lets go when it goes', async () => {
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog open><st-button>Yes</st-button></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const dialog = host.querySelector('dialog') as HTMLDialogElement
+    expect(dialog.open).toBe(true)
+    // The kit button's own <button> is where focus starts.
+    const button = host.querySelector('st-button') as LitElement
+    await button.updateComplete
+    expect(document.body.style.overflowY).toBe('hidden')
+    dialog.remove()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(document.body.style.overflowY).toBe('')
+  })
+
+  test('st-dialog native opens again when moved while open', async () => {
+    document.body.innerHTML = '<section></section>'
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><p>One</p></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    document.querySelector('section')?.append(host)
+    expect(host.querySelector('dialog')?.open).toBe(true)
+  })
+
   test('confirmDialog resolves to the answer and cleans up', async () => {
     const answer = confirmDialog({ heading: 'Delete it?', confirmLabel: 'Delete', danger: true })
     const element = document.querySelector('st-confirm') as LitElement

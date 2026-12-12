@@ -11,10 +11,12 @@
 // with `contained` as a dialog over one part of the page that keeps focus in
 // itself. Focus starts on `initialFocus` (else the first thing Tab reaches)
 // and goes back to `returnFocus` (else what had it before) when it closes.
+// The toaster moved into a modal is `position: fixed`: a modal <dialog> that
+// takes a transform, filter or containment would box it in, so don't give it one.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit, hasSlotted, watchChildren } from './internal/element'
-import { deepActive, modalClosed, modalOpened, tabbables } from './internal/modal'
+import { deepActive, modalClosed, modalOpened, tabbables, within } from './internal/modal'
 import { tokens } from './internal/styles'
 
 /** Why the dialog closed: its close button, Escape, a press outside it, or the page. */
@@ -151,6 +153,8 @@ export class StDialog extends StElement {
     this.#stop = watchChildren(this, () => {
       this.hasActions = hasSlotted(this, 'actions')
     })
+    // Moved while open: it opens again where it lands.
+    this.#sync()
   }
 
   override disconnectedCallback(): void {
@@ -191,20 +195,26 @@ export class StDialog extends StElement {
   #unlisten: (() => void) | undefined
 
   #sync(): void {
-    if (!this.native) return
-    if (this.open && this.isConnected) this.#reveal()
+    if (!this.native) {
+      this.#hide()
+      return
+    }
+    const own = this.#own
+    // The site took its <dialog> away (or swapped it) while open: let go of the old one.
+    if (this.#shown !== undefined && this.#shown !== own) this.#hide()
+    if (this.open && this.isConnected && own !== null) this.#reveal(own)
     else this.#hide()
   }
 
-  #reveal(): void {
-    const dialog = this.#own
-    if (dialog === null || this.#shown === dialog) return
-    this.#hide()
+  #reveal(dialog: HTMLDialogElement): void {
+    if (this.#shown === dialog) return
     this.#opener = deepActive()
-    this.#shown = dialog
+    // Shown already (markup that ships `open`, or opened by the site): open it again our way.
+    if (dialog.open) dialog.close()
     if (this.contained) dialog.show()
     else if (typeof dialog.showModal === 'function') dialog.showModal()
     else dialog.setAttribute('open', '')
+    this.#shown = dialog
     if (!this.contained) modalOpened(dialog)
     const keydown = (event: KeyboardEvent): void => this.#nativeKey(event)
     const pointerdown = (event: PointerEvent): void => this.#outside(event)
@@ -246,7 +256,7 @@ export class StDialog extends StElement {
     modalClosed(dialog)
     // Give focus back only if it was still in the dialog (or lost with it),
     // never taking it from where the person has since put it.
-    const lost = active === null || active === document.body || dialog.contains(active)
+    const lost = active === null || active === document.body || within(dialog, active)
     const target = this.returnFocus ?? this.#opener
     this.#opener = null
     if (lost && target instanceof HTMLElement && target.isConnected) target.focus()
@@ -296,7 +306,7 @@ export class StDialog extends StElement {
   /** `contained`: focus that lands outside it is brought back. */
   #strayFocus(event: FocusEvent): void {
     const dialog = this.#shown
-    if (dialog === undefined || !(event.target instanceof Node) || dialog.contains(event.target))
+    if (dialog === undefined || !(event.target instanceof Node) || within(dialog, event.target))
       return
     this.#focusStart(dialog)
   }
@@ -304,8 +314,12 @@ export class StDialog extends StElement {
   /** `contained`: a press outside it closes it, unless it is an `alert`. */
   #outside(event: PointerEvent): void {
     const dialog = this.#shown
-    if (dialog === undefined || this.alert) return
-    if (event.target instanceof Node && dialog.contains(event.target)) return
+    if (dialog === undefined || this.alert || !(event.target instanceof Node)) return
+    if (within(dialog, event.target)) return
+    // A press on what opened it is that control's to answer (a toggle closes it itself).
+    const opener = this.returnFocus ?? this.#opener
+    const control = opener === document.body || opener === document.documentElement ? null : opener
+    if (control !== null && within(control, event.target)) return
     this.close('backdrop')
   }
 
@@ -319,9 +333,10 @@ export class StDialog extends StElement {
   #nativeClosed(event: Event): void {
     const dialog = this.#shown
     if (!this.native || event.target !== dialog || dialog.open) return
-    // The browser closed it itself (a form with method="dialog"): follow it.
+    // The browser closed it itself (a form with method="dialog"): an answer,
+    // not a dismissal. The site still sets `open` to false.
     this.#hide()
-    this.close('escape')
+    this.close('action')
   }
 
   #nativeBackdrop(event: MouseEvent): void {
@@ -334,6 +349,7 @@ export class StDialog extends StElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has('native') && !this.native) this.#hide()
     if (this.native) {
       if (changed.has('open') || changed.has('native')) this.#sync()
       return

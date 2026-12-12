@@ -77,7 +77,11 @@ function lockScroll(): () => void {
   const html = document.documentElement
   const { body } = document
   const view = getComputedStyle(html)
-  const locked = OVERFLOWS.test(view.overflow + view.overflowX + view.overflowY) ? html : body
+  const page = getComputedStyle(body)
+  // The element that scrolls: <html>, unless it clips and <body> scrolls instead.
+  const htmlScrolls = OVERFLOWS.test(view.overflow + view.overflowX + view.overflowY)
+  const bodyScrolls = /auto|scroll|overlay/.test(page.overflow + page.overflowX + page.overflowY)
+  const locked = htmlScrolls && !bodyScrolls ? html : body
   const was = {
     gutter: html.style.scrollbarGutter,
     overflowX: locked.style.overflowX,
@@ -113,14 +117,36 @@ const TABBABLE = [
   '[tabindex]'
 ].join(',')
 
-/** The elements in `root` a Tab press reaches, in order (none inert, hidden or tabindex -1). */
-export function tabbables(root: Element): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter(
-    element =>
+/**
+ * The elements in `root` a Tab press reaches, in order (none inert, hidden or
+ * tabindex -1), looking into open shadow roots, so a kit button's own
+ * <button> counts where its host stands.
+ */
+export function tabbables(root: Element | ShadowRoot): HTMLElement[] {
+  const found: HTMLElement[] = []
+  for (const element of root.querySelectorAll<HTMLElement>('*')) {
+    if (
+      element.matches(TABBABLE) &&
       element.tabIndex >= 0 &&
       element.closest('[inert]') === null &&
       (typeof element.checkVisibility !== 'function' || element.checkVisibility())
-  )
+    ) {
+      found.push(element)
+    }
+    if (element.shadowRoot !== null) found.push(...tabbables(element.shadowRoot))
+  }
+  return found
+}
+
+/** Whether `node` is in `root`, looking out through shadow roots. */
+export function within(root: Node, node: Node | null): boolean {
+  let at: Node | null = node
+  while (at !== null) {
+    if (root.contains(at)) return true
+    const top = at.getRootNode()
+    at = top instanceof ShadowRoot ? top.host : null
+  }
+  return false
 }
 
 /** The element with focus, looking through shadow roots. */
