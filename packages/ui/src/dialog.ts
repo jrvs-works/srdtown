@@ -14,7 +14,7 @@
 // reopen it. It opens as a modal (the page
 // behind inert and still, the page's <st-toaster> moved in front with it), or
 // with `contained` as a dialog over one part of the page that keeps focus in
-// itself. Focus starts on `initialFocus` (else the first thing Tab reaches)
+// itself. Focus starts on `initialFocus` (else its `autofocus`, else the first thing Tab reaches)
 // and goes back to `returnFocus` (else what had it before) when it closes.
 // The toaster moved into a modal is `position: fixed`: a modal <dialog> that
 // takes a transform, filter or containment would box it in, so don't give it
@@ -126,7 +126,7 @@ export class StDialog extends StElement {
   declare alert: boolean
   /** `native`: over one part of the page, not modal; focus stays in it. */
   declare contained: boolean
-  /** `native`: where focus starts. Else the first thing Tab reaches in it. */
+  /** `native`: where focus starts. Else its `autofocus` element, else the first thing Tab reaches in it. */
   declare initialFocus: HTMLElement | null | undefined
   /** `native`: where focus goes when it closes. Else what had focus before it opened. */
   declare returnFocus: HTMLElement | null | undefined
@@ -154,7 +154,12 @@ export class StDialog extends StElement {
         const form = event.target
         if (!(form instanceof HTMLFormElement) || !this.#front(event)) return
         const submitter = (event as SubmitEvent).submitter
-        const method = submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? ''
+        // The submitter's formmethod when it is a real one, else the form's.
+        const own = submitter?.getAttribute('formmethod')?.toLowerCase()
+        const method =
+          own === 'get' || own === 'post' || own === 'dialog'
+            ? own
+            : (form.getAttribute('method') ?? '')
         // Whether the site stopped it is read when the close comes, after
         // every handler (a framework's root listener too) has had it.
         this.#submit = method.toLowerCase() === 'dialog' ? event : undefined
@@ -193,6 +198,9 @@ export class StDialog extends StElement {
       if (!this.isConnected) this.#movedOpener = null
     })
   }
+
+  /** `contained`: a press outside has asked to close it and is still going on. */
+  #pressOutside = false
 
   /** `native`: the opener kept over a move. */
   #movedOpener: Element | null = null
@@ -393,7 +401,22 @@ export class StDialog extends StElement {
     modalClosed(dialog)
     const target = this.returnFocus?.isConnected ? this.returnFocus : this.#opener
     this.#opener = null
-    if (lost && target instanceof HTMLElement && target.isConnected) target.focus()
+    if (!(target instanceof HTMLElement)) return
+    if (this.#pressOutside) {
+      // Closed by a press outside that is still going on: the press moves
+      // focus when it lands. Once it has, give focus back only if it fell to
+      // nothing (blank page), never from a field the person pressed into.
+      this.#pressOutside = false
+      const after = (): void => {
+        setTimeout(() => {
+          const now = document.activeElement
+          if ((now === null || now === document.body) && target.isConnected) target.focus()
+        }, 0)
+      }
+      document.addEventListener('pointerup', after, { once: true })
+      return
+    }
+    if (lost && target.isConnected) target.focus()
   }
 
   /**
@@ -488,7 +511,12 @@ export class StDialog extends StElement {
       if (control === null || control === undefined || !control.matches(CONTROL)) continue
       if (path.includes(control)) return
     }
+    this.#pressOutside = true
     this.close('backdrop')
+    // Kept open: the press is just a press.
+    setTimeout(() => {
+      this.#pressOutside = false
+    }, 0)
   }
 
   /** `contained`: the event is in a modal opened over the page (a confirm it asked): not a press outside. */
@@ -503,6 +531,9 @@ export class StDialog extends StElement {
 
   #nativeCancel(event: Event): void {
     if (!this.native || event.target !== this.#shown) return
+    // One the browser will not let be stopped (a back gesture, a repeated
+    // request): the close that follows reports it.
+    if (!event.cancelable) return
     // Escape (or the platform's back gesture): asked, not done.
     event.preventDefault()
     this.close('escape')
@@ -621,8 +652,9 @@ function hasOpenPopover(dialog: HTMLDialogElement | undefined): boolean {
   try {
     // Only popovers the browser closes on Escape (auto, hint); a manual one is the site's.
     return (
-      dialog.querySelector(':popover-open:is([popover=""], [popover="auto"], [popover="hint"])') !==
-      null
+      dialog.querySelector(
+        ':popover-open:is([popover=""], [popover="auto" i], [popover="hint" i])'
+      ) !== null
     )
   } catch {
     return false
