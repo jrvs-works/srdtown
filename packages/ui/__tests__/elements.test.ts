@@ -1197,7 +1197,7 @@ describe('overlays', () => {
     host.addEventListener('st-close', event => reasons.push((event as CustomEvent).detail.reason))
     dialog.close()
     dialog.dispatchEvent(new Event('close'))
-    await Promise.resolve()
+    await new Promise(resolve => setTimeout(resolve, 10))
     expect(reasons).toEqual(['escape'])
     expect(host.open).toBe(true)
     expect(dialog.open).toBe(true)

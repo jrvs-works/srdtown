@@ -212,15 +212,16 @@ export class StDialog extends StElement {
     this.#closing = true
     emit(this, 'st-close', { reason })
     if (!this.native) return
-    queueMicrotask(() => {
-      // It kept the dialog open: the question is over.
+    // A task later the site has answered (a framework's render included): if
+    // it kept the dialog open, the question is over.
+    setTimeout(() => {
       if (this.open && this.#shown?.open) this.#closing = false
-    })
+    }, 0)
   }
 
   /**
    * `native`: `st-close` has just fired and the site is answering it: in the
-   * handler, or by the microtask after it. A site that answers later closes
+   * handler, or within the task after it. A site that answers later closes
    * it by setting `open`.
    */
   #closing = false
@@ -367,8 +368,12 @@ export class StDialog extends StElement {
   #nativeKey(event: KeyboardEvent): void {
     if (!this.#front(event) || event.defaultPrevented) return
     if (event.key === 'Escape' && !event.isComposing) {
-      // A toast the modal holds is not the dialog: Escape there leaves it open.
-      if (onToaster(event)) return
+      // A toast the modal holds is not the dialog: Escape there leaves it open
+      // (taken, so the browser does not turn it into a close request either).
+      if (onToaster(event)) {
+        event.preventDefault()
+        return
+      }
       event.preventDefault()
       this.close('escape')
     } else if (event.key === 'Tab' && this.contained) {
@@ -450,9 +455,9 @@ export class StDialog extends StElement {
     this.#submit = undefined
     this.#hide()
     if (!answering) this.close(submitted ? 'action' : 'escape')
-    // The site owns `open`: if it still says open once it has answered, the
-    // dialog comes back, so `open` always says what is on screen.
-    queueMicrotask(() => this.#sync())
+    // The site owns `open`: if it still says open once it has had a task to
+    // answer, the dialog comes back, so `open` always says what is on screen.
+    setTimeout(() => this.#sync(), 0)
   }
 
   #nativeBackdrop(event: MouseEvent): void {
