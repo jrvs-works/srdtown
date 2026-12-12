@@ -139,12 +139,7 @@ export class StDialog extends StElement {
     this.addEventListener('cancel', event => this.#nativeCancel(event), true)
     this.addEventListener('close', event => this.#nativeClosed(event), true)
     this.addEventListener('pointerdown', event => {
-      if (!this.native) return
-      this.#pressed = event.target
-      if (this.#front(event)) this.#closing = false
-    })
-    this.addEventListener('keydown', event => {
-      if (this.native && this.#front(event)) this.#closing = false
+      if (this.native) this.#pressed = event.target
     })
     this.addEventListener(
       'submit',
@@ -154,13 +149,14 @@ export class StDialog extends StElement {
         const submitter = (event as SubmitEvent).submitter
         const method = submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? ''
         this.#submitted = method.toLowerCase() === 'dialog'
+        // Once every handler has had it (a framework's root listener too): a
+        // submit the site stopped is no answer after all.
+        queueMicrotask(() => {
+          if (event.defaultPrevented) this.#submitted = false
+        })
       },
       true
     )
-    this.addEventListener('submit', event => {
-      // The site stopped it: no answer after all.
-      if (event.defaultPrevented) this.#submitted = false
-    })
     this.addEventListener('click', event => {
       if (this.native) this.#nativeBackdrop(event)
     })
@@ -201,17 +197,21 @@ export class StDialog extends StElement {
   close(reason: DialogCloseReason = 'action'): void {
     if (!this.open) return
     if (!this.native) this.open = false
-    // `native`: one question at a time; a second press waits for the answer.
-    if (this.native && this.#closing) return
-    // While the site decides, focus it moves is not pulled back in.
+    // While the site answers, focus it moves is not pulled back in, and its
+    // own <dialog>.close() is the answer, not a new dismissal.
     this.#closing = true
     emit(this, 'st-close', { reason })
+    if (!this.native) return
+    queueMicrotask(() => {
+      // It kept the dialog open: the question is over.
+      if (this.open && this.#shown?.open) this.#closing = false
+    })
   }
 
   /**
-   * `native`: `st-close` fired and the site has not answered yet (it may
-   * await something first). Over when it closes, or when the person goes on
-   * using the dialog because the site kept it open.
+   * `native`: `st-close` has just fired and the site is answering it: in the
+   * handler, or by the microtask after it. A site that answers later closes
+   * it by setting `open`.
    */
   #closing = false
   /** `native`: a form in it with method="dialog" was submitted, so the close that follows is an answer. */
@@ -248,14 +248,18 @@ export class StDialog extends StElement {
     // The light-DOM element with focus (a kit button's host, not its inner
     // <button>), as presses outside are seen from the document.
     this.#opener = document.activeElement
-    // Shown already (markup that ships `open`, or opened by the site): open it
-    // again our way, without the `close` event `close()` would fire.
-    if (dialog.open) dialog.removeAttribute('open')
     this.#submitted = false
     this.#closing = false
-    if (this.contained) dialog.show()
-    else if (typeof dialog.showModal === 'function') dialog.showModal()
-    else dialog.setAttribute('open', '')
+    // Shown already (markup that ships `open`, or opened by the site): a
+    // modal the site opened itself is taken as it is; anything else opens
+    // again our way, without the `close` event `close()` would fire.
+    const modal = dialog.open && isModal(dialog)
+    if (this.contained || !modal) {
+      if (dialog.open) dialog.removeAttribute('open')
+      if (this.contained) dialog.show()
+      else if (typeof dialog.showModal === 'function') dialog.showModal()
+      else dialog.setAttribute('open', '')
+    }
     this.#shown = dialog
     // A contained one takes focus when its plain content is pressed, so Escape
     // still reaches it (focus would otherwise fall to <body>).
@@ -382,9 +386,13 @@ export class StDialog extends StElement {
     if (dialog === undefined || this.alert || !(event.target instanceof Node)) return
     if (within(dialog, event.target) || onToaster(event)) return
     // A press on what opened it is that control's to answer (a toggle closes it itself).
-    const opener = this.returnFocus?.isConnected ? this.returnFocus : this.#opener
-    const control = opener === document.body || opener === document.documentElement ? null : opener
-    if (control !== null && event.composedPath().includes(control)) return
+    // Both what opened it and where focus goes back count as its controls.
+    const path = event.composedPath()
+    for (const control of [this.#opener, this.returnFocus]) {
+      if (control === null || control === undefined) continue
+      if (control === document.body || control === document.documentElement) continue
+      if (path.includes(control)) return
+    }
     this.close('backdrop')
   }
 
@@ -493,6 +501,15 @@ export class StDialog extends StElement {
 }
 
 define('st-dialog', StDialog)
+
+/** Whether `dialog` is open as a modal (`:modal`; false where the browser cannot say). */
+function isModal(dialog: HTMLDialogElement): boolean {
+  try {
+    return dialog.matches(':modal')
+  } catch {
+    return false
+  }
+}
 
 /** Whether `event` happened on the page's toaster, which an open dialog leaves alone. */
 function onToaster(event: Event): boolean {
