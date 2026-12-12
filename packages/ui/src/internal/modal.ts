@@ -75,38 +75,34 @@ export function placeToaster(toaster: Element): void {
   front.append(toaster)
 }
 
-const OVERFLOWS = /auto|scroll|overlay|hidden|clip/
-
 /**
- * Stops the page scrolling behind a modal. Where the page has a scrollbar
- * that takes room, a stable gutter keeps its place so nothing shifts.
+ * Stops the page scrolling behind a modal: both <html> and <body>, as either
+ * may be the one that scrolls. Where the page has a scrollbar that takes
+ * room, a stable gutter keeps its place so nothing shifts.
  */
 function lockScroll(): () => void {
   const html = document.documentElement
   const { body } = document
-  const view = getComputedStyle(html)
-  const page = getComputedStyle(body)
-  // The element that scrolls: <html>, unless it clips and <body> scrolls instead.
-  const htmlScrolls = OVERFLOWS.test(view.overflow + view.overflowX + view.overflowY)
-  const bodyScrolls = /auto|scroll|overlay/.test(page.overflow + page.overflowX + page.overflowY)
-  const locked = htmlScrolls && !bodyScrolls ? html : body
-  const was = {
-    gutter: html.style.scrollbarGutter,
-    overflowX: locked.style.overflowX,
-    overflowY: locked.style.overflowY
-  }
+  const locked = [html, body]
+  const was = locked.map(element => [element.style.overflowX, element.style.overflowY] as const)
+  const gutter = html.style.scrollbarGutter
   const inset = window.innerWidth - html.clientWidth > 0
   if (inset && typeof CSS !== 'undefined' && CSS.supports?.('scrollbar-gutter', 'stable')) {
-    html.style.scrollbarGutter = view.scrollbarGutter.includes('both-edges')
+    html.style.scrollbarGutter = getComputedStyle(html).scrollbarGutter.includes('both-edges')
       ? 'stable both-edges'
       : 'stable'
   }
-  locked.style.overflowX = 'hidden'
-  locked.style.overflowY = 'hidden'
+  for (const element of locked) {
+    element.style.overflowX = 'hidden'
+    element.style.overflowY = 'hidden'
+  }
   return () => {
-    html.style.scrollbarGutter = was.gutter
-    locked.style.overflowX = was.overflowX
-    locked.style.overflowY = was.overflowY
+    html.style.scrollbarGutter = gutter
+    locked.forEach((element, at) => {
+      const [x, y] = was[at] ?? ['', '']
+      element.style.overflowX = x
+      element.style.overflowY = y
+    })
   }
 }
 

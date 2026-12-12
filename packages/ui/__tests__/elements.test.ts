@@ -1131,6 +1131,28 @@ describe('overlays', () => {
     expect(outer).toBe(0)
   })
 
+  test("st-dialog native: a form that closes it is an answer; a press on its opener is the opener's", async () => {
+    document.body.innerHTML = '<button id="toggle">Toggle</button>'
+    const toggle = document.getElementById('toggle') as HTMLButtonElement
+    toggle.focus()
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.contained = true
+    host.innerHTML = '<dialog><p>Body</p></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const reasons: string[] = []
+    host.addEventListener('st-close', event => reasons.push((event as CustomEvent).detail.reason))
+    toggle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(reasons).toEqual([])
+    const dialog = host.querySelector('dialog') as HTMLDialogElement
+    dialog.close('saved')
+    if (dialog.returnValue === 'saved') dialog.dispatchEvent(new Event('close'))
+    expect(reasons).toEqual(['action'])
+    expect(host.open).toBe(false)
+  })
+
   test('st-dialog native opens again when moved while open', async () => {
     document.body.innerHTML = '<section></section>'
     const host = document.createElement('st-dialog') as StDialog

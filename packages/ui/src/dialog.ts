@@ -153,8 +153,10 @@ export class StDialog extends StElement {
     this.#stop = watchChildren(this, () => {
       this.hasActions = hasSlotted(this, 'actions')
     })
-    // Moved while open: it opens again where it lands.
-    this.#sync()
+    // Moved while open: it opens again where it lands. (The first opening
+    // waits for the first update, so properties a framework sets just after
+    // inserting it, such as `initialFocus`, are in.)
+    if (this.hasUpdated) this.#sync()
   }
 
   override disconnectedCallback(): void {
@@ -218,13 +220,23 @@ export class StDialog extends StElement {
 
   #reveal(dialog: HTMLDialogElement): void {
     if (this.#shown === dialog) return
-    this.#opener = deepActive()
-    // Shown already (markup that ships `open`, or opened by the site): open it again our way.
-    if (dialog.open) dialog.close()
+    // The light-DOM element with focus (a kit button's host, not its inner
+    // <button>), as presses outside are seen from the document.
+    this.#opener = document.activeElement
+    // Shown already (markup that ships `open`, or opened by the site): open it
+    // again our way, without the `close` event `close()` would fire.
+    if (dialog.open) dialog.removeAttribute('open')
+    dialog.returnValue = ''
     if (this.contained) dialog.show()
     else if (typeof dialog.showModal === 'function') dialog.showModal()
     else dialog.setAttribute('open', '')
     this.#shown = dialog
+    // A contained one takes focus when its plain content is pressed, so Escape
+    // still reaches it (focus would otherwise fall to <body>).
+    if (this.contained && !dialog.hasAttribute('tabindex')) {
+      dialog.tabIndex = -1
+      this.#gaveTabindex = true
+    }
     // Focus first: the toaster a modal takes in must not be where focus starts.
     this.#focusStart(dialog)
     if (!this.contained) modalOpened(dialog)
@@ -325,7 +337,7 @@ export class StDialog extends StElement {
   #strayFocus(event: FocusEvent): void {
     const dialog = this.#shown
     if (this.#closing || dialog === undefined || !(event.target instanceof Node)) return
-    if (within(dialog, event.target)) return
+    if (within(dialog, event.target) || onToaster(event)) return
     this.#focusStart(dialog)
   }
 
@@ -333,11 +345,11 @@ export class StDialog extends StElement {
   #outside(event: PointerEvent): void {
     const dialog = this.#shown
     if (dialog === undefined || this.alert || !(event.target instanceof Node)) return
-    if (within(dialog, event.target)) return
+    if (within(dialog, event.target) || onToaster(event)) return
     // A press on what opened it is that control's to answer (a toggle closes it itself).
     const opener = this.returnFocus ?? this.#opener
     const control = opener === document.body || opener === document.documentElement ? null : opener
-    if (control !== null && within(control, event.target)) return
+    if (control !== null && event.composedPath().includes(control)) return
     this.close('backdrop')
   }
 
@@ -351,10 +363,11 @@ export class StDialog extends StElement {
   #nativeClosed(event: Event): void {
     const dialog = this.#shown
     if (!this.native || event.target !== dialog || dialog.open) return
-    // The browser closed it itself (a form with method="dialog"): follow it,
-    // as the drawn dialog does, so `open` says what is on screen.
+    // The browser closed it itself: a form with method="dialog" (an answer,
+    // with its returnValue) or a close request (a dismissal). Follow it, as
+    // the drawn dialog does, so `open` says what is on screen.
     this.#hide()
-    this.close('escape')
+    this.close(dialog.returnValue === '' ? 'escape' : 'action')
     this.open = false
   }
 
@@ -435,6 +448,13 @@ export class StDialog extends StElement {
 }
 
 define('st-dialog', StDialog)
+
+/** Whether `event` happened on the page's toaster, which an open dialog leaves alone. */
+function onToaster(event: Event): boolean {
+  return event
+    .composedPath()
+    .some(node => node instanceof Element && node.localName === 'st-toaster')
+}
 
 /**
  * The <dialog> is the target both for its backdrop and for its own padding or
