@@ -1,5 +1,22 @@
 # @srdtown/ui
 
+## 0.31.0
+
+### Minor Changes
+
+- [#117](https://github.com/jrvs-works/srdtown/pull/117) [`e32251d`](https://github.com/jrvs-works/srdtown/commit/e32251d0f66f10b2212d90c1cf685a77a7d927d9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-dialog` gains `native`: it drives the site's own `<dialog>` (in its slot, in the site's look) instead of drawing one. The site owns `open` and closes it by setting `open` to false; Escape, a press on the backdrop, a `method="dialog"` form and `close()` fire `st-close` for it to act on (a dialog the browser closes itself stays closed until the site sets `open`), and an Escape the page already handled with `preventDefault()` is left alone. It opens as a modal that locks the page's scroll and brings the page's `st-toaster` in front with it when that toaster stands straight in `<body>` (as `toast()` puts one; a toaster made while a modal is open is made in it), or with `contained` as a dialog over one part of the page that keeps Tab inside it and closes on a press outside. `alert` stops a backdrop press closing it. Focus starts on `initialFocus` (else the dialog's `autofocus` element, else the first thing Tab reaches, kit buttons included) and returns to `returnFocus` (else what had it before).
+
+### Patch Changes
+
+- [#119](https://github.com/jrvs-works/srdtown/pull/119) [`d84bc53`](https://github.com/jrvs-works/srdtown/commit/d84bc5329985da1aede2111109f5944944fe72f2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-toaster` holds its notices' clocks while the page is hidden (another tab, a minimised window), and gives each at least a second once the page shows again, so an Undo is still there when the reader comes back.
+  
+  A notice's `onAutoClose` therefore waits for the reader to come back: a site that commits work when an Undo times out should also commit on `pagehide`.
+
+- [#117](https://github.com/jrvs-works/srdtown/pull/117) [`e32251d`](https://github.com/jrvs-works/srdtown/commit/e32251d0f66f10b2212d90c1cf685a77a7d927d9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - An Escape that hides an open `st-tooltip` is taken (`preventDefault`), so a dialog around it stays open.
+  A hover-opened `st-popover` inside an open dialog takes the Escape that closes it, so the dialog stays open.
+- Updated dependencies []:
+  - @srdtown/core@0.31.0
+
 ## 0.30.0
 
 ### Minor Changes
