@@ -1,5 +1,5 @@
 import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import { letIn, turnAway } from "../../hub/server-door.ts";
+import { letIn, requestOf, turnAway } from "../../hub/server-door.ts";
 import { writeRecap } from "../../logs/recap.ts";
 import { loadProjectionTarget } from "../../projection/target.ts";
 import { decide, decisionWords } from "../../sessions/gm-call.ts";
@@ -51,12 +51,18 @@ const doorRoute = createRoute({
   summary: "Let somebody waiting at the door into the server, or turn them away",
   request: { params: Id, ...body(z.object({ answer: z.enum(["let-in", "turn-away"]) })) },
   responses: {
-    200: json(z.object({ outcome: z.string() }), "Answered"),
+    200: json(
+      z.object({
+        outcome: z.enum(["let-in", "turned-away", "unchanged"]),
+        inviteUrl: z.string().nullable().openapi({ description: "Their invite, to pass on by hand when their DMs are closed." }),
+      }),
+      "Answered",
+    ),
     400: refusal("Not an answer"),
     401: refusal("Not signed in"),
     403: refusal("Not sent from Kith"),
     404: refusal("Nobody waiting that you may answer"),
-    409: refusal("Discord would not make an invite, or they are already in"),
+    409: refusal("Answered already, Discord would not make an invite, or they are already in"),
     415: refusal("Not JSON"),
   },
 });
@@ -118,8 +124,17 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     const userId = c.get("userId")!;
     const { id } = c.req.valid("param");
     if (!(await mayAnswerDoor(c.env, userId, id))) return refuse(c, "not_found", "Nobody by that id is waiting.");
-    const decision =
-      c.req.valid("json").answer === "let-in" ? await letIn(c.env, id, userId) : await turnAway(c.env, id, userId);
+    const answer = c.req.valid("json").answer;
+    // Answered already, maybe by somebody else from their own inbox or DM:
+    // say so rather than overturn it, as the DM's buttons do. Kith letting
+    // somebody in as they signed up is not an answer, so it can still be
+    // turned away.
+    const standing = await requestOf(c.env, id);
+    const kithLetIn = standing?.state === "approved" && standing.decidedBy === null && answer === "turn-away";
+    if (standing && standing.state !== "pending" && !kithLetIn) {
+      return refuse(c, "conflict", standing.state === "approved" ? "They have already been let in." : "They have already been turned away.");
+    }
+    const decision = answer === "let-in" ? await letIn(c.env, id, userId) : await turnAway(c.env, id, userId);
     switch (decision.outcome) {
       case "no-such-request":
         return refuse(c, "not_found", "Nobody by that id is waiting.");
@@ -127,8 +142,10 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
         return refuse(c, "conflict", decision.reason);
       case "already-joined":
         return refuse(c, "conflict", "They're already in the server.");
+      case "turned-away":
+        return c.json({ outcome: decision.outcome, inviteUrl: null }, 200);
       default:
-        return c.json({ outcome: decision.outcome }, 200);
+        return c.json({ outcome: decision.outcome, inviteUrl: decision.inviteUrl }, 200);
     }
   });
 

@@ -882,7 +882,10 @@ export type paths = {
                     };
                     content: {
                         "application/json": {
-                            outcome: string;
+                            /** @enum {string} */
+                            outcome: "let-in" | "turned-away" | "unchanged";
+                            /** @description Their invite, to pass on by hand when their DMs are closed. */
+                            inviteUrl: string | null;
                         };
                     };
                 };
@@ -922,7 +925,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Discord would not make an invite, or they are already in */
+                /** @description Answered already, Discord would not make an invite, or they are already in */
                 409: {
                     headers: {
                         [name: string]: unknown;

@@ -163,6 +163,21 @@ describe("an evening on hold", () => {
     expect(await inbox("p-1")).toEqual([]);
   });
 
+  it("waits on the first GM only, the one the DM goes to and who may answer it", async () => {
+    await db(env).insert(schema.users).values({ discordId: "gm-2", username: "ugm-2", feedToken: "tokgm-2" });
+    await db(env).insert(schema.campaignMembers).values({ campaignId: CAMPAIGN, userId: "gm-2", role: "gm" as const, joinedAt: 9 });
+    await putOnHold();
+    expect(await kinds("gm-1")).toEqual([`on-hold:${SESSION_ID}`]);
+    await db(env).insert(schema.discordTokens).values({ userId: "gm-2", accessToken: "at", refreshToken: "rt", expiresAt: NOW + 86_400 });
+    expect(await inbox("gm-2")).toEqual([]);
+  });
+
+  it("waits on the circle's admin too", async () => {
+    await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    await putOnHold();
+    expect(await kinds("p-2")).toEqual([`on-hold:${SESSION_ID}`]);
+  });
+
   it("is not on hold while nobody on the roster is out", async () => {
     await db(env).update(schema.sessions).set({ state: "JEOPARDY" }).where(eq(schema.sessions.id, SESSION_ID));
     expect(await inbox("gm-1")).toEqual([]);
@@ -253,8 +268,19 @@ describe("somebody at the door", () => {
     expect((await call("PUT", "/door/stranger", await as("p-1"), { answer: "turn-away" })).status).toBe(404);
     const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "turn-away" });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ outcome: "turned-away" });
+    expect(await res.json()).toEqual({ outcome: "turned-away", inviteUrl: null });
     expect(await inbox("gm-1")).toEqual([]);
+  });
+
+  it("is not answered twice: a second answer is refused rather than overturning the first", async () => {
+    await db(env).update(schema.serverRequests).set({ state: "declined", decidedBy: "gm-1" }).where(eq(schema.serverRequests.userId, "stranger"));
+    const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "let-in" });
+    expect(res.status).toBe(409);
+  });
+
+  it("never lets anybody answer their own request, whatever they run", async () => {
+    await db(env).insert(schema.circleOrganisers).values({ circleId: FIRST_CIRCLE_ID, userId: "stranger" });
+    expect((await call("PUT", "/door/stranger", await as("stranger"), { answer: "let-in" })).status).toBe(404);
   });
 });
 
@@ -278,6 +304,12 @@ describe("stop signs and suggestions", () => {
     const res = await call("PUT", "/suggestions/idea-1", await as("gm-1"), { read: true });
     expect(res.status).toBe(200);
     expect(await kinds("gm-1")).toEqual(["stop-sign:stop-1"]);
+  });
+
+  it("reach the circle's admin, whom the DM goes to", async () => {
+    await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    expect(await kinds("p-2")).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
   });
 
   it("a stop sign leaves after a fortnight", async () => {

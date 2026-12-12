@@ -2707,11 +2707,24 @@
                   "type": "object",
                   "properties": {
                     "outcome": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "let-in",
+                        "turned-away",
+                        "unchanged"
+                      ]
+                    },
+                    "inviteUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Their invite, to pass on by hand when their DMs are closed."
                     }
                   },
                   "required": [
-                    "outcome"
+                    "outcome",
+                    "inviteUrl"
                   ]
                 }
               }
@@ -2758,7 +2771,7 @@
             }
           },
           "409": {
-            "description": "Discord would not make an invite, or they are already in",
+            "description": "Answered already, Discord would not make an invite, or they are already in",
             "content": {
               "application/json": {
                 "schema": {
