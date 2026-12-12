@@ -175,7 +175,8 @@ function uncheckedInGroup(element: HTMLElement): boolean {
   )
     return false
   return [...scope.querySelectorAll<HTMLInputElement>('input[type="radio"]')].some(
-    radio => radio.name === element.name && radio.checked
+    // A group is one name within one form (or among the radios in no form).
+    radio => radio.name === element.name && radio.form === element.form && radio.checked
   )
 }
 

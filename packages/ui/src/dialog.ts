@@ -199,6 +199,11 @@ export class StDialog extends StElement {
 
   /** Opens the dialog. */
   show(): void {
+    if (this.native && this.#dismissed) {
+      // Closed by the browser while `open` stayed true: open it again.
+      this.#dismissed = false
+      this.#sync()
+    }
     this.open = true
   }
 
@@ -221,14 +226,25 @@ export class StDialog extends StElement {
     // While the site answers, focus it moves is not pulled back in, and its
     // own <dialog>.close() is the answer, not a new dismissal.
     this.#closing = true
+    if (this.native) this.#pending = true
     emit(this, 'st-close', { reason })
     if (!this.native) return
     // A task later the site has answered (a framework's render included): if
     // it kept the dialog open, the question is over.
     setTimeout(() => {
-      if (this.open && this.#shown?.open) this.#closing = false
+      const dialog = this.#shown
+      if (!this.open || dialog === undefined || !dialog.open) return
+      this.#closing = false
+      // `contained`, kept open after a press outside: focus that went out comes back.
+      if (this.contained && !within(dialog, deepActive())) this.#focusStart(dialog)
     }, 0)
   }
+
+  /**
+   * `native`: `st-close` fired and the site has not set `open` since. Its own
+   * <dialog>.close() meanwhile (now or after an await) is its answer.
+   */
+  #pending = false
 
   /**
    * `native`: `st-close` has just fired and the site is answering it: in the
@@ -279,6 +295,7 @@ export class StDialog extends StElement {
     this.#opener = active !== null && within(dialog, active) ? null : active
     this.#submit = undefined
     this.#closing = false
+    this.#pending = false
     // Shown already (markup that ships `open`, or opened by the site): a
     // modal the site opened itself is taken as it is; anything else opens
     // again our way, without the `close` event `close()` would fire.
@@ -382,6 +399,8 @@ export class StDialog extends StElement {
   #nativeKey(event: KeyboardEvent): void {
     if (!this.#front(event) || event.defaultPrevented) return
     if (event.key === 'Escape' && !event.isComposing) {
+      // A popover open in it (a menu, a picker) is the browser's to close first.
+      if (hasOpenPopover(this.#shown)) return
       // A toast the modal holds is not the dialog: Escape there leaves it open
       // (taken, so the browser does not turn it into a close request either).
       if (onToaster(event)) {
@@ -466,7 +485,7 @@ export class StDialog extends StElement {
     // `st-close` (nothing more to say), or the browser did, for a form with
     // method="dialog" (an answer) or a close request (a dismissal). Follow
     // it, as the drawn dialog does, so `open` says what is on screen.
-    const answering = this.#closing
+    const answering = this.#pending
     const submitted = this.#submit !== undefined && !this.#submit.defaultPrevented
     this.#submit = undefined
     this.#hide()
@@ -489,6 +508,7 @@ export class StDialog extends StElement {
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has('native') && !this.native) this.#hide()
     if ((changed.has('open') && !this.open) || changed.has('native')) this.#dismissed = false
+    if (changed.has('open')) this.#pending = false
     if (changed.has('contained') && this.#shown !== undefined) {
       // Another kind of dialog now: open it again as that.
       this.#hide()
@@ -564,6 +584,16 @@ define('st-dialog', StDialog)
 /** What counts as a control that opened a dialog, whose own presses are its to answer. */
 const CONTROL =
   'button, a[href], input, select, summary, [role="button"], [aria-expanded], [aria-haspopup], st-button'
+
+/** Whether a popover (or picker) is open inside `dialog`. */
+function hasOpenPopover(dialog: HTMLDialogElement | undefined): boolean {
+  if (dialog === undefined) return false
+  try {
+    return dialog.querySelector(':popover-open') !== null
+  } catch {
+    return false
+  }
+}
 
 /** Whether `dialog` is open as a modal (`:modal`; false where the browser cannot say). */
 function isModal(dialog: HTMLDialogElement): boolean {

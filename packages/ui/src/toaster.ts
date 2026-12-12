@@ -495,6 +495,5 @@ export function dismissToast(id?: string | number): void {
 
 /** The page's notices showing, oldest first. */
 export function activeToasts(): readonly ToastRecord[] {
-  restoreToaster()
   return pageToaster()?.list() ?? []
 }
