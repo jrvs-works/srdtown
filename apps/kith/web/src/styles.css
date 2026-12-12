@@ -586,8 +586,8 @@ body:has(.stop-sign) st-footer.site-footer::part(footer) { padding-bottom: calc(
 .notice.error > p { margin: 0; }
 
 /*
- * The site footer (st-footer from the kit): Kith's links and the JRVS.works
- * stamp on one slim line, no taller than the links themselves.
+ * The site footer (st-footer from the kit): Kith's links and the SRD.town and
+ * JRVS.works stamps on one slim line, no taller than the links themselves.
  */
 /* No scrolling a page does not need (Jrvs): the app is at least one screen tall
    and the footer sits at its foot on a short page, below the content on a long
@@ -601,6 +601,6 @@ st-footer.site-footer::part(note) { display: none; }
 st-footer.site-footer::part(stamps) { margin-left: auto; }
 st-footer.site-footer :is(a) { font-size: 13px; color: var(--muted); }
 /* In the slideshow's bottom bar the stamp sits on the way-in row, shorter than its button. */
-st-jrvs-works-stamp.show-made { height: 24px; margin-right: 8px; color: var(--text); }
+st-srdtown-stamp.show-made, st-jrvs-works-stamp.show-made { height: 24px; margin-right: 8px; color: var(--text); }
 /* The one-screen slideshow carries the stamp in its own bottom bar instead. */
 html.no-scroll st-footer.site-footer, body:has(.show) st-footer.site-footer { display: none; }

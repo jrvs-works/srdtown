@@ -109,7 +109,7 @@ export class StFooter extends StElement {
 
   /** The links' accessible name. Defaults to "Site". */
   declare label: string
-  /** The JRVS.works stamp's finish: `framed` (the default) or `open`. */
+  /** The JRVS.works stamp's finish: `framed` (the default) or `open`. The SRD.town stamp is always framed. */
   declare stamp: StampVariant
   /** Where the SRD.town and JRVS.works stamps open, such as `_blank` on a screen a click must not leave. */
   declare stampTarget: string | undefined

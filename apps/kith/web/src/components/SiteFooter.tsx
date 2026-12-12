@@ -3,8 +3,8 @@ import { Footer } from "@srdtown/ui/react/footer";
 
 /**
  * The foot of every scrolling page: Kith's own links on the left and the
- * JRVS.works stamp on the right, on one slim line. The one-screen slideshow
- * and a game's signed-out page show the stamp in their own bottom bar instead
+ * SRD.town and JRVS.works stamps on the right, on one slim line. The one-screen
+ * slideshow and a game's signed-out page show the stamps in their own bottom bar instead
  * (Landing.tsx), so the footer stays hidden under them.
  */
 export function SiteFooter({ signedIn }: { signedIn: boolean }) {
