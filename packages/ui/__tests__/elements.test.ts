@@ -24,6 +24,7 @@ import type { StField } from '../src/field'
 import '../src/field'
 import '../src/footer'
 import '../src/jrvs-works-stamp'
+import '../src/srdtown-stamp'
 import '../src/note'
 import '../src/offline-banner'
 import type { StPopover } from '../src/popover'
@@ -2066,9 +2067,28 @@ describe('account, app and footer', () => {
     expect(link?.getAttribute('target')).toBe('_blank')
     expect(link?.getAttribute('rel')).toBe('noopener')
     const footer = await mount('<st-footer stamp-target="_blank"></st-footer>')
-    const stamp = shadow(footer).querySelector('st-jrvs-works-stamp') as LitElement
+    for (const tag of ['st-srdtown-stamp', 'st-jrvs-works-stamp']) {
+      const stamp = shadow(footer).querySelector(tag) as LitElement
+      await stamp.updateComplete
+      expect(shadow(stamp).querySelector('a')?.getAttribute('target')).toBe('_blank')
+    }
+  })
+
+  test('st-footer carries the SRD.town stamp, between the slotted stamps and JRVS.works', async () => {
+    const footer = await mount('<st-footer><a href="/about/">About</a></st-footer>')
+    const row = shadow(footer).querySelector('.stamps')
+    expect([...(row?.children ?? [])].map(child => child.localName)).toEqual([
+      'slot',
+      'st-srdtown-stamp',
+      'st-jrvs-works-stamp'
+    ])
+    const stamp = shadow(footer).querySelector('st-srdtown-stamp') as LitElement
     await stamp.updateComplete
-    expect(shadow(stamp).querySelector('a')?.getAttribute('target')).toBe('_blank')
+    const link = shadow(stamp).querySelector('a')
+    expect(link?.getAttribute('href')).toBe('https://srd.town')
+    expect(link?.getAttribute('aria-label')).toBe('SRD.town')
+    expect(shadow(stamp).querySelector('svg')?.getAttribute('fill-rule')).toBe('evenodd')
+    expect(shadow(stamp).querySelectorAll('path').length).toBe(2)
   })
 
   test('st-account-menu offers sign-in when signed out, and a menu when signed in', async () => {

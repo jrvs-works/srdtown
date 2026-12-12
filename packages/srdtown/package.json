@@ -208,6 +208,12 @@
         "default": "./dist/ui/jrvs-works-stamp/index.js"
       }
     },
+    "./ui/srdtown-stamp": {
+      "import": {
+        "types": "./dist/ui/srdtown-stamp/index.d.ts",
+        "default": "./dist/ui/srdtown-stamp/index.js"
+      }
+    },
     "./ui/month": {
       "import": {
         "types": "./dist/ui/month/index.d.ts",
@@ -368,6 +374,12 @@
       "import": {
         "types": "./dist/ui/react/jrvs-works-stamp/index.d.ts",
         "default": "./dist/ui/react/jrvs-works-stamp/index.js"
+      }
+    },
+    "./ui/react/srdtown-stamp": {
+      "import": {
+        "types": "./dist/ui/react/srdtown-stamp/index.d.ts",
+        "default": "./dist/ui/react/srdtown-stamp/index.js"
       }
     },
     "./ui/react/month": {
@@ -700,6 +712,12 @@
         "default": "./dist/ui/vue/jrvs-works-stamp/index.js"
       }
     },
+    "./ui/vue/srdtown-stamp": {
+      "import": {
+        "types": "./dist/ui/vue/srdtown-stamp/index.d.ts",
+        "default": "./dist/ui/vue/srdtown-stamp/index.js"
+      }
+    },
     "./ui/vue/month": {
       "import": {
         "types": "./dist/ui/vue/month/index.d.ts",
@@ -865,6 +883,7 @@
     "./ui/astro/offline-banner": "./files/ui/astro/OfflineBanner.astro",
     "./ui/astro/footer": "./files/ui/astro/Footer.astro",
     "./ui/astro/jrvs-works-stamp": "./files/ui/astro/JrvsWorksStamp.astro",
+    "./ui/astro/srdtown-stamp": "./files/ui/astro/SrdTownStamp.astro",
     "./ui/astro/tab": "./files/ui/astro/Tab.astro",
     "./ui/astro/theme-toggle": "./files/ui/astro/ThemeToggle.astro",
     "./ui/astro/discord-reply": "./files/ui/astro/DiscordReply.astro",

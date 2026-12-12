@@ -127,6 +127,12 @@
         "default": "./dist/jrvs-works-stamp.js"
       }
     },
+    "./srdtown-stamp": {
+      "import": {
+        "types": "./dist/srdtown-stamp.d.ts",
+        "default": "./dist/srdtown-stamp.js"
+      }
+    },
     "./month": {
       "import": {
         "types": "./dist/month.d.ts",
@@ -287,6 +293,12 @@
       "import": {
         "types": "./dist/react/jrvs-works-stamp.d.ts",
         "default": "./dist/react/jrvs-works-stamp.js"
+      }
+    },
+    "./react/srdtown-stamp": {
+      "import": {
+        "types": "./dist/react/srdtown-stamp.d.ts",
+        "default": "./dist/react/srdtown-stamp.js"
       }
     },
     "./react/month": {
@@ -619,6 +631,12 @@
         "default": "./dist/vue/jrvs-works-stamp.js"
       }
     },
+    "./vue/srdtown-stamp": {
+      "import": {
+        "types": "./dist/vue/srdtown-stamp.d.ts",
+        "default": "./dist/vue/srdtown-stamp.js"
+      }
+    },
     "./vue/month": {
       "import": {
         "types": "./dist/vue/month.d.ts",
@@ -784,6 +802,7 @@
     "./astro/offline-banner": "./astro/OfflineBanner.astro",
     "./astro/footer": "./astro/Footer.astro",
     "./astro/jrvs-works-stamp": "./astro/JrvsWorksStamp.astro",
+    "./astro/srdtown-stamp": "./astro/SrdTownStamp.astro",
     "./astro/tab": "./astro/Tab.astro",
     "./astro/theme-toggle": "./astro/ThemeToggle.astro",
     "./astro/discord-reply": "./astro/DiscordReply.astro",
