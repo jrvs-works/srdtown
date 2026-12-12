@@ -5,7 +5,7 @@ import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from "../db/settings.ts";
 import { agendaBetween, windowAround, type AgendaRow } from "../console/agenda.ts";
 import { canSee, type Viewer } from "./visibility.ts";
 import { siteVisibility } from "../projection/staging.ts";
-import { HOME_CIRCLE } from "../circles/index.ts";
+import { HOME_CIRCLE, circleOf } from "../circles/index.ts";
 
 /**
  * The site's agenda: the console's `agendaBetween`, read as the viewer.
@@ -20,6 +20,10 @@ export interface HubAgendaRow extends AgendaRow {
   canAnswer: boolean;
   /** Their answer, or null for "has not said" (which is not "out"). */
   myIntent: "in" | "out" | "maybe" | null;
+  /** The circle the table belongs to. */
+  circleId: string;
+  /** Their seat at the table: running it, playing, or none (a public row). */
+  role: "gm" | "player" | null;
 }
 
 export async function agendaFor(
@@ -42,27 +46,35 @@ export async function agendaFor(
   const d = db(env);
   const campaignIds = unique(agenda.rows.map((r) => r.campaignId));
 
-  const myCampaigns = new Set<string>();
+  const myCampaigns = new Map<string, "gm" | "player">();
   const intents = new Map<string, HubAgendaRow["myIntent"]>();
 
   const visibility = new Map<string, string>();
+  const circles = new Map<string, string>();
   for (const ids of chunks(campaignIds)) {
     for (const row of await d
-      .select({ id: schema.campaigns.id, visibility: schema.campaigns.visibility, staging: schema.campaigns.staging })
+      .select({
+        id: schema.campaigns.id,
+        visibility: schema.campaigns.visibility,
+        staging: schema.campaigns.staging,
+        circleId: schema.campaigns.circleId,
+      })
       .from(schema.campaigns)
       .where(inArray(schema.campaigns.id, ids))
       .all()) {
       visibility.set(row.id, siteVisibility(row.visibility, row.staging));
+      circles.set(row.id, circleOf(row));
     }
   }
   if (viewer.userId) {
     const userId = viewer.userId;
     for (const row of await d
-      .select({ id: schema.campaignMembers.campaignId })
+      .select({ id: schema.campaignMembers.campaignId, role: schema.campaignMembers.role })
       .from(schema.campaignMembers)
       .where(eq(schema.campaignMembers.userId, userId))
       .all()) {
-      myCampaigns.add(row.id);
+      // A GM row wins over a player row for the same table.
+      if (myCampaigns.get(row.id) !== "gm") myCampaigns.set(row.id, row.role === "gm" ? "gm" : "player");
     }
     for (const ids of chunks(agenda.rows.map((r) => r.sessionId))) {
       for (const row of await d
@@ -82,7 +94,14 @@ export async function agendaFor(
     const vis = (visibility.get(row.campaignId) ?? "members") as "public" | "members" | "organisers";
     const wanted = scope === "mine" ? mine : mine || canSee(vis, viewer, mine);
     if (!wanted) continue;
-    rows.push({ ...row, mine, canAnswer: mine, myIntent: intents.get(row.sessionId) ?? null });
+    rows.push({
+      ...row,
+      mine,
+      canAnswer: mine,
+      myIntent: intents.get(row.sessionId) ?? null,
+      circleId: circles.get(row.campaignId) ?? HOME_CIRCLE,
+      role: myCampaigns.get(row.campaignId) ?? null,
+    });
   }
   return { asOf: agenda.asOf, rows };
 }

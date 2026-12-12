@@ -1,0 +1,157 @@
+import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { letIn, turnAway } from "../../hub/server-door.ts";
+import { writeRecap } from "../../logs/recap.ts";
+import { loadProjectionTarget } from "../../projection/target.ts";
+import { decide, decisionWords } from "../../sessions/gm-call.ts";
+import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
+import { inboxOf, markSuggestionFor, mayAnswerDoor } from "./inbox.ts";
+import { Inbox } from "./schemas.ts";
+
+/**
+ * The inbox and the four answers it gives in place. Each answer is the same
+ * function the DM's buttons call, so the rules (who may, what happens next,
+ * what reaches the table) hold whichever door it came through.
+ */
+const inboxRoute = createRoute({
+  method: "get",
+  path: "/me/inbox",
+  summary: "Everything waiting on you, newest first",
+  responses: { 200: json(Inbox, "Your inbox"), 401: refusal("Not signed in") },
+});
+
+const gmCallRoute = createRoute({
+  method: "post",
+  path: "/sessions/{id}/gm-call",
+  middleware: [writeGuard] as const,
+  summary: "Answer an evening that is on hold: call it off, or find another date",
+  request: {
+    params: Id,
+    ...body(
+      z.object({
+        choice: z.enum(["cancel", "move"]),
+        startsAt: z.number().int().openapi({ description: "The date you were asked about; a session that has moved since is refused." }),
+      }),
+    ),
+  },
+  responses: {
+    200: json(z.object({ outcome: z.enum(["cancelled", "moving"]), message: z.string() }), "Done"),
+    400: refusal("Not an answer"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a session you run"),
+    409: refusal("Nothing to decide any more"),
+    415: refusal("Not JSON"),
+  },
+});
+
+const doorRoute = createRoute({
+  method: "put",
+  path: "/door/{id}",
+  middleware: [writeGuard] as const,
+  summary: "Let somebody waiting at the door into the server, or turn them away",
+  request: { params: Id, ...body(z.object({ answer: z.enum(["let-in", "turn-away"]) })) },
+  responses: {
+    200: json(z.object({ outcome: z.string() }), "Answered"),
+    400: refusal("Not an answer"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Nobody waiting that you may answer"),
+    409: refusal("Discord would not make an invite, or they are already in"),
+    415: refusal("Not JSON"),
+  },
+});
+
+const recapRoute = createRoute({
+  method: "post",
+  path: "/sessions/{id}/recap",
+  middleware: [writeGuard] as const,
+  summary: "Write up a session you ran; it is posted in the session's thread",
+  request: { params: Id, ...body(z.object({ body: z.string().max(4000) })) },
+  responses: {
+    201: json(z.object({ body: z.string() }), "Written"),
+    400: refusal("Nothing to write down"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a session you ran"),
+    415: refusal("Not JSON"),
+  },
+});
+
+const suggestionRoute = createRoute({
+  method: "put",
+  path: "/suggestions/{id}",
+  middleware: [writeGuard] as const,
+  summary: "Mark a suggestion read, or new again",
+  request: { params: Id, ...body(z.object({ read: z.boolean() })) },
+  responses: {
+    200: json(z.object({ read: z.boolean() }), "Marked"),
+    400: refusal("Not an answer"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a suggestion you may read"),
+    415: refusal("Not JSON"),
+  },
+});
+
+/** Words written for a Discord DM, as plain text. */
+const plain = (words: string) => words.replace(/\*\*|`/g, "");
+
+export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
+  v1.openapi(inboxRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    return c.json(Inbox.parse(await inboxOf(c.env, userId, new Date())), 200);
+  });
+
+  v1.openapi(gmCallRoute, async (c) => {
+    const { id } = c.req.valid("param");
+    const { choice, startsAt } = c.req.valid("json");
+    const result = await decide(c.env, { sessionId: id, choice, startsAt, actorId: c.get("userId")! });
+    const message = plain(decisionWords(await loadProjectionTarget(c.env, id), result));
+    if (result.outcome === "cancelled" || result.outcome === "moving") return c.json({ outcome: result.outcome, message }, 200);
+    // Somebody else's session and no session answer the same, as on every read.
+    if (result.outcome === "not-gm" || result.outcome === "gone") return refuse(c, "not_found", "No such session.");
+    return refuse(c, "conflict", message);
+  });
+
+  v1.openapi(doorRoute, async (c) => {
+    const userId = c.get("userId")!;
+    const { id } = c.req.valid("param");
+    if (!(await mayAnswerDoor(c.env, userId, id))) return refuse(c, "not_found", "Nobody by that id is waiting.");
+    const decision =
+      c.req.valid("json").answer === "let-in" ? await letIn(c.env, id, userId) : await turnAway(c.env, id, userId);
+    switch (decision.outcome) {
+      case "no-such-request":
+        return refuse(c, "not_found", "Nobody by that id is waiting.");
+      case "no-invite":
+        return refuse(c, "conflict", decision.reason);
+      case "already-joined":
+        return refuse(c, "conflict", "They're already in the server.");
+      default:
+        return c.json({ outcome: decision.outcome }, 200);
+    }
+  });
+
+  v1.openapi(recapRoute, async (c) => {
+    const outcome = await writeRecap(c.env, {
+      sessionId: c.req.valid("param").id,
+      authorId: c.get("userId")!,
+      body: c.req.valid("json").body,
+    });
+    switch (outcome.outcome) {
+      case "written":
+        return c.json({ body: outcome.body }, 201);
+      case "nothing-written":
+        return refuse(c, "invalid", "Nothing to write down.");
+      default:
+        return refuse(c, "not_found", "No such session.");
+    }
+  });
+
+  v1.openapi(suggestionRoute, async (c) => {
+    const { read } = c.req.valid("json");
+    const found = await markSuggestionFor(c.env, c.req.valid("param").id, read, c.get("userId")!);
+    if (!found) return refuse(c, "not_found", "No such suggestion.");
+    return c.json({ read }, 200);
+  });
+}
