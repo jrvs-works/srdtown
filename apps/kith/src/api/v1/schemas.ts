@@ -137,10 +137,57 @@ export const AgendaEntry = z
     mine: z.boolean(),
     canAnswer: z.boolean(),
     myIntent: z.enum(["in", "out", "maybe"]).nullable(),
+    circleId: z.string().openapi({ description: "The circle the table belongs to." }),
+    role: z.enum(["gm", "player"]).nullable().openapi({ description: "Your seat at the table; null on a row you only see." }),
   })
   .openapi("AgendaEntry");
 
 export const Agenda = z.object({ asOf: z.number().int(), rows: z.array(AgendaEntry) }).openapi("Agenda");
+
+const InboxTable = orNull(z.object({ id: z.string(), name: z.string() }));
+const InboxSession = z.object({ id: z.string(), title: z.string(), startsAt: z.number().int() });
+const inboxBase = {
+  id: z.string().openapi({ description: "Stable for as long as the item waits: kind and what it is about." }),
+  at: z.number().int().openapi({ description: "When it started waiting, unix seconds." }),
+  circleId: z.string(),
+  table: InboxTable,
+};
+
+/**
+ * One thing waiting on you. Each kind is asked of the people the bot DMs about
+ * it, and leaves the inbox once it is dealt with, wherever that happened.
+ */
+export const InboxItem = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("on-hold"),
+      ...inboxBase,
+      session: InboxSession,
+      out: z.array(z.string()).openapi({ description: "Who can't make it." }),
+      saidIn: z.number().int(),
+      roster: z.number().int(),
+    }),
+    z.object({
+      kind: z.literal("door"),
+      ...inboxBase,
+      person: Person,
+      tables: z.array(z.string()).openapi({ description: "The tables they signed up to." }),
+    }),
+    z.object({ kind: z.literal("recap"), ...inboxBase, session: InboxSession }),
+    z.object({ kind: z.literal("stop-sign"), ...inboxBase, game: z.string(), person: orNull(Person) }),
+    z.object({
+      kind: z.literal("suggestion"),
+      ...inboxBase,
+      game: z.string(),
+      suggestionId: z.string(),
+      body: z.string(),
+      author: orNull(Person).openapi({ description: "Null when it was left anonymously." }),
+      dayOnly: z.boolean().openapi({ description: "Only the day is known: an anonymous one." }),
+    }),
+  ])
+  .openapi("InboxItem");
+
+export const Inbox = z.object({ asOf: z.number().int(), items: z.array(InboxItem) }).openapi("Inbox");
 
 export const TableLink = z
   .object({ id: z.string(), label: z.string(), url: z.string(), kind: z.string(), visibility: Visibility })

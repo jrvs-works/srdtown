@@ -1,0 +1,327 @@
+import { and, desc, eq, gte, inArray, isNull, lte, max } from "drizzle-orm";
+import type { z } from "@hono/zod-openapi";
+import type { Env } from "../../env.ts";
+import { db, schema } from "../../db/index.ts";
+import { HOME_CIRCLE, circleOf } from "../../circles/index.ts";
+import { adminUser, runnerOf } from "../../discord/admin-dm.ts";
+import { RESCHEDULE_JOB } from "../../polls/reschedule.ts";
+import { gmOf } from "../../campaigns/roster.ts";
+import { attendanceRows } from "../../attendance/rows.ts";
+import { quorumOf } from "../../attendance/quorum.ts";
+import { sessionTitle, type ProjectionTarget } from "../../projection/target.ts";
+import { decidersFor, signupsOf } from "../../hub/server-door.ts";
+import { markSuggestion, type GameKind } from "../../hub/safety.ts";
+import { canAct } from "../../hub/visibility.ts";
+import { personFrom } from "../../hub/people.ts";
+import type { Inbox, InboxItem } from "./schemas.ts";
+
+type Item = z.infer<typeof InboxItem>;
+
+/** How far back a played session still asks for its recap, and a stop sign stays in view. */
+export const RECAP_DAYS = 14;
+export const STOP_SIGN_DAYS = 14;
+
+/**
+ * Everything waiting on one person, newest first: the dashboard's home.
+ *
+ * Each kind is asked of the same people the bot asks by DM (AGENTS.md, "admin
+ * goes by DM"), so the inbox and the DMs never disagree about whose it is:
+ *
+ * - **On hold**: a rostered session somebody can't make, for its GM and the
+ *   circle's admin, the two `decide` (src/sessions/gm-call.ts) lets answer.
+ * - **At the door**: somebody waiting to be let into the server, for the
+ *   people `decidersFor` DMs, and anybody who runs the home circle.
+ * - **Recap**: a session played in the last fortnight with nothing written
+ *   about it, for its GM (`mayRecap`).
+ * - **Stop sign** and **suggestion**: for whoever may act on that game
+ *   (`canAct`). A suggestion leaves once it is marked read; a stop sign after
+ *   a fortnight.
+ *
+ * Read-only. Acting goes through the same functions the buttons call.
+ */
+export async function inboxOf(env: Env, userId: string, now: Date): Promise<z.infer<typeof Inbox>> {
+  const seconds = Math.floor(now.getTime() / 1000);
+  const acts = actsMemo(env, userId);
+  const items = (
+    await Promise.all([
+      onHold(env, userId, seconds),
+      atTheDoor(env, userId, acts),
+      recapsDue(env, userId, seconds),
+      safety(env, userId, seconds, acts),
+    ])
+  ).flat();
+  items.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
+  return { asOf: seconds, items };
+}
+
+/** `canAct`, asked once per circle and table in one read of the inbox: it may ask Discord. */
+function actsMemo(env: Env, userId: string) {
+  const memo = new Map<string, Promise<boolean>>();
+  return (circleId: string, campaignId?: string | null) => {
+    const key = `${circleId}:${campaignId ?? ""}`;
+    let answer = memo.get(key);
+    if (!answer) {
+      answer = canAct(env, userId, campaignId ? { circleId, campaignId } : { circleId });
+      memo.set(key, answer);
+    }
+    return answer;
+  };
+}
+
+/**
+ * Whether a stop sign or suggestion about this game is this person's: whoever
+ * may act on it, and the circle's admin when the game has no GM, as the DM
+ * goes (`runnerOf(...) ?? adminUser(...)` in src/hub/safety.ts).
+ */
+async function hearsAbout(
+  env: Env,
+  userId: string,
+  game: { circleId: string; campaignId: string | null },
+  acts: ReturnType<typeof actsMemo>,
+): Promise<boolean> {
+  if (await acts(game.circleId, game.campaignId)) return true;
+  if ((await runnerOf(env, game)) !== undefined) return false;
+  return (await adminUser(env, game.circleId)) === userId;
+}
+
+async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
+  const d = db(env);
+  // Only the tables this person could answer for: ones they GM, and every
+  // table in a circle whose Settings name them admin. `decide` narrows the GMs
+  // to the first (`gmOf`) below, as it does for the DM.
+  const [seats, circles] = await Promise.all([
+    d
+      .select({ campaignId: schema.campaignMembers.campaignId })
+      .from(schema.campaignMembers)
+      .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, "gm")))
+      .all(),
+    d.select({ id: schema.circles.id }).from(schema.circles).all(),
+  ]);
+  const gmOfIds = seats.map((r) => r.campaignId);
+  const adminOf = new Set<string>();
+  for (const { id } of circles) if ((await adminUser(env, id)) === userId) adminOf.add(id);
+  if (gmOfIds.length === 0 && adminOf.size === 0) return [];
+
+  const rows = await d
+    .select({ session: schema.sessions, campaign: schema.campaigns })
+    .from(schema.sessions)
+    .innerJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
+    .where(and(eq(schema.sessions.state, "JEOPARDY"), gte(schema.sessions.endsAt, seconds)))
+    .all();
+  const out: Item[] = [];
+  for (const target of rows as ProjectionTarget[]) {
+    const campaign = target.campaign!;
+    const admin = adminOf.has(circleOf(campaign));
+    if (!admin && !(gmOfIds.includes(campaign.id) && (await gmOf(env, campaign.id)) === userId)) continue;
+
+    if (await answered(env, target.session.id)) continue;
+
+    const attendance = await attendanceRows(env, target.session.id);
+    const verdict = quorumOf(target, attendance);
+    // On hold under the unanimous rule only. A forming table short of its
+    // quorum is in jeopardy too, but nobody has been asked to decide it.
+    if (verdict.rule !== "unanimous" || verdict.vetoes.length === 0) continue;
+    const names = attendance.filter((row) => verdict.vetoes.includes(row.userId)).map((row) => row.name);
+    // When it started waiting: the latest "out" that holds it, not the
+    // session row's own clock, which any edit moves.
+    const since = await d
+      .select({ at: max(schema.attendance.updatedAt) })
+      .from(schema.attendance)
+      .where(and(eq(schema.attendance.sessionId, target.session.id), inArray(schema.attendance.userId, verdict.vetoes)))
+      .get();
+    out.push({
+      kind: "on-hold",
+      id: `on-hold:${target.session.id}`,
+      at: since?.at ?? target.session.updatedAt,
+      circleId: circleOf(campaign),
+      table: { id: campaign.id, name: campaign.name },
+      session: { id: target.session.id, title: sessionTitle(target), startsAt: target.session.startsAt },
+      out: names,
+      saidIn: verdict.saidIn,
+      roster: verdict.roster,
+    });
+  }
+  return out;
+}
+
+/**
+ * The GM has already chosen to find another date: the reschedule job is
+ * waiting to run, or its poll is open. The evening stays on hold until the
+ * poll settles it, but nothing more is asked of anybody.
+ */
+async function answered(env: Env, sessionId: string): Promise<boolean> {
+  const d = db(env);
+  const [poll, job] = await Promise.all([
+    d
+      .select({ id: schema.datePolls.id })
+      .from(schema.datePolls)
+      .where(and(eq(schema.datePolls.targetSessionId, sessionId), eq(schema.datePolls.status, "open")))
+      .get(),
+    d
+      .select({ id: schema.jobs.id })
+      .from(schema.jobs)
+      .where(and(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`), inArray(schema.jobs.state, ["pending", "claimed"])))
+      .get(),
+  ]);
+  return poll !== undefined || job !== undefined;
+}
+
+async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsMemo>): Promise<Item[]> {
+  const rows = await db(env)
+    .select({ request: schema.serverRequests, user: schema.users })
+    .from(schema.serverRequests)
+    .innerJoin(schema.users, eq(schema.serverRequests.userId, schema.users.discordId))
+    .where(and(eq(schema.serverRequests.state, "pending"), isNull(schema.serverRequests.joinedAt)))
+    .orderBy(desc(schema.serverRequests.createdAt))
+    .all();
+  const out: Item[] = [];
+  for (const { request, user } of rows) {
+    if (request.userId === userId) continue;
+    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await acts(HOME_CIRCLE));
+    if (!mine) continue;
+    const signups = await signupsOf(env, request.userId);
+    out.push({
+      kind: "door",
+      id: `door:${request.userId}`,
+      at: request.createdAt,
+      circleId: HOME_CIRCLE,
+      table: null,
+      person: personFrom(user),
+      tables: signups.map((s) => s.name),
+    });
+  }
+  return out;
+}
+
+async function recapsDue(env: Env, userId: string, seconds: number): Promise<Item[]> {
+  const d = db(env);
+  const since = seconds - RECAP_DAYS * 86_400;
+  const rows = await d
+    .select({ session: schema.sessions, campaign: schema.campaigns })
+    .from(schema.sessions)
+    .innerJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
+    .innerJoin(
+      schema.campaignMembers,
+      and(eq(schema.campaignMembers.campaignId, schema.campaigns.id), eq(schema.campaignMembers.userId, userId)),
+    )
+    .leftJoin(schema.sessionLogs, eq(schema.sessionLogs.sessionId, schema.sessions.id))
+    .where(
+      and(
+        eq(schema.sessions.state, "PLAYED"),
+        eq(schema.campaignMembers.role, "gm"),
+        gte(schema.sessions.endsAt, since),
+        lte(schema.sessions.startsAt, seconds),
+        isNull(schema.sessionLogs.id),
+      ),
+    )
+    .all();
+  return rows.map((target) => ({
+    kind: "recap" as const,
+    id: `recap:${target.session.id}`,
+    at: target.session.endsAt,
+    circleId: circleOf(target.campaign),
+    table: { id: target.campaign.id, name: target.campaign.name },
+    session: { id: target.session.id, title: sessionTitle(target as ProjectionTarget), startsAt: target.session.startsAt },
+  }));
+}
+
+/** Which circle and table a stop sign or suggestion belongs to, by its game. */
+async function gamesOf(env: Env, refs: { gameKind: GameKind; gameId: string }[]) {
+  const d = db(env);
+  const out = new Map<string, { circleId: string; campaignId: string | null; name: string }>();
+  const campaignIds = [...new Set(refs.filter((r) => r.gameKind === "campaign").map((r) => r.gameId))];
+  const gameIds = [...new Set(refs.filter((r) => r.gameKind === "board").map((r) => r.gameId))];
+  if (campaignIds.length) {
+    for (const row of await d
+      .select({ id: schema.campaigns.id, name: schema.campaigns.name, circleId: schema.campaigns.circleId })
+      .from(schema.campaigns)
+      .where(inArray(schema.campaigns.id, campaignIds))
+      .all()) {
+      out.set(`campaign:${row.id}`, { circleId: circleOf(row), campaignId: row.id, name: row.name });
+    }
+  }
+  if (gameIds.length) {
+    for (const row of await d
+      .select({ id: schema.games.id, name: schema.games.name, circleId: schema.games.circleId })
+      .from(schema.games)
+      .where(inArray(schema.games.id, gameIds))
+      .all()) {
+      out.set(`board:${row.id}`, { circleId: circleOf(row), campaignId: null, name: row.name });
+    }
+  }
+  return out;
+}
+
+async function safety(env: Env, userId: string, seconds: number, acts: ReturnType<typeof actsMemo>): Promise<Item[]> {
+  const d = db(env);
+  const [signs, notes] = await Promise.all([
+    d
+      .select({ sign: schema.stopSigns, user: schema.users })
+      .from(schema.stopSigns)
+      .leftJoin(schema.users, eq(schema.stopSigns.userId, schema.users.discordId))
+      .where(gte(schema.stopSigns.createdAt, seconds - STOP_SIGN_DAYS * 86_400))
+      .all(),
+    d
+      .select({ note: schema.suggestions, user: schema.users })
+      .from(schema.suggestions)
+      .leftJoin(schema.users, eq(schema.suggestions.authorUserId, schema.users.discordId))
+      .where(isNull(schema.suggestions.readAt))
+      .all(),
+  ]);
+  const games = await gamesOf(env, [...signs.map((r) => r.sign), ...notes.map((r) => r.note)]);
+  const out: Item[] = [];
+  for (const { sign, user } of signs) {
+    // Whoever pressed it is never alerted to their own stop sign.
+    if (sign.userId === userId) continue;
+    const game = games.get(`${sign.gameKind}:${sign.gameId}`);
+    if (!game || !(await hearsAbout(env, userId, game, acts))) continue;
+    out.push({
+      kind: "stop-sign",
+      id: `stop-sign:${sign.id}`,
+      at: sign.createdAt,
+      circleId: game.circleId,
+      table: game.campaignId ? { id: game.campaignId, name: game.name } : null,
+      game: game.name,
+      person: user ? personFrom(user) : null,
+    });
+  }
+  for (const { note, user } of notes) {
+    const game = games.get(`${note.gameKind}:${note.gameId}`);
+    if (!game || !(await hearsAbout(env, userId, game, acts))) continue;
+    out.push({
+      kind: "suggestion",
+      id: `suggestion:${note.id}`,
+      // Midnight of the day for an anonymous one: its order says nothing more.
+      at: note.createdAt,
+      circleId: game.circleId,
+      table: game.campaignId ? { id: game.campaignId, name: game.name } : null,
+      game: game.name,
+      suggestionId: note.id,
+      body: note.body,
+      author: user ? personFrom(user) : null,
+      dayOnly: note.authorUserId === null,
+    });
+  }
+  return out;
+}
+
+/** Mark a suggestion read or new again, for somebody who may act on its game. False when it isn't theirs or doesn't exist. */
+export async function markSuggestionFor(env: Env, id: string, read: boolean, userId: string): Promise<boolean> {
+  const row = await db(env)
+    .select({ gameKind: schema.suggestions.gameKind, gameId: schema.suggestions.gameId })
+    .from(schema.suggestions)
+    .where(eq(schema.suggestions.id, id))
+    .get();
+  if (!row) return false;
+  const game = (await gamesOf(env, [row])).get(`${row.gameKind}:${row.gameId}`);
+  if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId)))) return false;
+  return markSuggestion(env, id, read, userId);
+}
+
+/** Whether this person may answer somebody waiting at the door: one of the people DMed, or somebody who runs the home circle. */
+export async function mayAnswerDoor(env: Env, userId: string, waitingId: string): Promise<boolean> {
+  // Nobody lets themselves in, whatever they run.
+  if (waitingId === userId) return false;
+  if ((await decidersFor(env, waitingId)).includes(userId)) return true;
+  return canAct(env, userId, { circleId: HOME_CIRCLE });
+}

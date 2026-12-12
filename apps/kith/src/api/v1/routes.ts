@@ -19,6 +19,7 @@ import { siteWrites } from "./site-writes.ts";
 import { Id, body, json, origin, refusal, refuse, refused, writeGuard, type V1Env } from "./http.ts";
 import { circleFor, meFor } from "./me.ts";
 import { siteRoutes } from "./site.ts";
+import { inboxRoutes } from "./inbox-routes.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
 /**
@@ -284,6 +285,7 @@ export function v1Routes() {
     return c.json(poll, 200);
   });
 
+  inboxRoutes(v1);
   siteRoutes(v1);
   siteWrites(v1);
 

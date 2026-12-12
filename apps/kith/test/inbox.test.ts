@@ -1,0 +1,339 @@
+import { env } from "cloudflare:test";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Env, OutboxMessage } from "../src/env.ts";
+import { db, schema } from "../src/db/index.ts";
+import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
+import { seedStatements } from "../src/db/seed-sql.ts";
+import { createApp } from "../src/http/app.ts";
+import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
+import { forgetOrganisers } from "../src/http/hub.ts";
+import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
+import { RESCHEDULE_JOB } from "../src/polls/reschedule.ts";
+import { resetSettings } from "./reset-settings.ts";
+
+/**
+ * The inbox: what waits on whom, and the answers it gives in place. Each kind
+ * belongs to the people the bot DMs about it, and goes once it is dealt with.
+ */
+const app = createApp();
+const realFetch = globalThis.fetch;
+const SESSION_ID = "age-of-umbra-s12";
+const CAMPAIGN = "age-of-umbra";
+const NOW = Math.floor(Date.now() / 1000);
+const STARTS_AT = NOW + 10 * 86_400;
+let sent: OutboxMessage[] = [];
+
+function testEnv() {
+  return {
+    ...env,
+    CONSOLE_SESSION_SECRET: "a-secret",
+    DISCORD_APPLICATION_ID: "app-1",
+    DISCORD_CLIENT_SECRET: "shh",
+    DISCORD_BOT_TOKEN: "bot-token",
+    OUTBOX: {
+      send: async (body: OutboxMessage) => void sent.push(body),
+      sendBatch: async (batch: Iterable<{ body: OutboxMessage }>) => {
+        for (const { body } of batch) sent.push(body);
+      },
+    } as unknown as Env["OUTBOX"],
+  } as Env;
+}
+
+async function as(userId: string) {
+  return `${SESSION_COOKIE}=${await issueSession(testEnv(), userId, new Date())}`;
+}
+
+function call(method: string, path: string, cookie?: string, body?: unknown, headers: Record<string, string> = {}) {
+  return app.fetch(
+    new Request(`https://kith.test/api/v1${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(cookie ? { cookie } : {}),
+        ...headers,
+      },
+      body: body === undefined ? null : JSON.stringify(body),
+    }),
+    testEnv(),
+  );
+}
+
+async function inbox(userId: string) {
+  const res = await call("GET", "/me/inbox", await as(userId));
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { items: { id: string; kind: string }[] }).items;
+}
+
+const kinds = async (userId: string) => (await inbox(userId)).map((item) => item.id);
+
+beforeEach(async () => {
+  sent = [];
+  forgetOrganisers();
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    // Nobody holds the organiser role.
+    if (/\/members\/\w+/.test(url)) return Response.json({ roles: [] });
+    return Response.json({ id: "msg-1", channel_id: "chan-1" });
+  }) as typeof fetch;
+
+  for (const table of [
+    "suggestions",
+    "stop_signs",
+    "server_requests",
+    "session_logs",
+    "publications",
+    "poll_responses",
+    "poll_dates",
+    "date_polls",
+    "attendance",
+    "audit_log",
+    "jobs",
+    "signups",
+    "sessions",
+    "campaign_members",
+    "campaigns",
+    "discord_tokens",
+    "users",
+    "settings",
+    "circle_settings",
+    "circle_organisers",
+  ]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run();
+  }
+  await resetSettings();
+  await setSetting(env, SETTING_KEYS.guildId, "g1", FIRST_CIRCLE_ID);
+  await setSetting(env, SETTING_KEYS.timezone, "America/New_York", FIRST_CIRCLE_ID);
+  await setSetting(env, SETTING_KEYS.organiserRoleId, "role-organiser", FIRST_CIRCLE_ID);
+  for (const statement of seedStatements(
+    { name: "Age of Umbra", kind: "run", discordChannelId: "chan-1", discordRoleId: "role-1" },
+    { number: 12, startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600, location: "The Wreck" },
+  )) {
+    await env.DB.prepare(statement).run();
+  }
+  await env.DB.prepare("DELETE FROM jobs").run();
+
+  const people = ["gm-1", "p-1", "p-2", "stranger"];
+  await db(env)
+    .insert(schema.users)
+    .values(people.map((id) => ({ discordId: id, username: `u${id}`, globalName: id.toUpperCase(), feedToken: `tok${id}` })));
+  await db(env)
+    .insert(schema.discordTokens)
+    .values(people.map((userId) => ({ userId, accessToken: "at", refreshToken: "rt", expiresAt: NOW + 86_400 })));
+  await db(env)
+    .insert(schema.campaignMembers)
+    .values([
+      { campaignId: CAMPAIGN, userId: "gm-1", role: "gm" as const, joinedAt: 1 },
+      { campaignId: CAMPAIGN, userId: "p-1", role: "player" as const, joinedAt: 2 },
+      { campaignId: CAMPAIGN, userId: "p-2", role: "player" as const, joinedAt: 3 },
+    ]);
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+async function putOnHold() {
+  await db(env).insert(schema.attendance).values({ sessionId: SESSION_ID, userId: "p-1", intent: "out" });
+  await db(env).update(schema.sessions).set({ state: "JEOPARDY" }).where(eq(schema.sessions.id, SESSION_ID));
+}
+
+describe("GET /api/v1/me/inbox", () => {
+  it("refuses somebody not signed in", async () => {
+    expect((await call("GET", "/me/inbox")).status).toBe(401);
+  });
+
+  it("is empty when nothing waits", async () => {
+    expect(await inbox("gm-1")).toEqual([]);
+  });
+});
+
+describe("an evening on hold", () => {
+  it("waits on the GM, naming who is out, and on nobody else at the table", async () => {
+    await putOnHold();
+    const [item] = await inbox("gm-1");
+    expect(item).toMatchObject({
+      kind: "on-hold",
+      id: `on-hold:${SESSION_ID}`,
+      table: { id: CAMPAIGN, name: "Age of Umbra" },
+      session: { id: SESSION_ID, startsAt: STARTS_AT },
+      out: ["P-1"],
+    });
+    expect(await inbox("p-2")).toEqual([]);
+    expect(await inbox("p-1")).toEqual([]);
+  });
+
+  it("waits on the first GM only, the one the DM goes to and who may answer it", async () => {
+    await db(env).insert(schema.users).values({ discordId: "gm-2", username: "ugm-2", feedToken: "tokgm-2" });
+    await db(env).insert(schema.campaignMembers).values({ campaignId: CAMPAIGN, userId: "gm-2", role: "gm" as const, joinedAt: 9 });
+    await putOnHold();
+    expect(await kinds("gm-1")).toEqual([`on-hold:${SESSION_ID}`]);
+    await db(env).insert(schema.discordTokens).values({ userId: "gm-2", accessToken: "at", refreshToken: "rt", expiresAt: NOW + 86_400 });
+    expect(await inbox("gm-2")).toEqual([]);
+  });
+
+  it("waits on the circle's admin too", async () => {
+    await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    await putOnHold();
+    expect(await kinds("p-2")).toEqual([`on-hold:${SESSION_ID}`]);
+  });
+
+  it("is not on hold while nobody on the roster is out", async () => {
+    await db(env).update(schema.sessions).set({ state: "JEOPARDY" }).where(eq(schema.sessions.id, SESSION_ID));
+    expect(await inbox("gm-1")).toEqual([]);
+  });
+
+  it("is called off from the inbox, the same way as from the DM", async () => {
+    await putOnHold();
+    const res = await call("POST", `/sessions/${SESSION_ID}/gm-call`, await as("gm-1"), { choice: "cancel", startsAt: STARTS_AT });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ outcome: "cancelled", message: expect.not.stringContaining("**") });
+    const row = await db(env).select({ state: schema.sessions.state }).from(schema.sessions).where(eq(schema.sessions.id, SESSION_ID)).get();
+    expect(row?.state).toBe("CANCELLED");
+    expect(await inbox("gm-1")).toEqual([]);
+  });
+
+  it("finds another date by arming the same reschedule job", async () => {
+    await putOnHold();
+    const res = await call("POST", `/sessions/${SESSION_ID}/gm-call`, await as("gm-1"), { choice: "move", startsAt: STARTS_AT });
+    expect(res.status).toBe(200);
+    const job = await db(env).select().from(schema.jobs).where(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${SESSION_ID}`)).get();
+    expect(job).toBeDefined();
+    // Answered: still on hold until the poll settles it, but nothing more is asked.
+    expect(await inbox("gm-1")).toEqual([]);
+  });
+
+  it("refuses a player as if there were no such session, and a stale date as a conflict", async () => {
+    await putOnHold();
+    const player = await call("POST", `/sessions/${SESSION_ID}/gm-call`, await as("p-2"), { choice: "cancel", startsAt: STARTS_AT });
+    expect(player.status).toBe(404);
+    const stale = await call("POST", `/sessions/${SESSION_ID}/gm-call`, await as("gm-1"), { choice: "move", startsAt: STARTS_AT - 60 });
+    expect(stale.status).toBe(409);
+  });
+
+  it("refuses a write that did not come from Kith", async () => {
+    await putOnHold();
+    const res = await call("POST", `/sessions/${SESSION_ID}/gm-call`, await as("gm-1"), { choice: "cancel", startsAt: STARTS_AT }, {
+      origin: "https://elsewhere.test",
+    });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("a recap that is due", () => {
+  async function played() {
+    await db(env)
+      .update(schema.sessions)
+      .set({ state: "PLAYED", startsAt: NOW - 2 * 86_400, endsAt: NOW - 2 * 86_400 + 3 * 3600 })
+      .where(eq(schema.sessions.id, SESSION_ID));
+  }
+
+  it("waits on the GM until it is written, then goes", async () => {
+    await played();
+    expect(await kinds("gm-1")).toEqual([`recap:${SESSION_ID}`]);
+    expect(await inbox("p-1")).toEqual([]);
+    const res = await call("POST", `/sessions/${SESSION_ID}/recap`, await as("gm-1"), { body: "The mech fell over." });
+    expect(res.status).toBe(201);
+    expect(await inbox("gm-1")).toEqual([]);
+  });
+
+  it("is not asked of a player, and an empty one writes nothing", async () => {
+    await played();
+    expect((await call("POST", `/sessions/${SESSION_ID}/recap`, await as("p-1"), { body: "Mine." })).status).toBe(404);
+    expect((await call("POST", `/sessions/${SESSION_ID}/recap`, await as("gm-1"), { body: "   " })).status).toBe(400);
+  });
+
+  it("stops asking after a fortnight", async () => {
+    await db(env)
+      .update(schema.sessions)
+      .set({ state: "PLAYED", startsAt: NOW - 30 * 86_400, endsAt: NOW - 30 * 86_400 + 3600 })
+      .where(eq(schema.sessions.id, SESSION_ID));
+    expect(await inbox("gm-1")).toEqual([]);
+  });
+});
+
+describe("somebody at the door", () => {
+  beforeEach(async () => {
+    await db(env).insert(schema.serverRequests).values({ userId: "stranger", state: "pending" });
+    await db(env)
+      .insert(schema.signups)
+      .values({ targetType: "campaign_forming", targetId: CAMPAIGN, userId: "stranger", state: "interested" });
+  });
+
+  it("waits on the GM of a table they signed up to, with the table's name", async () => {
+    const [item] = await inbox("gm-1");
+    expect(item).toMatchObject({ kind: "door", id: "door:stranger", person: { id: "stranger" }, tables: ["Age of Umbra"] });
+    expect(await inbox("p-1")).toEqual([]);
+  });
+
+  it("is turned away by the GM, and refused to anybody else", async () => {
+    expect((await call("PUT", "/door/stranger", await as("p-1"), { answer: "turn-away" })).status).toBe(404);
+    const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "turn-away" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ outcome: "turned-away", inviteUrl: null });
+    expect(await inbox("gm-1")).toEqual([]);
+  });
+
+  it("is not answered twice: a second answer is refused rather than overturning the first", async () => {
+    await db(env).update(schema.serverRequests).set({ state: "declined", decidedBy: "gm-1" }).where(eq(schema.serverRequests.userId, "stranger"));
+    const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "let-in" });
+    expect(res.status).toBe(409);
+  });
+
+  it("never lets anybody answer their own request, whatever they run", async () => {
+    await db(env).insert(schema.circleOrganisers).values({ circleId: FIRST_CIRCLE_ID, userId: "stranger" });
+    expect((await call("PUT", "/door/stranger", await as("stranger"), { answer: "let-in" })).status).toBe(404);
+  });
+});
+
+describe("stop signs and suggestions", () => {
+  beforeEach(async () => {
+    await db(env).insert(schema.stopSigns).values({ id: "stop-1", gameKind: "campaign", gameId: CAMPAIGN, userId: "p-1", createdAt: NOW - 3600 });
+    await db(env)
+      .insert(schema.suggestions)
+      .values({ id: "idea-1", gameKind: "campaign", gameId: CAMPAIGN, authorUserId: null, body: "More mechs.", createdAt: NOW - 86_400 });
+  });
+
+  it("reach whoever runs the game, newest first, and never a player", async () => {
+    const items = await inbox("gm-1");
+    expect(items.map((i) => i.id)).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
+    expect(items[1]).toMatchObject({ body: "More mechs.", author: null, dayOnly: true });
+    expect(await inbox("p-2")).toEqual([]);
+  });
+
+  it("a suggestion leaves once it is read, and only its game's runner may mark it", async () => {
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(404);
+    const res = await call("PUT", "/suggestions/idea-1", await as("gm-1"), { read: true });
+    expect(res.status).toBe(200);
+    expect(await kinds("gm-1")).toEqual(["stop-sign:stop-1"]);
+  });
+
+  it("reach the circle's admin only when the game has no GM, as the DM does", async () => {
+    await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    expect(await inbox("p-2")).toEqual([]);
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(404);
+    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, "gm-1"));
+    expect(await kinds("p-2")).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
+  });
+
+  it("never shows somebody their own stop sign", async () => {
+    await db(env).update(schema.stopSigns).set({ userId: "gm-1" }).where(eq(schema.stopSigns.id, "stop-1"));
+    expect(await kinds("gm-1")).toEqual(["suggestion:idea-1"]);
+  });
+
+  it("a stop sign leaves after a fortnight", async () => {
+    await db(env).update(schema.stopSigns).set({ createdAt: NOW - 20 * 86_400 }).where(eq(schema.stopSigns.id, "stop-1"));
+    expect(await kinds("gm-1")).toEqual(["suggestion:idea-1"]);
+  });
+});
+
+describe("the agenda", () => {
+  it("names each row's circle and your seat at it", async () => {
+    const res = await call("GET", "/me/agenda", await as("gm-1"));
+    const { rows } = (await res.json()) as { rows: { sessionId: string; circleId: string; role: string | null }[] };
+    expect(rows).toEqual([expect.objectContaining({ sessionId: SESSION_ID, circleId: FIRST_CIRCLE_ID, role: "gm" })]);
+    const player = (await (await call("GET", "/me/agenda", await as("p-1"))).json()) as { rows: { role: string }[] };
+    expect(player.rows[0]?.role).toBe("player");
+  });
+});
