@@ -210,6 +210,8 @@ export class StDialog extends StElement {
     if (!this.open) return
     // `native` with nothing on screen (closed by the browser, or no <dialog>): nothing to ask.
     if (this.native && this.#shown === undefined) return
+    // One question at a time: a held Escape or a second press waits for the answer.
+    if (this.native && this.#closing) return
     this.#ask(reason)
   }
 
@@ -433,8 +435,8 @@ export class StDialog extends StElement {
     // Both what opened it and where focus goes back count as its controls.
     const path = event.composedPath()
     for (const control of [this.#opener, this.returnFocus]) {
-      if (control === null || control === undefined) continue
-      if (control === document.body || control === document.documentElement) continue
+      // Only a control (a toggle), never a region that happened to hold focus.
+      if (control === null || control === undefined || !control.matches(CONTROL)) continue
       if (path.includes(control)) return
     }
     this.close('backdrop')
@@ -558,6 +560,10 @@ export class StDialog extends StElement {
 }
 
 define('st-dialog', StDialog)
+
+/** What counts as a control that opened a dialog, whose own presses are its to answer. */
+const CONTROL =
+  'button, a[href], input, select, summary, [role="button"], [aria-expanded], [aria-haspopup], st-button'
 
 /** Whether `dialog` is open as a modal (`:modal`; false where the browser cannot say). */
 function isModal(dialog: HTMLDialogElement): boolean {

@@ -142,8 +142,8 @@ declare module 'svelte/elements' {
       readonly native?: boolean
       readonly alert?: boolean
       readonly contained?: boolean
-      readonly initialFocus?: HTMLElement | null
-      readonly returnFocus?: HTMLElement | null
+      readonly initialFocus?: HTMLElement | null | undefined
+      readonly returnFocus?: HTMLElement | null | undefined
       readonly 'onst-close'?: (event: StCloseEvent) => void
     }
     'st-confirm': Base & {
