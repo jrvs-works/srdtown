@@ -67,6 +67,12 @@
         "default": "./dist/confirm.js"
       }
     },
+    "./data-table": {
+      "import": {
+        "types": "./dist/data-table.d.ts",
+        "default": "./dist/data-table.js"
+      }
+    },
     "./dialog": {
       "import": {
         "types": "./dist/dialog.d.ts",
@@ -103,6 +109,12 @@
         "default": "./dist/grid.js"
       }
     },
+    "./inbox-item": {
+      "import": {
+        "types": "./dist/inbox-item.d.ts",
+        "default": "./dist/inbox-item.js"
+      }
+    },
     "./install-prompt": {
       "import": {
         "types": "./dist/install-prompt.d.ts",
@@ -113,6 +125,12 @@
       "import": {
         "types": "./dist/jrvs-works-stamp.d.ts",
         "default": "./dist/jrvs-works-stamp.js"
+      }
+    },
+    "./month": {
+      "import": {
+        "types": "./dist/month.d.ts",
+        "default": "./dist/month.js"
       }
     },
     "./note": {
@@ -155,6 +173,12 @@
       "import": {
         "types": "./dist/radio-group.d.ts",
         "default": "./dist/radio-group.js"
+      }
+    },
+    "./status": {
+      "import": {
+        "types": "./dist/status.d.ts",
+        "default": "./dist/status.js"
       }
     },
     "./react/account-menu": {
@@ -205,6 +229,12 @@
         "default": "./dist/react/confirm.js"
       }
     },
+    "./react/data-table": {
+      "import": {
+        "types": "./dist/react/data-table.d.ts",
+        "default": "./dist/react/data-table.js"
+      }
+    },
     "./react/dialog": {
       "import": {
         "types": "./dist/react/dialog.d.ts",
@@ -241,6 +271,12 @@
         "default": "./dist/react/grid.js"
       }
     },
+    "./react/inbox-item": {
+      "import": {
+        "types": "./dist/react/inbox-item.d.ts",
+        "default": "./dist/react/inbox-item.js"
+      }
+    },
     "./react/install-prompt": {
       "import": {
         "types": "./dist/react/install-prompt.d.ts",
@@ -251,6 +287,12 @@
       "import": {
         "types": "./dist/react/jrvs-works-stamp.d.ts",
         "default": "./dist/react/jrvs-works-stamp.js"
+      }
+    },
+    "./react/month": {
+      "import": {
+        "types": "./dist/react/month.d.ts",
+        "default": "./dist/react/month.js"
       }
     },
     "./react/note": {
@@ -323,6 +365,12 @@
       "import": {
         "types": "./dist/react/state.d.ts",
         "default": "./dist/react/state.js"
+      }
+    },
+    "./react/status": {
+      "import": {
+        "types": "./dist/react/status.d.ts",
+        "default": "./dist/react/status.js"
       }
     },
     "./react/switch": {
@@ -511,6 +559,12 @@
         "default": "./dist/vue/confirm.js"
       }
     },
+    "./vue/data-table": {
+      "import": {
+        "types": "./dist/vue/data-table.d.ts",
+        "default": "./dist/vue/data-table.js"
+      }
+    },
     "./vue/dialog": {
       "import": {
         "types": "./dist/vue/dialog.d.ts",
@@ -547,6 +601,12 @@
         "default": "./dist/vue/grid.js"
       }
     },
+    "./vue/inbox-item": {
+      "import": {
+        "types": "./dist/vue/inbox-item.d.ts",
+        "default": "./dist/vue/inbox-item.js"
+      }
+    },
     "./vue/install-prompt": {
       "import": {
         "types": "./dist/vue/install-prompt.d.ts",
@@ -557,6 +617,12 @@
       "import": {
         "types": "./dist/vue/jrvs-works-stamp.d.ts",
         "default": "./dist/vue/jrvs-works-stamp.js"
+      }
+    },
+    "./vue/month": {
+      "import": {
+        "types": "./dist/vue/month.d.ts",
+        "default": "./dist/vue/month.js"
       }
     },
     "./vue/note": {
@@ -631,6 +697,12 @@
         "default": "./dist/vue/state.js"
       }
     },
+    "./vue/status": {
+      "import": {
+        "types": "./dist/vue/status.d.ts",
+        "default": "./dist/vue/status.js"
+      }
+    },
     "./vue/switch": {
       "import": {
         "types": "./dist/vue/switch.d.ts",
@@ -680,12 +752,16 @@
       }
     },
     "./astro/box": "./astro/Box.astro",
+    "./astro/data-table": "./astro/DataTable.astro",
+    "./astro/inbox-item": "./astro/InboxItem.astro",
+    "./astro/month": "./astro/Month.astro",
     "./astro/stack": "./astro/Stack.astro",
     "./astro/cluster": "./astro/Cluster.astro",
     "./astro/grid": "./astro/Grid.astro",
     "./astro/page": "./astro/Page.astro",
     "./astro/button": "./astro/Button.astro",
     "./astro/field": "./astro/Field.astro",
+    "./astro/status": "./astro/Status.astro",
     "./astro/switch": "./astro/Switch.astro",
     "./astro/tabs": "./astro/Tabs.astro",
     "./astro/tab-panel": "./astro/TabPanel.astro",
@@ -715,6 +791,7 @@
     "./astro/checkbox": "./astro/Checkbox.astro",
     "./astro/radio": "./astro/Radio.astro",
     "./astro/radio-group": "./astro/RadioGroup.astro",
+    "./data-table.css": "./css/data-table.css",
     "./themes/sage.css": "./themes/sage.css",
     "./prose.css": "./css/prose.css",
     "./button.css": "./css/button.css",
