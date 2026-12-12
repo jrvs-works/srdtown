@@ -156,6 +156,8 @@ export class StDialog extends StElement {
         // Whether the site stopped it is read when the close comes, after
         // every handler (a framework's root listener too) has had it.
         this.#submit = method.toLowerCase() === 'dialog' ? event : undefined
+        // A new answer from the person: an earlier question the site kept open is over.
+        if (this.#submit !== undefined) this.#pending = false
       },
       true
     )

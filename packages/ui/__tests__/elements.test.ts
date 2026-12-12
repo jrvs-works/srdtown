@@ -1207,6 +1207,30 @@ describe('overlays', () => {
     expect(dialog.open).toBe(true)
   })
 
+  test('st-dialog native: a form sent after the site kept it open still reports its close', async () => {
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><form method="dialog"><input /><button>OK</button></form></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const dialog = host.querySelector('dialog') as HTMLDialogElement
+    const reasons: string[] = []
+    host.addEventListener('st-close', event => reasons.push((event as CustomEvent).detail.reason))
+    host
+      .querySelector('input')
+      ?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      )
+    await new Promise(resolve => setTimeout(resolve, 10))
+    dialog
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    dialog.close()
+    if (reasons.length === 1) dialog.dispatchEvent(new Event('close'))
+    expect(reasons).toEqual(['escape', 'action'])
+  })
+
   test('st-dialog native opens again when moved while open', async () => {
     document.body.innerHTML = '<section></section>'
     const host = document.createElement('st-dialog') as StDialog
