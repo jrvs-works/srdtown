@@ -199,6 +199,8 @@ describe("an evening on hold", () => {
     expect(res.status).toBe(200);
     const job = await db(env).select().from(schema.jobs).where(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${SESSION_ID}`)).get();
     expect(job).toBeDefined();
+    // Answered: still on hold until the poll settles it, but nothing more is asked.
+    expect(await inbox("gm-1")).toEqual([]);
   });
 
   it("refuses a player as if there were no such session, and a stale date as a conflict", async () => {
@@ -306,10 +308,18 @@ describe("stop signs and suggestions", () => {
     expect(await kinds("gm-1")).toEqual(["stop-sign:stop-1"]);
   });
 
-  it("reach the circle's admin, whom the DM goes to", async () => {
+  it("reach the circle's admin only when the game has no GM, as the DM does", async () => {
     await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    expect(await inbox("p-2")).toEqual([]);
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(404);
+    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, "gm-1"));
     expect(await kinds("p-2")).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
     expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
+  });
+
+  it("never shows somebody their own stop sign", async () => {
+    await db(env).update(schema.stopSigns).set({ userId: "gm-1" }).where(eq(schema.stopSigns.id, "stop-1"));
+    expect(await kinds("gm-1")).toEqual(["suggestion:idea-1"]);
   });
 
   it("a stop sign leaves after a fortnight", async () => {

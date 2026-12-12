@@ -99,8 +99,10 @@ const suggestionRoute = createRoute({
   },
 });
 
-/** Words written for a Discord DM, as plain text. */
-const plain = (words: string) => words.replace(/\*\*|`/g, "");
+/** Words written for a Discord DM, as plain text: bold and code marks off, markdown escapes undone. */
+const plain = (words: string) =>
+  // One pass, so an escaped mark in a title stays and only Kith's own marks go.
+  words.replace(/\\([*_`~|\\])|\*\*|`/g, (_mark, escaped: string | undefined) => escaped ?? "");
 
 export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(inboxRoute, async (c) => {

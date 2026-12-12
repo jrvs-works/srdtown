@@ -3,7 +3,8 @@ import type { z } from "@hono/zod-openapi";
 import type { Env } from "../../env.ts";
 import { db, schema } from "../../db/index.ts";
 import { HOME_CIRCLE, circleOf } from "../../circles/index.ts";
-import { adminUser } from "../../discord/admin-dm.ts";
+import { adminUser, runnerOf } from "../../discord/admin-dm.ts";
+import { RESCHEDULE_JOB } from "../../polls/reschedule.ts";
 import { gmOf } from "../../campaigns/roster.ts";
 import { attendanceRows } from "../../attendance/rows.ts";
 import { quorumOf } from "../../attendance/quorum.ts";
@@ -69,8 +70,8 @@ function actsMemo(env: Env, userId: string) {
 
 /**
  * Whether a stop sign or suggestion about this game is this person's: whoever
- * may act on it, and the circle's admin, whom the DM goes to when the game has
- * no GM (`runnerOf(...) ?? adminUser(...)` in src/hub/safety.ts).
+ * may act on it, and the circle's admin when the game has no GM, as the DM
+ * goes (`runnerOf(...) ?? adminUser(...)` in src/hub/safety.ts).
  */
 async function hearsAbout(
   env: Env,
@@ -78,8 +79,9 @@ async function hearsAbout(
   game: { circleId: string; campaignId: string | null },
   acts: ReturnType<typeof actsMemo>,
 ): Promise<boolean> {
-  if ((await adminUser(env, game.circleId)) === userId) return true;
-  return acts(game.circleId, game.campaignId);
+  if (await acts(game.circleId, game.campaignId)) return true;
+  if ((await runnerOf(env, game)) !== undefined) return false;
+  return (await adminUser(env, game.circleId)) === userId;
 }
 
 async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
@@ -112,6 +114,8 @@ async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]
     const admin = adminOf.has(circleOf(campaign));
     if (!admin && !(gmOfIds.includes(campaign.id) && (await gmOf(env, campaign.id)) === userId)) continue;
 
+    if (await answered(env, target.session.id)) continue;
+
     const attendance = await attendanceRows(env, target.session.id);
     const verdict = quorumOf(target, attendance);
     // On hold under the unanimous rule only. A forming table short of its
@@ -138,6 +142,28 @@ async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]
     });
   }
   return out;
+}
+
+/**
+ * The GM has already chosen to find another date: the reschedule job is
+ * waiting to run, or its poll is open. The evening stays on hold until the
+ * poll settles it, but nothing more is asked of anybody.
+ */
+async function answered(env: Env, sessionId: string): Promise<boolean> {
+  const d = db(env);
+  const [poll, job] = await Promise.all([
+    d
+      .select({ id: schema.datePolls.id })
+      .from(schema.datePolls)
+      .where(and(eq(schema.datePolls.targetSessionId, sessionId), eq(schema.datePolls.status, "open")))
+      .get(),
+    d
+      .select({ id: schema.jobs.id })
+      .from(schema.jobs)
+      .where(and(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`), inArray(schema.jobs.state, ["pending", "claimed"])))
+      .get(),
+  ]);
+  return poll !== undefined || job !== undefined;
 }
 
 async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsMemo>): Promise<Item[]> {
@@ -245,6 +271,8 @@ async function safety(env: Env, userId: string, seconds: number, acts: ReturnTyp
   const games = await gamesOf(env, [...signs.map((r) => r.sign), ...notes.map((r) => r.note)]);
   const out: Item[] = [];
   for (const { sign, user } of signs) {
+    // Whoever pressed it is never alerted to their own stop sign.
+    if (sign.userId === userId) continue;
     const game = games.get(`${sign.gameKind}:${sign.gameId}`);
     if (!game || !(await hearsAbout(env, userId, game, acts))) continue;
     out.push({
