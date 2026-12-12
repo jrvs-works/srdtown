@@ -150,12 +150,17 @@ export class StDialog extends StElement {
       'submit',
       event => {
         const form = event.target
-        if (form instanceof HTMLFormElement && form.method === 'dialog' && this.#front(event)) {
-          this.#submitted = true
-        }
+        if (!(form instanceof HTMLFormElement) || !this.#front(event)) return
+        const submitter = (event as SubmitEvent).submitter
+        const method = submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? ''
+        this.#submitted = method.toLowerCase() === 'dialog'
       },
       true
     )
+    this.addEventListener('submit', event => {
+      // The site stopped it: no answer after all.
+      if (event.defaultPrevented) this.#submitted = false
+    })
     this.addEventListener('click', event => {
       if (this.native) this.#nativeBackdrop(event)
     })
@@ -199,6 +204,9 @@ export class StDialog extends StElement {
     // While the site decides, focus it moves is not pulled back in.
     this.#closing = true
     emit(this, 'st-close', { reason })
+    // The site kept it open (or will answer later): a close that comes after
+    // this is not its answer to this event.
+    if (this.open) this.#closing = false
   }
 
   /**
@@ -279,14 +287,17 @@ export class StDialog extends StElement {
 
   #focusStart(dialog: HTMLDialogElement): void {
     const wanted = this.initialFocus
-    // The site's choice, then its own `autofocus`, then the first Tab stop.
-    const start =
-      wanted?.isConnected && within(dialog, wanted)
-        ? wanted
-        : (dialog.querySelector<HTMLElement>('[autofocus]') ?? tabbables(dialog)[0])
-    if (start !== undefined) {
-      start.focus()
-      return
+    const autofocus = dialog.querySelector<HTMLElement>('[autofocus]')
+    // The site's choice, then its own `autofocus`, then the Tab stops in order:
+    // the first that takes focus.
+    const candidates = [
+      ...(wanted?.isConnected && within(dialog, wanted) ? [wanted] : []),
+      ...(autofocus === null ? [] : [autofocus]),
+      ...tabbables(dialog)
+    ]
+    for (const candidate of candidates) {
+      candidate.focus()
+      if (within(dialog, deepActive())) return
     }
     if (!dialog.hasAttribute('tabindex')) {
       dialog.tabIndex = -1
@@ -311,7 +322,7 @@ export class StDialog extends StElement {
     // Give focus back only if it was still in the dialog (or lost with it),
     // never taking it from where the person has since put it.
     const lost = refocus || active === null || active === document.body || within(dialog, active)
-    const target = this.returnFocus ?? this.#opener
+    const target = this.returnFocus?.isConnected ? this.returnFocus : this.#opener
     this.#opener = null
     if (lost && target instanceof HTMLElement && target.isConnected) target.focus()
   }
@@ -372,7 +383,7 @@ export class StDialog extends StElement {
     if (dialog === undefined || this.alert || !(event.target instanceof Node)) return
     if (within(dialog, event.target) || onToaster(event)) return
     // A press on what opened it is that control's to answer (a toggle closes it itself).
-    const opener = this.returnFocus ?? this.#opener
+    const opener = this.returnFocus?.isConnected ? this.returnFocus : this.#opener
     const control = opener === document.body || opener === document.documentElement ? null : opener
     if (control !== null && event.composedPath().includes(control)) return
     this.close('backdrop')
@@ -394,6 +405,7 @@ export class StDialog extends StElement {
     // it, as the drawn dialog does, so `open` says what is on screen.
     const answering = this.#closing
     const reason = this.#submitted ? 'action' : 'escape'
+    this.#submitted = false
     // The browser has already put focus back where it was: send it on to `returnFocus`.
     this.#hide(true)
     if (!answering) this.close(reason)

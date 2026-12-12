@@ -36,6 +36,9 @@ export function modalClosed(dialog: HTMLDialogElement): void {
 
 /** The toaster a modal holds, if one does: post there, even while that modal leaves the page. */
 export function heldToaster(): Element | undefined {
+  // The site re-rendered the modal's content and took the toaster out with it: put it back.
+  const front = modals.at(-1)
+  if (adopted !== undefined && !adopted.isConnected && front?.isConnected) front.append(adopted)
   return adopted
 }
 
@@ -126,18 +129,20 @@ const TABBABLE = [
  * tabindex -1), looking into open shadow roots, so a kit button's own
  * <button> counts where its host stands.
  */
-export function tabbables(root: Element | ShadowRoot): HTMLElement[] {
+export function tabbables(root: Element | ShadowRoot, inert = false): HTMLElement[] {
   const found: HTMLElement[] = []
   for (const element of root.querySelectorAll<HTMLElement>('*')) {
+    // Inert where it stands, or inside a host that is (`closest` stops at a shadow root).
+    const blocked = inert || element.closest('[inert]') !== null
     if (
+      !blocked &&
       element.matches(TABBABLE) &&
       element.tabIndex >= 0 &&
-      element.closest('[inert]') === null &&
       (typeof element.checkVisibility !== 'function' || element.checkVisibility())
     ) {
       found.push(element)
     }
-    if (element.shadowRoot !== null) found.push(...tabbables(element.shadowRoot))
+    if (element.shadowRoot !== null) found.push(...tabbables(element.shadowRoot, blocked))
   }
   return found
 }
