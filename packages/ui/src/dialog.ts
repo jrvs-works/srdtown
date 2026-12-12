@@ -498,7 +498,7 @@ export class StDialog extends StElement {
   #strayFocus(event: FocusEvent): void {
     const dialog = this.#shown
     if (this.#closing || dialog === undefined || !(event.target instanceof Node)) return
-    if (within(dialog, event.target) || onToaster(event) || this.#inOtherModal(event)) return
+    if (within(dialog, event.target) || onToaster(event) || inOtherDialog(event, dialog)) return
     this.#focusStart(dialog)
   }
 
@@ -674,16 +674,28 @@ const CONTROL =
 /** Whether a popover (or picker) is open inside `dialog`. */
 function hasOpenPopover(dialog: HTMLDialogElement | undefined): boolean {
   if (dialog === undefined) return false
+  // Only popovers the browser closes on Escape (auto, hint); a manual one is the site's.
+  return deepMatch(dialog, ':popover-open:is([popover=""], [popover="auto" i], [popover="hint" i])')
+}
+
+/** Whether anything in `root`, its open shadow roots included, matches `selector`. */
+function deepMatch(root: Element | ShadowRoot, selector: string): boolean {
   try {
-    // Only popovers the browser closes on Escape (auto, hint); a manual one is the site's.
-    return (
-      dialog.querySelector(
-        ':popover-open:is([popover=""], [popover="auto" i], [popover="hint" i])'
-      ) !== null
-    )
+    if (root.querySelector(selector) !== null) return true
   } catch {
     return false
   }
+  for (const element of root.querySelectorAll('*')) {
+    if (element.shadowRoot !== null && deepMatch(element.shadowRoot, selector)) return true
+  }
+  return false
+}
+
+/** Whether `event` happened in an open <dialog> other than `own` (another contained one, a modal). */
+function inOtherDialog(event: Event, own: HTMLDialogElement): boolean {
+  return event
+    .composedPath()
+    .some(node => node instanceof HTMLDialogElement && node !== own && node.open)
 }
 
 /** Whether `dialog` is open as a modal (`:modal`; false where the browser cannot say). */
