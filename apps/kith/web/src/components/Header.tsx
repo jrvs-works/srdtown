@@ -1,8 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import { useMe } from "../api.ts";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { useInbox, useMe } from "../api.ts";
 import { initials } from "../format.ts";
 import { signInHref } from "../signin.ts";
 import { Button } from "@srdtown/ui/react/button";
+import { InboxCount } from "./Dashboard.tsx";
 
 /**
  * The one site header. Every signed-in page wears this same header, with the
@@ -16,6 +17,13 @@ import { Button } from "@srdtown/ui/react/button";
  */
 export function Header({ over = false }: { over?: boolean }) {
   const me = useMe().data;
+  // One link for the dashboard, so the header keeps its five and fits a phone.
+  // On a dashboard page it names that page; elsewhere it goes to the inbox,
+  // with its count, when something waits there, and to the agenda when nothing does.
+  const waiting = useInbox(me?.signedIn === true).data?.items.length ?? 0;
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const page = path === "/inbox" || path === "/agenda" ? path : waiting > 0 ? "/inbox" : "/agenda";
+  const inDashboard = page === path;
   return (
     <header className={over ? "site-header over" : "site-header"}>
       <Link to="/" className={over ? "wordmark words-card" : "wordmark"}>
@@ -28,8 +36,9 @@ export function Header({ over = false }: { over?: boolean }) {
           <Link to="/games" activeProps={{ "aria-current": "page" }}>
             Games
           </Link>
-          <Link to="/agenda" activeProps={{ "aria-current": "page" }}>
-            Agenda
+          <Link to={page} {...(inDashboard ? { "aria-current": "page" as const } : {})}>
+            {page === "/inbox" ? "Inbox" : "Agenda"}
+            <InboxCount waiting={waiting} />
           </Link>
           <Link to="/coc" activeProps={{ "aria-current": "page" }}>
             Rules

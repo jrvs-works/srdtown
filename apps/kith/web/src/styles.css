@@ -233,6 +233,7 @@ st-segmented::part(option) { font-size: 13px; }
 .pill.maybe { --pill: var(--maybe); }
 .pill.out { --pill: var(--out); }
 .pill.accent { --pill: var(--accent); }
+.pill.lead { --pill: var(--lead); border-color: var(--lead-edge); background: var(--lead-wash); color: var(--lead); }
 
 /* Seat and attendance squares */
 .squares { display: inline-flex; flex-wrap: wrap; gap: 3px; }
@@ -604,3 +605,68 @@ st-footer.site-footer :is(a) { font-size: 13px; color: var(--muted); }
 st-jrvs-works-stamp.show-made { height: 24px; margin-right: 8px; color: var(--text); }
 /* The one-screen slideshow carries the stamp in its own bottom bar instead. */
 html.no-scroll st-footer.site-footer, body:has(.show) st-footer.site-footer { display: none; }
+
+/*
+ * The dashboard: its pages beside a short list of them, under the site header.
+ * Only as tall as its page, so a short page leaves the footer on screen.
+ */
+.dash {
+  display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 28px; align-items: start;
+  max-width: 1120px; margin: 0 auto; padding: 28px var(--gutter) 48px;
+}
+.dash > .dash-page { max-width: none; margin: 0; padding: 0; }
+.dash-nav { display: flex; flex-direction: column; gap: 2px; }
+.dash-nav a {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 0 12px; border-radius: var(--radius);
+  color: var(--muted); text-decoration: none; font-weight: 600;
+}
+.dash-nav a:hover { color: var(--text); background: var(--panel); }
+.dash-nav a[aria-current="page"] { color: var(--text); background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+/* How many things wait: a small ember count, beside the dashboard's Inbox and the header's. */
+.dash-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 99px; background: var(--accent); color: var(--on-accent);
+  font-family: var(--font-small); font-size: 12px; font-weight: 700;
+}
+.site-nav .dash-count { margin-left: 6px; }
+/* On a phone the list of pages runs across the top instead. */
+@media (max-width: 720px) {
+  .dash { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
+  .dash-nav { flex-direction: row; flex-wrap: wrap; }
+  .dash-nav a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--accent); }
+}
+
+/* The inbox: one card a thing waiting, and anything it opens just under it. */
+.inbox { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.inbox > li { display: flex; flex-direction: column; gap: 6px; }
+st-inbox-item { --st-raised: var(--panel); }
+.inbox-error { color: var(--out); }
+.inbox-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+
+/* The agenda's month: each session a short block in its day, edged in its state's colour. */
+.agenda-month st-month { --st-month-day-height: 6rem; }
+.month-session {
+  display: block; margin-top: 3px; padding: 2px 4px 2px 6px; border-radius: 3px;
+  border-left: 2px solid var(--pill, var(--muted)); background: var(--raised);
+  color: var(--text); font-size: 12px; line-height: 1.3; text-decoration: none;
+  /* The kit keeps a slotted line to one line; a session's name gets two. */
+  white-space: normal; overflow-wrap: anywhere;
+}
+.month-session .num { display: block; color: var(--muted); }
+a.month-session:hover { color: #fff; background: var(--border); }
+.month-session.in { --pill: var(--in); }
+.month-session.maybe { --pill: var(--maybe); }
+.month-session.out { --pill: var(--out); text-decoration: line-through; }
+.month-session.accent { --pill: var(--accent); }
+.month-session.gm { box-shadow: inset 0 0 0 1px var(--lead-edge); }
+/* The month's sessions as a list: only on a phone, where a day is too narrow for words. */
+.month-list { display: none; }
+/* On a phone a day holds only a mark per session; the words are in the list under the month. */
+@media (max-width: 640px) {
+  .agenda-month st-month { --st-month-day-height: 3.25rem; }
+  .month-session { height: 6px; padding: 0; border-left-width: 0; background: var(--pill, var(--muted)); box-shadow: none; }
+  .month-session > [aria-hidden] { display: none; }
+  .month-session.out { text-decoration: none; opacity: 0.6; }
+  .month-list { display: flex; }
+}

@@ -24,6 +24,25 @@ export function time(unix: number): string {
   return clock.format(new Date(unix * 1000));
 }
 
+const dayMonthOnly = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
+/** How long ago something started waiting: "just now", "12 min ago", "3 h ago", then the day. */
+export function ago(unix: number, now = Date.now()): string {
+  const minutes = Math.floor((now - unix * 1000) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  if (hours < 48) return "yesterday";
+  return dayMonthOnly.format(new Date(unix * 1000));
+}
+
+/** The reader's own date as YYYY-MM-DD, as `<st-month>` names its days. */
+export function isoDay(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 export function asOf(unix: number): string {
   return `as of ${time(unix)}`;
 }

@@ -21,8 +21,11 @@ export function AgendaRow({
   answer = true,
   tally = true,
   simple = false,
+  circle = null,
 }: {
   row: Row;
+  /** The circle's name, when the reader has more than one to tell apart. */
+  circle?: string | null;
   answer?: boolean;
   tally?: boolean;
   /**
@@ -53,9 +56,9 @@ export function AgendaRow({
         ) : (
           <span style={{ fontWeight: 600 }}>{row.title}</span>
         )}
-        {row.location ? (
+        {row.location || circle ? (
           <span className="muted" style={{ fontSize: 12 }}>
-            {row.location}
+            {[circle, row.location].filter(Boolean).join(" · ")}
           </span>
         ) : null}
       </div>
@@ -67,6 +70,7 @@ export function AgendaRow({
           </span>
         </div>
       ) : null}
+      {row.role === "gm" ? <span className="pill lead">You run it</span> : null}
       <span className={`pill ${status.tone}`}>{status.label}</span>
       {answer && row.canAnswer && taking && simple ? (
         row.myIntent === "out" ? (

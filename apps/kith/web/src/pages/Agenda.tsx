@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { useAgenda, useMe, type AgendaRow as Row } from "../api.ts";
-import { AgendaRow } from "../components/AgendaRow.tsx";
-import { asOf, inDays } from "../format.ts";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useAgenda, useCircles, useMe, type AgendaRow as Row } from "../api.ts";
+import { AgendaRow, statusOf } from "../components/AgendaRow.tsx";
+import { asOf, inDays, isoDay, time } from "../format.ts";
 import { signInHref } from "../signin.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
+import { ToTable } from "../components/To.tsx";
 import { Button } from "@srdtown/ui/react/button";
+import { Month } from "@srdtown/ui/react/month";
 import { Segmented } from "@srdtown/ui/react/segmented";
 
 const SCOPES = [
@@ -13,20 +15,35 @@ const SCOPES = [
   { value: "public", label: "Everything you can see" },
 ] as const;
 
+const VIEWS = [
+  { value: "list", label: "List" },
+  { value: "month", label: "Month" },
+] as const;
+
+/**
+ * How far ahead the agenda reads (src/hub/agenda.ts), so the month view does
+ * not offer a month that is only unread. The rows' own days widen it either way.
+ */
+const HORIZON_DAYS = 42;
+
+const picked = <T extends string>(event: Event) => (event.currentTarget as HTMLElement & { value: T }).value;
+
 export function Agenda() {
   const me = useMe().data;
   const signedIn = me?.signedIn === true;
+  const search = useSearch({ from: "/shell/dashboard/agenda" });
+  const navigate = useNavigate({ from: "/agenda" });
+  const view = search.view ?? "list";
   const [scope, setScope] = useState<"mine" | "public">("mine");
   const effective = signedIn ? scope : "public";
   const agenda = useAgenda(effective);
+  const circles = useCircles().data ?? [];
   const rows = agenda.data?.rows ?? [];
-
-  const days = new Map<string, Row[]>();
-  for (const row of rows) days.set(row.day, [...(days.get(row.day) ?? []), row]);
-  const waiting = rows.filter((r) => r.canAnswer && r.myIntent === null && r.state !== "LOCKED" && r.state !== "CANCELLED");
+  // A circle is named only once there is more than one to tell apart.
+  const circleName = (id: string) => (circles.length > 1 ? circles.find((c) => c.id === id)?.name ?? null : null);
 
   return (
-    <main className="page" style={{ gap: 20 }}>
+    <main className="page dash-page" style={{ gap: 20 }}>
       <div className="page-head">
         <div className="stack" style={{ gap: 4 }}>
           <h1>Agenda</h1>
@@ -35,13 +52,17 @@ export function Agenda() {
           </p>
         </div>
         <div className="row">
+          <Segmented
+            label="Show the agenda as"
+            options={VIEWS}
+            value={view}
+            onChange={(event) => {
+              const next = picked<"list" | "month">(event);
+              void navigate({ search: (prev) => (next === "month" ? { ...prev, view: "month" as const } : {}), replace: true });
+            }}
+          />
           {signedIn ? (
-            <Segmented
-              label="Which games"
-              options={SCOPES}
-              value={scope}
-              onChange={(event) => setScope((event.currentTarget as HTMLElement & { value: "mine" | "public" }).value)}
-            />
+            <Segmented label="Which games" options={SCOPES} value={scope} onChange={(event) => setScope(picked<"mine" | "public">(event))} />
           ) : me ? (
             <Button variant="primary" href={signInHref()}>
               Sign in to see your games
@@ -50,67 +71,159 @@ export function Agenda() {
         </div>
       </div>
 
-      <div className="split">
-        <div className="main">
-          {agenda.isError ? (
-            <div className="notice error">
-              <p>{agenda.error.message}</p>
-              <GetJarvis />
-            </div>
-          ) : null}
-          {agenda.isSuccess && rows.length === 0 ? (
-            <p className="empty">
-              {effective === "mine" ? "Nothing on your tables in the next six weeks." : "Nothing public in the next six weeks."}{" "}
-              <Link to="/games">See every game</Link>
-            </p>
-          ) : null}
-          {[...days.entries()].map(([day, list]) => (
-            <section key={day} className="panel">
-              <h2 className="panel-head label">
-                {list[0]!.dayLabel}, {inDays(list[0]!.startsAt)}
-              </h2>
-              {list.map((row) => (
-                <AgendaRow key={row.sessionId} row={row} />
-              ))}
-            </section>
+      {agenda.isError ? (
+        <div className="notice error">
+          <p>{agenda.error.message}</p>
+          <GetJarvis />
+        </div>
+      ) : null}
+      {agenda.isSuccess && rows.length === 0 && view === "list" ? (
+        <p className="empty">
+          {effective === "mine" ? "Nothing on your tables in the next six weeks." : "Nothing public in the next six weeks."}{" "}
+          <Link to="/games">See every game</Link>
+        </p>
+      ) : null}
+      {view === "month" ? (
+        <MonthView rows={rows} circleName={circleName} month={search.month} onMonth={(month) => void navigate({ search: (prev) => ({ ...prev, month }), replace: true })} />
+      ) : (
+        <ListView rows={rows} signedIn={signedIn} circleName={circleName} />
+      )}
+    </main>
+  );
+}
+
+function ListView({ rows, signedIn, circleName }: { rows: Row[]; signedIn: boolean; circleName: (id: string) => string | null }) {
+  const days = new Map<string, Row[]>();
+  for (const row of rows) days.set(row.day, [...(days.get(row.day) ?? []), row]);
+  const waiting = rows.filter((r) => r.canAnswer && r.myIntent === null && r.state !== "LOCKED" && r.state !== "CANCELLED");
+  return (
+    <div className="split">
+      <div className="main">
+        {[...days.entries()].map(([day, list]) => (
+          <section key={day} className="panel">
+            <h2 className="panel-head label">
+              {list[0]!.dayLabel}, {inDays(list[0]!.startsAt)}
+            </h2>
+            {list.map((row) => (
+              <AgendaRow key={row.sessionId} row={row} circle={circleName(row.circleId)} />
+            ))}
+          </section>
+        ))}
+      </div>
+      <aside>
+        {signedIn && waiting.length > 0 ? (
+          <section className="panel">
+            <h2 className="panel-head label">Waiting on you</h2>
+            {waiting.map((row) => (
+              <div key={row.sessionId} className="panel-row" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                <span style={{ fontWeight: 600 }}>{row.title}: no reply yet</span>
+                <span className="num muted" style={{ fontSize: 12 }}>
+                  {row.dayLabel.toLowerCase()}
+                </span>
+              </div>
+            ))}
+          </section>
+        ) : null}
+        <section className="panel">
+          <h2 className="panel-head label">Reading the squares</h2>
+          <div className="panel-body" style={{ gap: 8, fontSize: 13 }}>
+            {(
+              [
+                ["in", "In"],
+                ["maybe", "Maybe"],
+                ["out", "Out"],
+                ["", "No reply. Not a no."],
+              ] as const
+            ).map(([kind, label]) => (
+              <span key={label} className="row" style={{ gap: 8 }}>
+                <span className="squares" aria-hidden="true">
+                  <span className={kind} />
+                </span>
+                {label}
+              </span>
+            ))}
+          </div>
+        </section>
+      </aside>
+    </div>
+  );
+}
+
+/** "2026-12" plus `by` months. */
+function shiftMonth(month: string, by: number): string {
+  const [year, index] = month.split("-").map(Number) as [number, number];
+  const date = new Date(year, index - 1 + by, 1);
+  return isoDay(date).slice(0, 7);
+}
+
+/**
+ * The agenda a month at a time. The agenda reads six weeks ahead, so the
+ * months on offer run from this one to the one the horizon ends in: a month
+ * past it would look empty when it is only unread.
+ */
+function MonthView({
+  rows,
+  circleName,
+  month,
+  onMonth,
+}: {
+  rows: Row[];
+  circleName: (id: string) => string | null;
+  month: string | undefined;
+  onMonth: (month: string) => void;
+}) {
+  const now = new Date();
+  const today = isoDay(now);
+  // A row's day is in its circle's zone, which may be a day either side of the reader's.
+  const days = rows.map((row) => row.day.slice(0, 7)).sort();
+  const horizon = isoDay(new Date(now.getTime() + HORIZON_DAYS * 86_400_000)).slice(0, 7);
+  const first = [today.slice(0, 7), ...days.slice(0, 1)].sort()[0]!;
+  const last = [horizon, ...days.slice(-1)].sort().at(-1)!;
+  const shown = month && month >= first && month <= last ? month : first;
+  const inMonth = rows.filter((row) => row.day.startsWith(shown));
+  return (
+    <section className="stack agenda-month" aria-label="Month">
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <Button size="sm" disabled={shown <= first} onClick={() => onMonth(shiftMonth(shown, -1))}>
+          Earlier month
+        </Button>
+        <span className="muted" style={{ fontSize: 13 }}>
+          {inMonth.length === 0 ? "Nothing this month in the next six weeks." : `${inMonth.length} ${inMonth.length === 1 ? "session" : "sessions"}`}
+        </span>
+        <Button size="sm" disabled={shown >= last} onClick={() => onMonth(shiftMonth(shown, 1))}>
+          Later month
+        </Button>
+      </div>
+      <Month month={shown} today={today}>
+        {inMonth.map((row) => {
+          const status = statusOf(row);
+          const label = `${time(row.startsAt)} ${row.title}, ${status.label.toLowerCase()}${row.role === "gm" ? ", you run it" : ""}`;
+          const words = (
+            <>
+              <span className="num">{time(row.startsAt)}</span> {row.title}
+            </>
+          );
+          const className = `month-session ${status.tone}${row.role === "gm" ? " gm" : ""}`;
+          return row.campaignId ? (
+            <ToTable key={row.sessionId} slot={row.day} kind="campaign" id={row.campaignId} className={className}>
+              <span className="visually-hidden">{label}</span>
+              <span aria-hidden="true">{words}</span>
+            </ToTable>
+          ) : (
+            <span key={row.sessionId} slot={row.day} className={className}>
+              <span className="visually-hidden">{label}</span>
+              <span aria-hidden="true">{words}</span>
+            </span>
+          );
+        })}
+      </Month>
+      {inMonth.length > 0 ? (
+        <div className="panel month-list" style={{ flexDirection: "column" }}>
+          {inMonth.map((row) => (
+            <AgendaRow key={row.sessionId} row={row} circle={circleName(row.circleId)} tally={false} />
           ))}
         </div>
-        <aside>
-          {signedIn && waiting.length > 0 ? (
-            <section className="panel">
-              <h2 className="panel-head label">Waiting on you</h2>
-              {waiting.map((row) => (
-                <div key={row.sessionId} className="panel-row" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
-                  <span style={{ fontWeight: 600 }}>{row.title}: no reply yet</span>
-                  <span className="num muted" style={{ fontSize: 12 }}>
-                    {row.dayLabel.toLowerCase()}
-                  </span>
-                </div>
-              ))}
-            </section>
-          ) : null}
-          <section className="panel">
-            <h2 className="panel-head label">Reading the squares</h2>
-            <div className="panel-body" style={{ gap: 8, fontSize: 13 }}>
-              {(
-                [
-                  ["in", "In"],
-                  ["maybe", "Maybe"],
-                  ["out", "Out"],
-                  ["", "No reply. Not a no."],
-                ] as const
-              ).map(([kind, label]) => (
-                <span key={label} className="row" style={{ gap: 8 }}>
-                  <span className="squares" aria-hidden="true">
-                    <span className={kind} />
-                  </span>
-                  {label}
-                </span>
-              ))}
-            </div>
-          </section>
-        </aside>
-      </div>
-    </main>
+      ) : null}
+    </section>
   );
 }
