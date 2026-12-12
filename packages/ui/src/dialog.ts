@@ -21,7 +21,13 @@
 // one. It also inherits the dialog's text styles there, and `body >` selectors
 // stop matching it: style the toaster on its own.
 import { css, html, nothing } from 'lit'
-import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
+import type {
+  CSSResultGroup,
+  PropertyDeclaration,
+  PropertyDeclarations,
+  PropertyValues,
+  TemplateResult
+} from 'lit'
 import { StElement, define, emit, hasSlotted, watchChildren } from './internal/element'
 import { deepActive, modalClosed, modalOpened, tabbables, within } from './internal/modal'
 import { tokens } from './internal/styles'
@@ -237,8 +243,10 @@ export class StDialog extends StElement {
     if (!this.native) this.open = false
     // While the site answers, focus it moves is not pulled back in, and its
     // own <dialog>.close() is the answer, not a new dismissal.
-    this.#closing = true
-    if (this.native) this.#pending = true
+    if (this.native) {
+      this.#closing = true
+      this.#pending = true
+    }
     emit(this, 'st-close', { reason })
     if (!this.native) return
     // A task later the site has answered (a framework's render included): if
@@ -377,6 +385,17 @@ export class StDialog extends StElement {
     dialog.focus()
   }
 
+  // Any write of `open = false` ends a browser dismissal, even one undone
+  // before the next update (false then true again in one task).
+  override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration
+  ): void {
+    if (name === 'open' && this.open === false) this.#dismissed = false
+    super.requestUpdate(name, oldValue, options)
+  }
+
   /** Lets go of the shown dialog, and gives focus back. */
   #hide(): void {
     const dialog = this.#shown
@@ -413,7 +432,13 @@ export class StDialog extends StElement {
           if ((now === null || now === document.body) && target.isConnected) target.focus()
         }, 0)
       }
-      document.addEventListener('pointerup', after, { once: true })
+      const done = (): void => {
+        document.removeEventListener('pointerup', done)
+        document.removeEventListener('pointercancel', done)
+        after()
+      }
+      document.addEventListener('pointerup', done)
+      document.addEventListener('pointercancel', done)
       return
     }
     if (lost && target.isConnected) target.focus()

@@ -164,7 +164,7 @@ export function tabbables(root: Element | ShadowRoot, inert = false): HTMLElemen
   return found
 }
 
-/** An unchecked radio whose group has a checked one: Tab stops only on the checked one. */
+/** A radio Tab skips: an unchecked one in a group with a checked one, or not the first of a group with none. */
 function uncheckedInGroup(element: HTMLElement): boolean {
   if (!(element instanceof HTMLInputElement) || element.type !== 'radio' || element.checked)
     return false
@@ -174,10 +174,12 @@ function uncheckedInGroup(element: HTMLElement): boolean {
     !(scope instanceof HTMLFormElement || scope instanceof Document || scope instanceof ShadowRoot)
   )
     return false
-  return [...scope.querySelectorAll<HTMLInputElement>('input[type="radio"]')].some(
-    // A group is one name within one form (or among the radios in no form).
-    radio => radio.name === element.name && radio.form === element.form && radio.checked
+  // A group is one name within one form (or among the radios in no form).
+  // Tab stops on its checked radio, or on its first when none is.
+  const group = [...scope.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter(
+    radio => radio.name === element.name && radio.form === element.form
   )
+  return group.some(radio => radio.checked) || group[0] !== element
 }
 
 /** Whether `node` is in `root`, looking out through shadow roots. */
