@@ -4,7 +4,7 @@ For every coding agent. Instructions only: history is in git.
 
 ## What this is
 
-A Bun workspace that publishes the SRD.town kit as `@srdtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group).
+A Bun workspace that publishes the SRD.town kit as `@srdtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group), plus `srdtown` (`packages/srdtown`), the framework package that re-exports every one of them as a subpath. Its exports are generated: after changing a package's exports, run `bun --filter srdtown exports`.
 
 It also holds the apps built on the kit here: srd.town (`apps/site`, its showcase) and Kith (`apps/kith`, the campaign hub at kith.town, with its own Worker, D1, domain and deploy). Kith's rules are in `apps/kith/AGENTS.md`; it is not published, keeps vitest and its own style, and Biome skips it for now. Packages never import an app.
 
