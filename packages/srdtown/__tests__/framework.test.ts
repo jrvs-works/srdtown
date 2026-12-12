@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'bun:test'
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+const ROOT = join(import.meta.dir, '..')
+const PACKAGES = join(ROOT, '..')
+
+interface Manifest {
+  readonly name: string
+  readonly private?: boolean
+  readonly exports: Record<string, string | { import: { types: string; default: string } }>
+  readonly bin?: Record<string, string>
+}
+
+const read = async (dir: string): Promise<Manifest> =>
+  (await Bun.file(join(dir, 'package.json')).json()) as Manifest
+const srdtown = await read(ROOT)
+const blocks: Manifest[] = []
+for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
+  if (!(entry.isDirectory() && existsSync(join(PACKAGES, entry.name, 'package.json')))) continue
+  const pkg = await read(join(PACKAGES, entry.name))
+  if (!pkg.private && pkg.name.startsWith('@srdtown/')) blocks.push(pkg)
+}
+
+describe('srdtown', () => {
+  test('carries every export of every block', () => {
+    const missing: string[] = []
+    for (const block of blocks) {
+      const area = block.name.slice('@srdtown/'.length)
+      for (const key of Object.keys(block.exports)) {
+        if (key === './package.json') continue
+        const subpath =
+          area === 'core' ? '.' : key === '.' ? `./${area}` : `./${area}/${key.slice(2)}`
+        if (!(subpath in srdtown.exports))
+          missing.push(`${block.name}${key.slice(1)} -> srdtown${subpath.slice(1)}`)
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
+  test('every export points at a built file', () => {
+    const absent: string[] = []
+    for (const [key, target] of Object.entries(srdtown.exports)) {
+      const files =
+        typeof target === 'string' ? [target] : [target.import.types, target.import.default]
+      for (const file of files) if (!existsSync(join(ROOT, file))) absent.push(`${key}: ${file}`)
+    }
+    expect(absent).toEqual([])
+  })
+
+  test('a subpath is the block itself, not a copy', async () => {
+    const [framework, core] = await Promise.all([import('srdtown'), import('@srdtown/core')])
+    expect(framework.defineGame).toBe(core.defineGame)
+    const [worker, auth] = await Promise.all([
+      import('srdtown/worker/auth'),
+      import('@srdtown/worker/auth')
+    ])
+    expect(Object.keys(worker).sort()).toEqual(Object.keys(auth).sort())
+    const [astro, integration] = await Promise.all([
+      import('srdtown/astro'),
+      import('@srdtown/astro')
+    ])
+    expect(astro.default).toBe(integration.default)
+  })
+
+  test('Astro wrappers import the block, never a build beside them', async () => {
+    const relative: string[] = []
+    for (const target of Object.values(srdtown.exports)) {
+      if (typeof target !== 'string' || !target.endsWith('.astro')) continue
+      if (/['"]\.\.?\//.test(await Bun.file(join(ROOT, target)).text())) relative.push(target)
+    }
+    expect(relative).toEqual([])
+  })
+
+  test('runs the blocks’ command-line tools', async () => {
+    const usage = Bun.spawnSync([process.execPath, join(ROOT, 'bin/srdtown.js')])
+    expect(usage.exitCode).toBe(0)
+    expect(usage.stderr.toString()).toContain('srdtown <gates|rules>')
+    const unknown = Bun.spawnSync([process.execPath, join(ROOT, 'bin/srdtown.js'), 'nope'])
+    expect(unknown.exitCode).toBe(1)
+    for (const [bin, args] of [
+      ['srdtown.js', ['rules', '--help']],
+      ['srdtown-rules.js', ['--help']]
+    ] as const) {
+      const run = Bun.spawnSync([process.execPath, join(ROOT, 'bin', bin), ...args])
+      expect(`${run.stdout}${run.stderr}`).toContain('srdtown-rules')
+    }
+  })
+})

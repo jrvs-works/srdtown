@@ -6,3 +6,4 @@ coverage/
 .DS_Store
 .astro/
 apps/site/public/storybook/
+packages/srdtown/files/

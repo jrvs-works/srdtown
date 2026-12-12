@@ -57,6 +57,11 @@
   "peerDependencies": {
     "astro": "^7.4.0"
   },
+  "peerDependenciesMeta": {
+    "astro": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "astro": "^7.4.0"
   }

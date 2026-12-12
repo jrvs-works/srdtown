@@ -1,0 +1,984 @@
+{
+  "name": "srdtown",
+  "description": "SRD.town, the framework for SRD sites in one install: every @srdtown package as a subpath",
+  "version": "1.0.0",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jrvs-works/srdtown.git",
+    "directory": "packages/srdtown"
+  },
+  "homepage": "https://srd.town",
+  "sideEffects": [
+    "./dist/ui/**",
+    "./files/**/*.css"
+  ],
+  "files": [
+    "bin",
+    "dist",
+    "files",
+    "README.md"
+  ],
+  "bin": {
+    "srdtown": "./bin/srdtown.js",
+    "srdtown-gates": "./bin/srdtown-gates.js",
+    "srdtown-rules": "./bin/srdtown-rules.js"
+  },
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./api": {
+      "import": {
+        "types": "./dist/api/index.d.ts",
+        "default": "./dist/api/index.js"
+      }
+    },
+    "./api/node": {
+      "import": {
+        "types": "./dist/api/node/index.d.ts",
+        "default": "./dist/api/node/index.js"
+      }
+    },
+    "./astro": {
+      "import": {
+        "types": "./dist/astro/index.d.ts",
+        "default": "./dist/astro/index.js"
+      }
+    },
+    "./astro/head": {
+      "import": {
+        "types": "./dist/astro/head/index.d.ts",
+        "default": "./dist/astro/head/index.js"
+      }
+    },
+    "./astro/urlset": {
+      "import": {
+        "types": "./dist/astro/urlset/index.d.ts",
+        "default": "./dist/astro/urlset/index.js"
+      }
+    },
+    "./astro/Head.astro": "./files/astro/astro/Head.astro",
+    "./bot": {
+      "import": {
+        "types": "./dist/bot/index.d.ts",
+        "default": "./dist/bot/index.js"
+      }
+    },
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./gates": {
+      "import": {
+        "types": "./dist/gates/index.d.ts",
+        "default": "./dist/gates/index.js"
+      }
+    },
+    "./gates/workers-builds": {
+      "import": {
+        "types": "./dist/gates/workers-builds/index.d.ts",
+        "default": "./dist/gates/workers-builds/index.js"
+      }
+    },
+    "./kith": {
+      "import": {
+        "types": "./dist/kith/index.d.ts",
+        "default": "./dist/kith/index.js"
+      }
+    },
+    "./kith/openapi.json": "./files/kith/openapi.json",
+    "./rules": {
+      "import": {
+        "types": "./dist/rules/index.d.ts",
+        "default": "./dist/rules/index.js"
+      }
+    },
+    "./rules/fidelity": {
+      "import": {
+        "types": "./dist/rules/fidelity/index.d.ts",
+        "default": "./dist/rules/fidelity/index.js"
+      }
+    },
+    "./ui/account-menu": {
+      "import": {
+        "types": "./dist/ui/account-menu/index.d.ts",
+        "default": "./dist/ui/account-menu/index.js"
+      }
+    },
+    "./ui/backup-tools": {
+      "import": {
+        "types": "./dist/ui/backup-tools/index.d.ts",
+        "default": "./dist/ui/backup-tools/index.js"
+      }
+    },
+    "./ui/box": {
+      "import": {
+        "types": "./dist/ui/box/index.d.ts",
+        "default": "./dist/ui/box/index.js"
+      }
+    },
+    "./ui/button": {
+      "import": {
+        "types": "./dist/ui/button/index.d.ts",
+        "default": "./dist/ui/button/index.js"
+      }
+    },
+    "./ui/checkbox": {
+      "import": {
+        "types": "./dist/ui/checkbox/index.d.ts",
+        "default": "./dist/ui/checkbox/index.js"
+      }
+    },
+    "./ui/citation": {
+      "import": {
+        "types": "./dist/ui/citation/index.d.ts",
+        "default": "./dist/ui/citation/index.js"
+      }
+    },
+    "./ui/cluster": {
+      "import": {
+        "types": "./dist/ui/cluster/index.d.ts",
+        "default": "./dist/ui/cluster/index.js"
+      }
+    },
+    "./ui/confirm": {
+      "import": {
+        "types": "./dist/ui/confirm/index.d.ts",
+        "default": "./dist/ui/confirm/index.js"
+      }
+    },
+    "./ui/data-table": {
+      "import": {
+        "types": "./dist/ui/data-table/index.d.ts",
+        "default": "./dist/ui/data-table/index.js"
+      }
+    },
+    "./ui/dialog": {
+      "import": {
+        "types": "./dist/ui/dialog/index.d.ts",
+        "default": "./dist/ui/dialog/index.js"
+      }
+    },
+    "./ui/discord-reply": {
+      "import": {
+        "types": "./dist/ui/discord-reply/index.d.ts",
+        "default": "./dist/ui/discord-reply/index.js"
+      }
+    },
+    "./ui/entity-card": {
+      "import": {
+        "types": "./dist/ui/entity-card/index.d.ts",
+        "default": "./dist/ui/entity-card/index.js"
+      }
+    },
+    "./ui/field": {
+      "import": {
+        "types": "./dist/ui/field/index.d.ts",
+        "default": "./dist/ui/field/index.js"
+      }
+    },
+    "./ui/footer": {
+      "import": {
+        "types": "./dist/ui/footer/index.d.ts",
+        "default": "./dist/ui/footer/index.js"
+      }
+    },
+    "./ui/grid": {
+      "import": {
+        "types": "./dist/ui/grid/index.d.ts",
+        "default": "./dist/ui/grid/index.js"
+      }
+    },
+    "./ui/inbox-item": {
+      "import": {
+        "types": "./dist/ui/inbox-item/index.d.ts",
+        "default": "./dist/ui/inbox-item/index.js"
+      }
+    },
+    "./ui/install-prompt": {
+      "import": {
+        "types": "./dist/ui/install-prompt/index.d.ts",
+        "default": "./dist/ui/install-prompt/index.js"
+      }
+    },
+    "./ui/jrvs-works-stamp": {
+      "import": {
+        "types": "./dist/ui/jrvs-works-stamp/index.d.ts",
+        "default": "./dist/ui/jrvs-works-stamp/index.js"
+      }
+    },
+    "./ui/month": {
+      "import": {
+        "types": "./dist/ui/month/index.d.ts",
+        "default": "./dist/ui/month/index.js"
+      }
+    },
+    "./ui/note": {
+      "import": {
+        "types": "./dist/ui/note/index.d.ts",
+        "default": "./dist/ui/note/index.js"
+      }
+    },
+    "./ui/offline-banner": {
+      "import": {
+        "types": "./dist/ui/offline-banner/index.d.ts",
+        "default": "./dist/ui/offline-banner/index.js"
+      }
+    },
+    "./ui/page": {
+      "import": {
+        "types": "./dist/ui/page/index.d.ts",
+        "default": "./dist/ui/page/index.js"
+      }
+    },
+    "./ui/popover": {
+      "import": {
+        "types": "./dist/ui/popover/index.d.ts",
+        "default": "./dist/ui/popover/index.js"
+      }
+    },
+    "./ui/prose": {
+      "import": {
+        "types": "./dist/ui/prose/index.d.ts",
+        "default": "./dist/ui/prose/index.js"
+      }
+    },
+    "./ui/radio": {
+      "import": {
+        "types": "./dist/ui/radio/index.d.ts",
+        "default": "./dist/ui/radio/index.js"
+      }
+    },
+    "./ui/radio-group": {
+      "import": {
+        "types": "./dist/ui/radio-group/index.d.ts",
+        "default": "./dist/ui/radio-group/index.js"
+      }
+    },
+    "./ui/status": {
+      "import": {
+        "types": "./dist/ui/status/index.d.ts",
+        "default": "./dist/ui/status/index.js"
+      }
+    },
+    "./ui/react/account-menu": {
+      "import": {
+        "types": "./dist/ui/react/account-menu/index.d.ts",
+        "default": "./dist/ui/react/account-menu/index.js"
+      }
+    },
+    "./ui/react/backup-tools": {
+      "import": {
+        "types": "./dist/ui/react/backup-tools/index.d.ts",
+        "default": "./dist/ui/react/backup-tools/index.js"
+      }
+    },
+    "./ui/react/box": {
+      "import": {
+        "types": "./dist/ui/react/box/index.d.ts",
+        "default": "./dist/ui/react/box/index.js"
+      }
+    },
+    "./ui/react/button": {
+      "import": {
+        "types": "./dist/ui/react/button/index.d.ts",
+        "default": "./dist/ui/react/button/index.js"
+      }
+    },
+    "./ui/react/checkbox": {
+      "import": {
+        "types": "./dist/ui/react/checkbox/index.d.ts",
+        "default": "./dist/ui/react/checkbox/index.js"
+      }
+    },
+    "./ui/react/citation": {
+      "import": {
+        "types": "./dist/ui/react/citation/index.d.ts",
+        "default": "./dist/ui/react/citation/index.js"
+      }
+    },
+    "./ui/react/cluster": {
+      "import": {
+        "types": "./dist/ui/react/cluster/index.d.ts",
+        "default": "./dist/ui/react/cluster/index.js"
+      }
+    },
+    "./ui/react/confirm": {
+      "import": {
+        "types": "./dist/ui/react/confirm/index.d.ts",
+        "default": "./dist/ui/react/confirm/index.js"
+      }
+    },
+    "./ui/react/data-table": {
+      "import": {
+        "types": "./dist/ui/react/data-table/index.d.ts",
+        "default": "./dist/ui/react/data-table/index.js"
+      }
+    },
+    "./ui/react/dialog": {
+      "import": {
+        "types": "./dist/ui/react/dialog/index.d.ts",
+        "default": "./dist/ui/react/dialog/index.js"
+      }
+    },
+    "./ui/react/discord-reply": {
+      "import": {
+        "types": "./dist/ui/react/discord-reply/index.d.ts",
+        "default": "./dist/ui/react/discord-reply/index.js"
+      }
+    },
+    "./ui/react/entity-card": {
+      "import": {
+        "types": "./dist/ui/react/entity-card/index.d.ts",
+        "default": "./dist/ui/react/entity-card/index.js"
+      }
+    },
+    "./ui/react/field": {
+      "import": {
+        "types": "./dist/ui/react/field/index.d.ts",
+        "default": "./dist/ui/react/field/index.js"
+      }
+    },
+    "./ui/react/footer": {
+      "import": {
+        "types": "./dist/ui/react/footer/index.d.ts",
+        "default": "./dist/ui/react/footer/index.js"
+      }
+    },
+    "./ui/react/grid": {
+      "import": {
+        "types": "./dist/ui/react/grid/index.d.ts",
+        "default": "./dist/ui/react/grid/index.js"
+      }
+    },
+    "./ui/react/inbox-item": {
+      "import": {
+        "types": "./dist/ui/react/inbox-item/index.d.ts",
+        "default": "./dist/ui/react/inbox-item/index.js"
+      }
+    },
+    "./ui/react/install-prompt": {
+      "import": {
+        "types": "./dist/ui/react/install-prompt/index.d.ts",
+        "default": "./dist/ui/react/install-prompt/index.js"
+      }
+    },
+    "./ui/react/jrvs-works-stamp": {
+      "import": {
+        "types": "./dist/ui/react/jrvs-works-stamp/index.d.ts",
+        "default": "./dist/ui/react/jrvs-works-stamp/index.js"
+      }
+    },
+    "./ui/react/month": {
+      "import": {
+        "types": "./dist/ui/react/month/index.d.ts",
+        "default": "./dist/ui/react/month/index.js"
+      }
+    },
+    "./ui/react/note": {
+      "import": {
+        "types": "./dist/ui/react/note/index.d.ts",
+        "default": "./dist/ui/react/note/index.js"
+      }
+    },
+    "./ui/react/offline-banner": {
+      "import": {
+        "types": "./dist/ui/react/offline-banner/index.d.ts",
+        "default": "./dist/ui/react/offline-banner/index.js"
+      }
+    },
+    "./ui/react/page": {
+      "import": {
+        "types": "./dist/ui/react/page/index.d.ts",
+        "default": "./dist/ui/react/page/index.js"
+      }
+    },
+    "./ui/react/popover": {
+      "import": {
+        "types": "./dist/ui/react/popover/index.d.ts",
+        "default": "./dist/ui/react/popover/index.js"
+      }
+    },
+    "./ui/react/prose": {
+      "import": {
+        "types": "./dist/ui/react/prose/index.d.ts",
+        "default": "./dist/ui/react/prose/index.js"
+      }
+    },
+    "./ui/react/radio": {
+      "import": {
+        "types": "./dist/ui/react/radio/index.d.ts",
+        "default": "./dist/ui/react/radio/index.js"
+      }
+    },
+    "./ui/react/radio-group": {
+      "import": {
+        "types": "./dist/ui/react/radio-group/index.d.ts",
+        "default": "./dist/ui/react/radio-group/index.js"
+      }
+    },
+    "./ui/react/search": {
+      "import": {
+        "types": "./dist/ui/react/search/index.d.ts",
+        "default": "./dist/ui/react/search/index.js"
+      }
+    },
+    "./ui/react/segmented": {
+      "import": {
+        "types": "./dist/ui/react/segmented/index.d.ts",
+        "default": "./dist/ui/react/segmented/index.js"
+      }
+    },
+    "./ui/react/stack": {
+      "import": {
+        "types": "./dist/ui/react/stack/index.d.ts",
+        "default": "./dist/ui/react/stack/index.js"
+      }
+    },
+    "./ui/react/stat-block": {
+      "import": {
+        "types": "./dist/ui/react/stat-block/index.d.ts",
+        "default": "./dist/ui/react/stat-block/index.js"
+      }
+    },
+    "./ui/react/state": {
+      "import": {
+        "types": "./dist/ui/react/state/index.d.ts",
+        "default": "./dist/ui/react/state/index.js"
+      }
+    },
+    "./ui/react/status": {
+      "import": {
+        "types": "./dist/ui/react/status/index.d.ts",
+        "default": "./dist/ui/react/status/index.js"
+      }
+    },
+    "./ui/react/switch": {
+      "import": {
+        "types": "./dist/ui/react/switch/index.d.ts",
+        "default": "./dist/ui/react/switch/index.js"
+      }
+    },
+    "./ui/react/tab": {
+      "import": {
+        "types": "./dist/ui/react/tab/index.d.ts",
+        "default": "./dist/ui/react/tab/index.js"
+      }
+    },
+    "./ui/react/tab-list": {
+      "import": {
+        "types": "./dist/ui/react/tab-list/index.d.ts",
+        "default": "./dist/ui/react/tab-list/index.js"
+      }
+    },
+    "./ui/react/tab-panel": {
+      "import": {
+        "types": "./dist/ui/react/tab-panel/index.d.ts",
+        "default": "./dist/ui/react/tab-panel/index.js"
+      }
+    },
+    "./ui/react/tabs": {
+      "import": {
+        "types": "./dist/ui/react/tabs/index.d.ts",
+        "default": "./dist/ui/react/tabs/index.js"
+      }
+    },
+    "./ui/react/theme-toggle": {
+      "import": {
+        "types": "./dist/ui/react/theme-toggle/index.d.ts",
+        "default": "./dist/ui/react/theme-toggle/index.js"
+      }
+    },
+    "./ui/react/toaster": {
+      "import": {
+        "types": "./dist/ui/react/toaster/index.d.ts",
+        "default": "./dist/ui/react/toaster/index.js"
+      }
+    },
+    "./ui/react/tooltip": {
+      "import": {
+        "types": "./dist/ui/react/tooltip/index.d.ts",
+        "default": "./dist/ui/react/tooltip/index.js"
+      }
+    },
+    "./ui/search": {
+      "import": {
+        "types": "./dist/ui/search/index.d.ts",
+        "default": "./dist/ui/search/index.js"
+      }
+    },
+    "./ui/segmented": {
+      "import": {
+        "types": "./dist/ui/segmented/index.d.ts",
+        "default": "./dist/ui/segmented/index.js"
+      }
+    },
+    "./ui/ssr": {
+      "import": {
+        "types": "./dist/ui/ssr/index.d.ts",
+        "default": "./dist/ui/ssr/index.js"
+      }
+    },
+    "./ui/stack": {
+      "import": {
+        "types": "./dist/ui/stack/index.d.ts",
+        "default": "./dist/ui/stack/index.js"
+      }
+    },
+    "./ui/stat-block": {
+      "import": {
+        "types": "./dist/ui/stat-block/index.d.ts",
+        "default": "./dist/ui/stat-block/index.js"
+      }
+    },
+    "./ui/state": {
+      "import": {
+        "types": "./dist/ui/state/index.d.ts",
+        "default": "./dist/ui/state/index.js"
+      }
+    },
+    "./ui/svelte": {
+      "import": {
+        "types": "./dist/ui/svelte/index.d.ts",
+        "default": "./dist/ui/svelte/index.js"
+      }
+    },
+    "./ui/switch": {
+      "import": {
+        "types": "./dist/ui/switch/index.d.ts",
+        "default": "./dist/ui/switch/index.js"
+      }
+    },
+    "./ui/tab": {
+      "import": {
+        "types": "./dist/ui/tab/index.d.ts",
+        "default": "./dist/ui/tab/index.js"
+      }
+    },
+    "./ui/tab-list": {
+      "import": {
+        "types": "./dist/ui/tab-list/index.d.ts",
+        "default": "./dist/ui/tab-list/index.js"
+      }
+    },
+    "./ui/tab-panel": {
+      "import": {
+        "types": "./dist/ui/tab-panel/index.d.ts",
+        "default": "./dist/ui/tab-panel/index.js"
+      }
+    },
+    "./ui/tabs": {
+      "import": {
+        "types": "./dist/ui/tabs/index.d.ts",
+        "default": "./dist/ui/tabs/index.js"
+      }
+    },
+    "./ui/theme-toggle": {
+      "import": {
+        "types": "./dist/ui/theme-toggle/index.d.ts",
+        "default": "./dist/ui/theme-toggle/index.js"
+      }
+    },
+    "./ui/toaster": {
+      "import": {
+        "types": "./dist/ui/toaster/index.d.ts",
+        "default": "./dist/ui/toaster/index.js"
+      }
+    },
+    "./ui/tooltip": {
+      "import": {
+        "types": "./dist/ui/tooltip/index.d.ts",
+        "default": "./dist/ui/tooltip/index.js"
+      }
+    },
+    "./ui/vue/account-menu": {
+      "import": {
+        "types": "./dist/ui/vue/account-menu/index.d.ts",
+        "default": "./dist/ui/vue/account-menu/index.js"
+      }
+    },
+    "./ui/vue/backup-tools": {
+      "import": {
+        "types": "./dist/ui/vue/backup-tools/index.d.ts",
+        "default": "./dist/ui/vue/backup-tools/index.js"
+      }
+    },
+    "./ui/vue/box": {
+      "import": {
+        "types": "./dist/ui/vue/box/index.d.ts",
+        "default": "./dist/ui/vue/box/index.js"
+      }
+    },
+    "./ui/vue/button": {
+      "import": {
+        "types": "./dist/ui/vue/button/index.d.ts",
+        "default": "./dist/ui/vue/button/index.js"
+      }
+    },
+    "./ui/vue/checkbox": {
+      "import": {
+        "types": "./dist/ui/vue/checkbox/index.d.ts",
+        "default": "./dist/ui/vue/checkbox/index.js"
+      }
+    },
+    "./ui/vue/citation": {
+      "import": {
+        "types": "./dist/ui/vue/citation/index.d.ts",
+        "default": "./dist/ui/vue/citation/index.js"
+      }
+    },
+    "./ui/vue/cluster": {
+      "import": {
+        "types": "./dist/ui/vue/cluster/index.d.ts",
+        "default": "./dist/ui/vue/cluster/index.js"
+      }
+    },
+    "./ui/vue/confirm": {
+      "import": {
+        "types": "./dist/ui/vue/confirm/index.d.ts",
+        "default": "./dist/ui/vue/confirm/index.js"
+      }
+    },
+    "./ui/vue/data-table": {
+      "import": {
+        "types": "./dist/ui/vue/data-table/index.d.ts",
+        "default": "./dist/ui/vue/data-table/index.js"
+      }
+    },
+    "./ui/vue/dialog": {
+      "import": {
+        "types": "./dist/ui/vue/dialog/index.d.ts",
+        "default": "./dist/ui/vue/dialog/index.js"
+      }
+    },
+    "./ui/vue/discord-reply": {
+      "import": {
+        "types": "./dist/ui/vue/discord-reply/index.d.ts",
+        "default": "./dist/ui/vue/discord-reply/index.js"
+      }
+    },
+    "./ui/vue/entity-card": {
+      "import": {
+        "types": "./dist/ui/vue/entity-card/index.d.ts",
+        "default": "./dist/ui/vue/entity-card/index.js"
+      }
+    },
+    "./ui/vue/field": {
+      "import": {
+        "types": "./dist/ui/vue/field/index.d.ts",
+        "default": "./dist/ui/vue/field/index.js"
+      }
+    },
+    "./ui/vue/footer": {
+      "import": {
+        "types": "./dist/ui/vue/footer/index.d.ts",
+        "default": "./dist/ui/vue/footer/index.js"
+      }
+    },
+    "./ui/vue/grid": {
+      "import": {
+        "types": "./dist/ui/vue/grid/index.d.ts",
+        "default": "./dist/ui/vue/grid/index.js"
+      }
+    },
+    "./ui/vue/inbox-item": {
+      "import": {
+        "types": "./dist/ui/vue/inbox-item/index.d.ts",
+        "default": "./dist/ui/vue/inbox-item/index.js"
+      }
+    },
+    "./ui/vue/install-prompt": {
+      "import": {
+        "types": "./dist/ui/vue/install-prompt/index.d.ts",
+        "default": "./dist/ui/vue/install-prompt/index.js"
+      }
+    },
+    "./ui/vue/jrvs-works-stamp": {
+      "import": {
+        "types": "./dist/ui/vue/jrvs-works-stamp/index.d.ts",
+        "default": "./dist/ui/vue/jrvs-works-stamp/index.js"
+      }
+    },
+    "./ui/vue/month": {
+      "import": {
+        "types": "./dist/ui/vue/month/index.d.ts",
+        "default": "./dist/ui/vue/month/index.js"
+      }
+    },
+    "./ui/vue/note": {
+      "import": {
+        "types": "./dist/ui/vue/note/index.d.ts",
+        "default": "./dist/ui/vue/note/index.js"
+      }
+    },
+    "./ui/vue/offline-banner": {
+      "import": {
+        "types": "./dist/ui/vue/offline-banner/index.d.ts",
+        "default": "./dist/ui/vue/offline-banner/index.js"
+      }
+    },
+    "./ui/vue/page": {
+      "import": {
+        "types": "./dist/ui/vue/page/index.d.ts",
+        "default": "./dist/ui/vue/page/index.js"
+      }
+    },
+    "./ui/vue/popover": {
+      "import": {
+        "types": "./dist/ui/vue/popover/index.d.ts",
+        "default": "./dist/ui/vue/popover/index.js"
+      }
+    },
+    "./ui/vue/prose": {
+      "import": {
+        "types": "./dist/ui/vue/prose/index.d.ts",
+        "default": "./dist/ui/vue/prose/index.js"
+      }
+    },
+    "./ui/vue/radio": {
+      "import": {
+        "types": "./dist/ui/vue/radio/index.d.ts",
+        "default": "./dist/ui/vue/radio/index.js"
+      }
+    },
+    "./ui/vue/radio-group": {
+      "import": {
+        "types": "./dist/ui/vue/radio-group/index.d.ts",
+        "default": "./dist/ui/vue/radio-group/index.js"
+      }
+    },
+    "./ui/vue/search": {
+      "import": {
+        "types": "./dist/ui/vue/search/index.d.ts",
+        "default": "./dist/ui/vue/search/index.js"
+      }
+    },
+    "./ui/vue/segmented": {
+      "import": {
+        "types": "./dist/ui/vue/segmented/index.d.ts",
+        "default": "./dist/ui/vue/segmented/index.js"
+      }
+    },
+    "./ui/vue/stack": {
+      "import": {
+        "types": "./dist/ui/vue/stack/index.d.ts",
+        "default": "./dist/ui/vue/stack/index.js"
+      }
+    },
+    "./ui/vue/stat-block": {
+      "import": {
+        "types": "./dist/ui/vue/stat-block/index.d.ts",
+        "default": "./dist/ui/vue/stat-block/index.js"
+      }
+    },
+    "./ui/vue/state": {
+      "import": {
+        "types": "./dist/ui/vue/state/index.d.ts",
+        "default": "./dist/ui/vue/state/index.js"
+      }
+    },
+    "./ui/vue/status": {
+      "import": {
+        "types": "./dist/ui/vue/status/index.d.ts",
+        "default": "./dist/ui/vue/status/index.js"
+      }
+    },
+    "./ui/vue/switch": {
+      "import": {
+        "types": "./dist/ui/vue/switch/index.d.ts",
+        "default": "./dist/ui/vue/switch/index.js"
+      }
+    },
+    "./ui/vue/tab": {
+      "import": {
+        "types": "./dist/ui/vue/tab/index.d.ts",
+        "default": "./dist/ui/vue/tab/index.js"
+      }
+    },
+    "./ui/vue/tab-list": {
+      "import": {
+        "types": "./dist/ui/vue/tab-list/index.d.ts",
+        "default": "./dist/ui/vue/tab-list/index.js"
+      }
+    },
+    "./ui/vue/tab-panel": {
+      "import": {
+        "types": "./dist/ui/vue/tab-panel/index.d.ts",
+        "default": "./dist/ui/vue/tab-panel/index.js"
+      }
+    },
+    "./ui/vue/tabs": {
+      "import": {
+        "types": "./dist/ui/vue/tabs/index.d.ts",
+        "default": "./dist/ui/vue/tabs/index.js"
+      }
+    },
+    "./ui/vue/theme-toggle": {
+      "import": {
+        "types": "./dist/ui/vue/theme-toggle/index.d.ts",
+        "default": "./dist/ui/vue/theme-toggle/index.js"
+      }
+    },
+    "./ui/vue/toaster": {
+      "import": {
+        "types": "./dist/ui/vue/toaster/index.d.ts",
+        "default": "./dist/ui/vue/toaster/index.js"
+      }
+    },
+    "./ui/vue/tooltip": {
+      "import": {
+        "types": "./dist/ui/vue/tooltip/index.d.ts",
+        "default": "./dist/ui/vue/tooltip/index.js"
+      }
+    },
+    "./ui/astro/box": "./files/ui/astro/Box.astro",
+    "./ui/astro/data-table": "./files/ui/astro/DataTable.astro",
+    "./ui/astro/inbox-item": "./files/ui/astro/InboxItem.astro",
+    "./ui/astro/month": "./files/ui/astro/Month.astro",
+    "./ui/astro/stack": "./files/ui/astro/Stack.astro",
+    "./ui/astro/cluster": "./files/ui/astro/Cluster.astro",
+    "./ui/astro/grid": "./files/ui/astro/Grid.astro",
+    "./ui/astro/page": "./files/ui/astro/Page.astro",
+    "./ui/astro/button": "./files/ui/astro/Button.astro",
+    "./ui/astro/field": "./files/ui/astro/Field.astro",
+    "./ui/astro/status": "./files/ui/astro/Status.astro",
+    "./ui/astro/switch": "./files/ui/astro/Switch.astro",
+    "./ui/astro/tabs": "./files/ui/astro/Tabs.astro",
+    "./ui/astro/tab-panel": "./files/ui/astro/TabPanel.astro",
+    "./ui/astro/tab-list": "./files/ui/astro/TabList.astro",
+    "./ui/astro/segmented": "./files/ui/astro/Segmented.astro",
+    "./ui/astro/tooltip": "./files/ui/astro/Tooltip.astro",
+    "./ui/astro/dialog": "./files/ui/astro/Dialog.astro",
+    "./ui/astro/confirm": "./files/ui/astro/Confirm.astro",
+    "./ui/astro/popover": "./files/ui/astro/Popover.astro",
+    "./ui/astro/toaster": "./files/ui/astro/Toaster.astro",
+    "./ui/astro/state": "./files/ui/astro/State.astro",
+    "./ui/astro/entity-card": "./files/ui/astro/EntityCard.astro",
+    "./ui/astro/stat-block": "./files/ui/astro/StatBlock.astro",
+    "./ui/astro/citation": "./files/ui/astro/Citation.astro",
+    "./ui/astro/search": "./files/ui/astro/Search.astro",
+    "./ui/astro/prose": "./files/ui/astro/Prose.astro",
+    "./ui/astro/note": "./files/ui/astro/Note.astro",
+    "./ui/astro/account-menu": "./files/ui/astro/AccountMenu.astro",
+    "./ui/astro/install-prompt": "./files/ui/astro/InstallPrompt.astro",
+    "./ui/astro/offline-banner": "./files/ui/astro/OfflineBanner.astro",
+    "./ui/astro/footer": "./files/ui/astro/Footer.astro",
+    "./ui/astro/jrvs-works-stamp": "./files/ui/astro/JrvsWorksStamp.astro",
+    "./ui/astro/tab": "./files/ui/astro/Tab.astro",
+    "./ui/astro/theme-toggle": "./files/ui/astro/ThemeToggle.astro",
+    "./ui/astro/discord-reply": "./files/ui/astro/DiscordReply.astro",
+    "./ui/astro/backup-tools": "./files/ui/astro/BackupTools.astro",
+    "./ui/astro/checkbox": "./files/ui/astro/Checkbox.astro",
+    "./ui/astro/radio": "./files/ui/astro/Radio.astro",
+    "./ui/astro/radio-group": "./files/ui/astro/RadioGroup.astro",
+    "./ui/data-table.css": "./files/ui/css/data-table.css",
+    "./ui/themes/sage.css": "./files/ui/themes/sage.css",
+    "./ui/prose.css": "./files/ui/css/prose.css",
+    "./ui/button.css": "./files/ui/css/button.css",
+    "./ui/field.css": "./files/ui/css/field.css",
+    "./ui/choice.css": "./files/ui/css/choice.css",
+    "./worker": {
+      "import": {
+        "types": "./dist/worker/index.d.ts",
+        "default": "./dist/worker/index.js"
+      }
+    },
+    "./worker/auth": {
+      "import": {
+        "types": "./dist/worker/auth/index.d.ts",
+        "default": "./dist/worker/auth/index.js"
+      }
+    },
+    "./worker/backup": {
+      "import": {
+        "types": "./dist/worker/backup/index.d.ts",
+        "default": "./dist/worker/backup/index.js"
+      }
+    },
+    "./worker/rooms": {
+      "import": {
+        "types": "./dist/worker/rooms/index.d.ts",
+        "default": "./dist/worker/rooms/index.js"
+      }
+    },
+    "./worker/d1": {
+      "import": {
+        "types": "./dist/worker/d1/index.d.ts",
+        "default": "./dist/worker/d1/index.js"
+      }
+    },
+    "./worker/d1/testing": {
+      "import": {
+        "types": "./dist/worker/d1/testing/index.d.ts",
+        "default": "./dist/worker/d1/testing/index.js"
+      }
+    },
+    "./worker/errors": {
+      "import": {
+        "types": "./dist/worker/errors/index.d.ts",
+        "default": "./dist/worker/errors/index.js"
+      }
+    },
+    "./worker/errors/browser": {
+      "import": {
+        "types": "./dist/worker/errors/browser/index.d.ts",
+        "default": "./dist/worker/errors/browser/index.js"
+      }
+    },
+    "./worker/errors/check": {
+      "import": {
+        "types": "./dist/worker/errors/check/index.d.ts",
+        "default": "./dist/worker/errors/check/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "exports": "bun scripts/build.ts --exports",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@srdtown/api": "workspace:*",
+    "@srdtown/astro": "workspace:*",
+    "@srdtown/bot": "workspace:*",
+    "@srdtown/core": "workspace:*",
+    "@srdtown/gates": "workspace:*",
+    "@srdtown/kith": "workspace:*",
+    "@srdtown/rules": "workspace:*",
+    "@srdtown/ui": "workspace:*",
+    "@srdtown/worker": "workspace:*"
+  },
+  "peerDependencies": {
+    "@lit-labs/ssr": ">=3",
+    "astro": "^7.4.0 >=5",
+    "react": ">=18",
+    "svelte": ">=5",
+    "vue": ">=3.3"
+  },
+  "peerDependenciesMeta": {
+    "@lit-labs/ssr": {
+      "optional": true
+    },
+    "astro": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  }
+}

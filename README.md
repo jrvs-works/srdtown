@@ -8,6 +8,7 @@ SRD.town holds code only: never game text, art or rules. Each site brings its ow
 
 | Package | What it is | Status |
 | --- | --- | --- |
+| [`srdtown`](packages/srdtown) | The whole framework in one install: every package below as a subpath (`srdtown/ui/button`), plus the `srdtown` command | new |
 | [`@srdtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry, dataset checks, editions and errata | 0.1 |
 | [`@srdtown/bot`](packages/bot) | Discord bot plumbing on `@randsum/discord`: component ids, the /bot page's command list and sample replies, dice, term lookup | new |
 | [`@srdtown/rules`](packages/rules) | The private rules text: extract it, find a rule with its page, and check a site's data against it | new |
@@ -20,7 +21,7 @@ SRD.town holds code only: never game text, art or rules. Each site brings its ow
 
 `@srdtown/kith` grows in Stage 2 into the whole Kith table integration (the gateway and managed tables).
 
-Every package shares one version, so a site never mixes them.
+Every package shares one version, so a site never mixes them. A site that uses most of the kit installs `srdtown`; one that needs a single piece (Vellum takes only the UI) installs that package.
 
 ## The agent plugin
 

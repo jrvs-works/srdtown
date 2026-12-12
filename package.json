@@ -25,9 +25,9 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
-    "build": "bun run --filter '@srdtown/*' build",
-    "test": "bun run --filter '@srdtown/*' test",
-    "typecheck": "bun run --filter '@srdtown/*' typecheck && bun run --filter srd.town typecheck && tsc --noEmit -p scripts",
+    "build": "bun run --filter '@srdtown/*' build && bun run --filter srdtown build",
+    "test": "bun run --filter '@srdtown/*' --filter srdtown test",
+    "typecheck": "bun run --filter '@srdtown/*' --filter srdtown typecheck && bun run --filter srd.town typecheck && tsc --noEmit -p scripts",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome ci . && bun run build && bun run typecheck && bun run test && bun run test:plugin && bun run site:build",

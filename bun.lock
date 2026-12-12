@@ -93,14 +93,14 @@
     },
     "packages/api": {
       "name": "@srdtown/api",
-      "version": "0.28.0",
+      "version": "1.0.0",
       "dependencies": {
         "@srdtown/core": "workspace:^",
       },
     },
     "packages/astro": {
       "name": "@srdtown/astro",
-      "version": "0.28.0",
+      "version": "1.0.0",
       "dependencies": {
         "@astrojs/sitemap": "^3.7.4",
         "@srdtown/api": "workspace:^",
@@ -115,7 +115,7 @@
     },
     "packages/bot": {
       "name": "@srdtown/bot",
-      "version": "0.28.0",
+      "version": "1.0.0",
       "dependencies": {
         "@randsum/discord": "0.2.0",
         "@randsum/roller": "~5.1.0",
@@ -126,29 +126,63 @@
     },
     "packages/core": {
       "name": "@srdtown/core",
-      "version": "0.28.0",
+      "version": "1.0.0",
     },
     "packages/gates": {
       "name": "@srdtown/gates",
-      "version": "0.28.0",
+      "version": "1.0.0",
       "bin": {
         "srdtown-gates": "./dist/bin.js",
       },
     },
     "packages/kith": {
       "name": "@srdtown/kith",
-      "version": "0.27.0",
+      "version": "1.0.0",
     },
     "packages/rules": {
       "name": "@srdtown/rules",
-      "version": "0.28.0",
+      "version": "1.0.0",
       "bin": {
         "srdtown-rules": "./dist/bin.js",
       },
     },
+    "packages/srdtown": {
+      "name": "srdtown",
+      "version": "1.0.0",
+      "bin": {
+        "srdtown": "./bin/srdtown.js",
+        "srdtown-gates": "./bin/srdtown-gates.js",
+        "srdtown-rules": "./bin/srdtown-rules.js",
+      },
+      "dependencies": {
+        "@srdtown/api": "workspace:*",
+        "@srdtown/astro": "workspace:*",
+        "@srdtown/bot": "workspace:*",
+        "@srdtown/core": "workspace:*",
+        "@srdtown/gates": "workspace:*",
+        "@srdtown/kith": "workspace:*",
+        "@srdtown/rules": "workspace:*",
+        "@srdtown/ui": "workspace:*",
+        "@srdtown/worker": "workspace:*",
+      },
+      "peerDependencies": {
+        "@lit-labs/ssr": ">=3",
+        "astro": "^7.4.0 >=5",
+        "react": ">=18",
+        "svelte": ">=5",
+        "vue": ">=3.3",
+      },
+      "optionalPeers": [
+        "@lit-labs/ssr",
+        "astro",
+        "react",
+        "svelte",
+        "vue",
+      ],
+    },
     "packages/ui": {
       "name": "@srdtown/ui",
-      "version": "0.28.0",
+      "version": "1.0.0",
       "dependencies": {
         "@srdtown/core": "workspace:*",
         "lit": "^3.3.3",
@@ -181,7 +215,7 @@
     },
     "packages/worker": {
       "name": "@srdtown/worker",
-      "version": "0.28.0",
+      "version": "1.0.0",
       "dependencies": {
         "arctic": "3.7.0",
       },
@@ -1510,6 +1544,8 @@
     "srd.town": ["srd.town@workspace:apps/site"],
 
     "srd.town-storybook": ["srd.town-storybook@workspace:apps/storybook"],
+
+    "srdtown": ["srdtown@workspace:packages/srdtown"],
 
     "stackback": ["stackback@0.0.2", "", {}, "sha512-1XMJE5fQo1jGH6Y/7ebnwPOBEkIEnT4QF32d5R1+VXdXveM0IBMJt8zfaxX1P3QhVwrYe+576+jkANtSS2mBbw=="],
 
