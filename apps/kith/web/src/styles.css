@@ -602,5 +602,10 @@ st-footer.site-footer::part(stamps) { margin-left: auto; }
 st-footer.site-footer :is(a) { font-size: 13px; color: var(--muted); }
 /* In the slideshow's bottom bar the stamp sits on the way-in row, shorter than its button. */
 st-srdtown-stamp.show-made, st-jrvs-works-stamp.show-made { height: 24px; margin-right: 8px; color: var(--text); }
+st-srdtown-stamp.show-made-narrow { display: none; }
+@media (max-width: 640px) {
+  st-srdtown-stamp.show-made-wide { display: none; }
+  st-srdtown-stamp.show-made-narrow { display: inline-block; }
+}
 /* The one-screen slideshow carries the stamp in its own bottom bar instead. */
 html.no-scroll st-footer.site-footer, body:has(.show) st-footer.site-footer { display: none; }

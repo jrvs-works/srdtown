@@ -2,13 +2,14 @@
 // every site built on the kit carries in its footer (st-footer draws it between
 // Rolls by RANDSUM and JRVS.works), linking to srd.town. One colour,
 // currentColor, so it takes the footer's ink; it is 2em tall unless the page
-// sets a height.
-import { css, html, nothing } from 'lit'
+// sets a height. `mark-only` drops the name, for a row too narrow for it.
+import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
 import { relFor } from './internal/rel'
 import {
   SRDTOWN_STAMP_MARK,
+  SRDTOWN_STAMP_MARK_VIEWBOX,
   SRDTOWN_STAMP_NAME,
   SRDTOWN_STAMP_VIEWBOX
 } from './internal/srdtown-stamp-art'
@@ -48,16 +49,20 @@ export class StSrdTownStamp extends StElement {
 
   static override properties: PropertyDeclarations = {
     href: { type: String },
-    target: { type: String }
+    target: { type: String },
+    markOnly: { type: Boolean, attribute: 'mark-only', reflect: true }
   }
 
   declare href: string
   /** Where the link opens, such as `_blank` on a screen a click must not leave. */
   declare target: string | undefined
+  /** Shows only the book-town mark, without "SRD.town". */
+  declare markOnly: boolean
 
   constructor() {
     super()
     this.href = SRDTOWN_HREF
+    this.markOnly = false
   }
 
   protected override render(): TemplateResult {
@@ -69,13 +74,13 @@ export class StSrdTownStamp extends StElement {
       aria-label=${SRDTOWN_LABEL}
       ><svg
         part="stamp"
-        viewBox=${SRDTOWN_STAMP_VIEWBOX}
+        viewBox=${this.markOnly ? SRDTOWN_STAMP_MARK_VIEWBOX : SRDTOWN_STAMP_VIEWBOX}
         fill="currentColor"
         fill-rule="evenodd"
         aria-hidden="true"
         focusable="false"
       >
-        <path d=${SRDTOWN_STAMP_MARK}></path><path d=${SRDTOWN_STAMP_NAME}></path></svg
+        <path d=${SRDTOWN_STAMP_MARK}></path>${this.markOnly ? nothing : svg`<path d=${SRDTOWN_STAMP_NAME}></path>`}</svg
     ></a>`
   }
 }

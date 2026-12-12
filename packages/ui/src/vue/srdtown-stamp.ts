@@ -6,10 +6,11 @@ import '../srdtown-stamp'
 export type SrdTownStampProps = {
   readonly href?: string
   readonly target?: string
+  readonly markOnly?: boolean
 }
 
 export const SrdTownStamp: VueWrapper<SrdTownStampProps> = wrapVue<SrdTownStampProps>(
   'StSrdTownStamp',
   'st-srdtown-stamp',
-  ['href', 'target']
+  ['href', 'target', 'markOnly']
 )

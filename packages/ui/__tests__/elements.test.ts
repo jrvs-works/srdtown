@@ -2091,6 +2091,13 @@ describe('account, app and footer', () => {
     expect(shadow(stamp).querySelectorAll('path').length).toBe(2)
   })
 
+  test('st-srdtown-stamp mark-only drops the name', async () => {
+    const stamp = await mount('<st-srdtown-stamp mark-only></st-srdtown-stamp>')
+    expect(shadow(stamp).querySelectorAll('path').length).toBe(1)
+    expect(shadow(stamp).querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 64 64')
+    expect(shadow(stamp).querySelector('a')?.getAttribute('aria-label')).toBe('SRD.town')
+  })
+
   test('st-account-menu offers sign-in when signed out, and a menu when signed in', async () => {
     const out = await mount('<st-account-menu sign-in-href="/auth/discord"></st-account-menu>')
     expect(shadow(out).querySelector('a')?.getAttribute('href')).toBe('/auth/discord')

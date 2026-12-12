@@ -278,7 +278,9 @@ function Footer({ children, action, hint = true, marks }: { children?: ReactNode
         {marks}
         <div className="row" style={{ gap: 12 }}>
           {/* The SRD.town and JRVS.works stamps, on the way-in row so the bar grows no taller. */}
-          <SrdTownStamp className="show-made" />
+          {/* On a phone the row has room for the SRD.town mark only (styles.css). */}
+          <SrdTownStamp className="show-made show-made-wide" />
+          <SrdTownStamp className="show-made show-made-narrow" markOnly />
           <JrvsWorksStamp className="show-made" />
           {hint ? <span className="muted show-hint">Playing in one of these?</span> : null}
           {action ?? (

@@ -50,6 +50,9 @@ or the kit's from `@srdtown/ui/button.css` (by `variant` and `size`, every
 selector in `:where()`), so a site keeps its current button styles by keeping
 its classes. `st-srdtown-stamp` and `st-jrvs-works-stamp` take `target` (and
 `st-footer` passes its `stamp-target` on), for a screen a click must not leave.
+`st-footer`'s `stamp` (`framed` or `open`) is the JRVS.works stamp's finish only;
+the SRD.town stamp is always framed, takes `mark-only` for a narrow row, and is
+the footer's `srdtown-stamp` part.
 
 `st-field`, `st-checkbox` and `st-radio` take `native` the same way: the
 site's own label and `<input>` (or `<textarea>`, `<select>`) go in the slot and

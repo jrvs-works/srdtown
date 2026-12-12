@@ -148,6 +148,7 @@ export class StFooter extends StElement {
       <div class="note" part="note" ?hidden=${!this.hasNote}><slot name="note"></slot></div>
       <div class="stamps" part="stamps">
         <slot name="stamps"></slot><st-srdtown-stamp
+          part="srdtown-stamp"
           target=${this.stampTarget ?? nothing}
         ></st-srdtown-stamp><st-jrvs-works-stamp
           variant=${this.stamp}
