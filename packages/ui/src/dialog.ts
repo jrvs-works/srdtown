@@ -201,12 +201,11 @@ export class StDialog extends StElement {
   close(reason: DialogCloseReason = 'action'): void {
     if (!this.open) return
     if (!this.native) this.open = false
+    // `native`: one question at a time; a second press waits for the answer.
+    if (this.native && this.#closing) return
     // While the site decides, focus it moves is not pulled back in.
     this.#closing = true
     emit(this, 'st-close', { reason })
-    // The site kept it open (or will answer later): a close that comes after
-    // this is not its answer to this event.
-    if (this.open) this.#closing = false
   }
 
   /**
