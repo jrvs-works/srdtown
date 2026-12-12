@@ -27,7 +27,7 @@ export function LinkRow({
 }: {
   link: TableData["links"][number];
   canEdit: boolean;
-  /** False for a link written in kith-cms: it is removed there. */
+  /** False for a link kept in the words table: it can't be removed on the site yet. */
   removable?: boolean;
   kind: string;
   id: string;

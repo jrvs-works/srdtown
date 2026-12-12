@@ -5,7 +5,7 @@ import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import { forgetOrganisers } from "../src/http/hub.ts";
-import { resetCmsCache } from "../src/cms/client.ts";
+import { setWords } from "./words-fixture.ts";
 import { mediaKeyOf } from "../src/hub/game-app.ts";
 import { describe as describeGame } from "../src/hub/social-card.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
@@ -21,35 +21,18 @@ const realFetch = globalThis.fetch;
 const ORGANISER_ROLE = "role-organiser";
 let roles: Record<string, string[]> = {};
 
-/** kith-cms with the one game entry these tests need (src/cms/client.ts). */
-let mediaAsked: string[] = [];
-const fakeCms = {
-  fetch: async (input: RequestInfo | URL) => {
-    const url = new URL(String(input instanceof Request ? input.url : input));
-    if (url.pathname.startsWith("/_emdash/api/media/file/")) {
-      mediaAsked.push(url.pathname);
-      return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } });
-    }
-    const collection = url.pathname.split("/").pop()!;
-    const items =
-      collection === "games"
-        ? [
-            // The logo (cover) is not the icon; the hero is.
-            { id: "e0", status: "published", slug: "umbra", data: { title: "The Age of Umbra", tagline: "Shadows fall.", hero: { id: "h", src: "/_emdash/api/media/file/01AB.01CD.png" }, cover: { id: "m", src: "/_emdash/api/media/file/01AB.LOGO.png" } } },
-            { id: "e1", status: "published", slug: "arcs", data: { title: "Arcs", hero: { id: "h2", src: "/_emdash/api/media/file/01AB.ARCS.png" }, cover: { id: "m2", src: "/_emdash/api/media/file/01AB.BOX.png" } } },
-          ]
-        : [];
-    return Response.json({ success: true, data: { items } });
-  },
-} as unknown as Fetcher;
+/** The game words these tests need (src/cms/client.ts). */
+const GAMES = [
+  // The logo (cover) is not the icon; the hero is.
+  { id: "e0", slug: "umbra", data: { title: "The Age of Umbra", tagline: "Shadows fall.", hero: { id: "h", src: "/_emdash/api/media/file/01AB.01CD.png" }, cover: { id: "m", src: "/_emdash/api/media/file/01AB.LOGO.png" } } },
+  { id: "e1", slug: "arcs", data: { title: "Arcs", hero: { id: "h2", src: "/_emdash/api/media/file/01AB.ARCS.png" }, cover: { id: "m2", src: "/_emdash/api/media/file/01AB.BOX.png" } } },
+];
 
 /** Without Cloudflare Images unless a test hands it one, as in local dev. */
 function appEnv(extra: Record<string, unknown> = {}) {
   const { IMAGES: _images, ...rest } = env as typeof env & { IMAGES?: unknown };
   return {
     ...rest,
-    CMS: fakeCms,
-    CMS_TOKEN: "ec_pat_test",
     CONSOLE_SESSION_SECRET: "a-secret",
     DISCORD_APPLICATION_ID: "app-1",
     DISCORD_CLIENT_SECRET: "shh",
@@ -70,9 +53,11 @@ function get(path: string, cookie?: string, extra?: Record<string, unknown>) {
 
 beforeEach(async () => {
   roles = {};
-  mediaAsked = [];
   forgetOrganisers();
-  resetCmsCache();
+  await setWords({ games: GAMES });
+  for (const key of ["01AB.01CD.png", "01AB.01CE.png", "01AB.01CF.png"]) {
+    await (env as unknown as { MEDIA: R2Bucket }).MEDIA.put(key, new Uint8Array([1, 2, 3]), { httpMetadata: { contentType: "image/png" } });
+  }
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const member = url.match(/\/members\/(\d+)/);
@@ -100,9 +85,9 @@ beforeEach(async () => {
   ]);
 });
 
-afterEach(() => {
+afterEach(async () => {
   globalThis.fetch = realFetch;
-  resetCmsCache();
+  await setWords(null);
 });
 
 describe("a game's manifest", () => {

@@ -20,7 +20,7 @@ export interface CatalogEntry {
 export async function catalog(env: Env, viewer: Viewer): Promise<CatalogEntry[]> {
   const all = await db(env).select().from(schema.games).orderBy(asc(schema.games.name)).all();
   const rows = viewer.organiser ? all : all.filter((g) => g.staging !== 1);
-  // A game's summary and cover are written in kith-cms when it has an entry.
+  // A game's summary and cover are kept in the words table when it has an entry.
   const words = new Map((await cmsGames(env)).map((w) => [w.slug, w]));
   return rows.map((g) => ({
     id: g.id,

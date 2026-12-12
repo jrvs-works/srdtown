@@ -20,14 +20,13 @@ rules that are easy to violate by accident.
   that came *from* that message. The one exception is the cutover strip-components step.
 - **Kith's database is the source of truth.** Discord and Google are projections. Never
   read state back out of a Discord message.
-- **Words are leaving EmDash for D1's `words` table.** Every word a visitor reads (game
-  copy, characters, knowledge pages, links, the site's own copy) is an entry of a
-  collection: read from `words` once that collection has rows there, otherwise from
-  kith-cms over the `CMS` binding (`src/cms/client.ts`). Media are served from the
-  `MEDIA` R2 bucket. Add no new reader of the CMS binding: it is being removed
-  (`docs/CMS.md`, "Retiring EmDash"). Anything a rule reads (rosters, attendance,
-  schedules, signups, visibility of a table) stays in its own D1 tables. A player's own
-  character stays on their roster row, and a session's episode name on the session row.
+- **Words live in D1's `words` table; state lives in its own tables.** Every word a
+  visitor reads (game copy, characters, knowledge pages, links, the site's own copy) is
+  an entry of a collection in `words`, read through `src/cms/`; media are in the `MEDIA`
+  R2 bucket. EmDash (kith-cms) is retired: never bring back a CMS binding. Anything a
+  rule reads (rosters, attendance, schedules, signups, visibility of a table) stays in
+  its own tables. A player's own character stays on their roster row, and a session's
+  episode name on the session row. `docs/CMS.md`.
 - **Discord is the only identity system.** `identify` scope only; never request `guilds`.
   Who may run a circle is `canAct` (`src/hub/visibility.ts`) and nothing else: its owner
   and organisers, which Kith stores, its server's organiser role, read with the bot token
@@ -79,8 +78,8 @@ Domain tables arrive with the phase that uses them — don't add schema ahead of
 ## Build & validation
 
 Bun runs everything, from this directory (`bun install` runs at the repo root).
-The repo root's `bun run kith:check` is what CI runs: Kith's typecheck, its tests
-and the kith-cms build.
+The repo root's `bun run kith:check` is what CI runs: Kith's typecheck, the
+API contract check and its tests.
 
 ```bash
 bun install          # at the repo root

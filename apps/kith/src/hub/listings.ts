@@ -27,9 +27,9 @@ export interface Listing {
   tagline: string | null;
   pitch: string | null;
   heroUrl: string | null;
-  /** A game's logo: its cover in kith-cms (a campaign's crest, a board game's box). */
+  /** A game's logo: its cover in the words table (a campaign's crest, a board game's box). */
   logoUrl: string | null;
-  /** The system it plays, as kith-cms names it: "Daggerheart". */
+  /** The system it plays, as its words name it: "Daggerheart". */
   system: string | null;
   soundUrl: string | null;
   /** The campaign's GM. */
@@ -132,7 +132,7 @@ async function campaignListing(
   if (!canSee(siteVisibility(campaign.visibility, campaign.staging), viewer, isMember)) return undefined;
 
   const gm = members.find((m) => m.member.role === "gm");
-  // Its words come from kith-cms (docs/CMS.md), field by field; D1's copy
+  // Its words come from the words table (docs/CMS.md), field by field; D1's copy
   // fills in whatever EmDash doesn't say, until it is moved over.
   const words = await cmsGame(env, campaign.id);
   return {

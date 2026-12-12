@@ -4,7 +4,6 @@ import { materialiseHorizon } from "../campaigns/materialise.ts";
 import { reconcileDiscordEvents } from "../discord/reconcile.ts";
 import { renewWatchIfDue } from "../google/watch.ts";
 import { reconcile } from "../google/sync.ts";
-import { syncGamesFromCms } from "../cms/sync.ts";
 
 /**
  * The clock. One cron expression, every minute, and the four logical schedules
@@ -15,13 +14,13 @@ import { syncGamesFromCms } from "../cms/sync.ts";
 import { pruneFunnel } from "../obs/funnel.ts";
 import { pruneViews } from "../obs/views.ts";
 
-export type Tick = "drain" | "cms" | "horizon" | "watch-renew" | "reconcile";
+export type Tick = "drain" | "horizon" | "watch-renew" | "reconcile";
 
 /** Which schedules fire for a minute, in the order they should run. UTC. */
 export function ticksDueAt(when: Date): Tick[] {
   const minute = when.getUTCMinutes();
   const hour = when.getUTCHours();
-  const ticks: Tick[] = ["drain", "cms"];
+  const ticks: Tick[] = ["drain"];
   if (minute === 0) ticks.push("horizon");
   if (hour === 4 && minute === 0) ticks.push("watch-renew");
   if (hour === 5 && minute === 30) ticks.push("reconcile");
@@ -33,18 +32,6 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
     switch (tick) {
       case "drain":
         await drainJobs(env);
-        break;
-
-      case "cms":
-        // A game published in kith-cms gets its D1 row (src/cms/sync.ts). It
-        // only inserts, so a minute that fails is caught up by the next. A
-        // broken CMS reads as empty and does nothing.
-        // It must never cost the minute its other schedules.
-        try {
-          await syncGamesFromCms(env);
-        } catch (error) {
-          console.error("kith-cms: game sync failed", error);
-        }
         break;
 
       case "horizon":

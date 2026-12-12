@@ -17,7 +17,7 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
    checks from [jrvs-works/ci](https://github.com/jrvs-works/ci) `@v1`, called
    from the srdtown repo's `CI` workflow (`.github/workflows/ci.yml`), which
    runs the kit's check and then `bun run kith:check`.
-   - `test / Test`: typecheck, tests, the site build and the kith-cms build.
+   - `test / Test`: typecheck, tests and the site build.
    - `audit / Audit`: `bun audit`, failing only on advisories at `high` or
      above that the PR adds. A weekly `audit / Audit (full)` reports
      everything already on main. Accept one in `.github/audit-allow.txt`.
@@ -28,7 +28,7 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
    still applies: bottom PR first, and a human reads it.
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
    `deploy-kith.yml` deploys the commit if anything since Kith's last deploy touches Kith and it is still main's
-   head (`bin/deploy`: kith-cms, build, D1 migrations, `wrangler deploy`), then
+   head (`bin/deploy`: build, D1 migrations, `wrangler deploy`), then
    checks `https://kith.town/healthz` answers.
 5. **Release:** a verified deploy is tagged `kith-vYYYY.MM.DD` (UTC; a second deploy
    that day is `.2`, then `.3`) and published as a GitHub release with notes

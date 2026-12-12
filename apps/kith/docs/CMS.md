@@ -1,117 +1,74 @@
-# Kith's CMS
+# Kith's words
 
-Every word a visitor reads on kith.town is written in
-[EmDash](https://github.com/emdash-cms/emdash), Cloudflare's Astro CMS, the
-same one alxjrvs.com uses. It runs on its own Worker, **kith-cms** (`cms/`),
-with its own D1 database, R2 bucket and KV namespace. Its admin is at
-**admin.kith.town**, behind Cloudflare Access.
+Every word a visitor reads on kith.town (a game's name, tagline, pitch and
+art, characters, knowledge pages and links, the site's own copy) is kept in
+D1's `words` table, and every file those words name is kept in the R2 bucket
+`kith-emdash-media`, bound to the Worker as `MEDIA` and served at
+`/media/<key>`.
 
-The Kith Worker reads published entries from EmDash's content API over a
-`CMS` service binding, with a read-only API token. It never reads EmDash's
-tables directly, and never writes to EmDash.
+They used to be written in EmDash (kith-cms, admin.kith.town). EmDash was
+retired in phase 11: its published entries were imported into `words` on
+12 December 2026, and the bucket it wrote to is Kith's now. Its code is gone
+from this repo.
 
-## Retiring EmDash (phase 11)
+## The shape
 
-EmDash is on its way out: Kith will manage its own words. Step one is already
-in place:
+One row per entry: its `collection` (`games`, `characters`, `pages`,
+`links`, `sections`), its `slug`, its circle, its `position` in the
+collection, and its fields in `data`, kept as EmDash shaped them, so
+`src/cms/content.ts` reads them as it always did. Media fields still name
+EmDash's paths (`/_emdash/api/media/file/<key>`); `mediaUrl` turns them into
+`/media/<key>`.
 
-- **Words move into D1.** `words` holds one row per entry (collection, slug,
-  the entry's fields as EmDash shaped them, its circle, its order). Once a
-  collection has rows there, Kith reads it from D1 and stops asking EmDash
-  (`src/cms/client.ts`); until then EmDash still answers.
-- **Media stay in R2.** Kith binds `kith-emdash-media` itself (`MEDIA`) and
-  serves `/media/<key>` from it, asking kith-cms only for a file R2 lacks.
-- **The import.** An organiser runs `POST /api/words/import` (signed in to the
-  console) once, in production. It copies every published entry into `words`,
-  makes sure each file they name is in R2, and answers what it did. It can be
-  run again: it updates by slug and deletes nothing.
-
-**After the import, EmDash is frozen.** Kith no longer reads a collection
-that has rows in `words`, so anything published at admin.kith.town afterwards
-does not show until the import is run again. Run it at cutover, then edit in
-the dashboard: its Table Page tab and Site words page edit `words` directly. Then the `CMS` binding, kith-cms (`cms/`) and
-admin.kith.town are removed.
-
-## What lives where
-
-| EmDash (words)                                   | D1 (state)                                         |
+| `words` (words)                                  | The rest of D1 (state)                             |
 | ------------------------------------------------ | -------------------------------------------------- |
-| Games: name, category, system, tagline, summary, pitch, hero, cover, sound | Campaigns and board games as things that are scheduled: cadence, quorum, capacity, Discord channel and role |
+| Games: name, category, system, tagline, summary, pitch, hero, cover, sound | Campaigns as things that are scheduled: cadence, quorum, capacity, Discord channel and role |
 | Characters: name, sheet link, game, player       | Rosters: who is on a table, and as what role        |
-| Knowledge pages and links, with who may see them | Sessions, attendance, game days, signups, polls     |
+| Knowledge pages and links, with who may see them | Sessions, attendance, signups, polls               |
 | The site's own copy (`sections`)                 | Users, feeds, settings, the audit log, jobs        |
 
 The rule of thumb: if a rule reads it (attendance, quorum, who sees a table),
-it is D1. If a person reads it, it is EmDash.
+it is a state table. If a person reads it, it is `words`.
 
-**A game is born in EmDash.** Publishing a new entry in Games creates its row
-in Kith within a minute, with the entry's name and visibility. Its slug is its
-address, `kith.town/games/<slug>`. From then on its name, visibility,
-schedule and Discord wiring are set in Organise, as before: the sync only
-ever creates, so the two never undo each other.
+**Nothing writes `words` yet.** A new campaign gets its D1 row when it is
+created, and no `words` entry: its page shows D1's name and its own pages
+until the dashboard's editors write words for it.
 
 **A character belongs to a game and a player.** `game` is the game's slug and
-`player` is the player's Discord username or Discord user id (an id survives
-a rename). Kith shows the character beside the
-player on that game's roster, linking to `sheet`. Whether the player is on the
-roster at all is still D1's answer.
-
-**A player can write their own character.** Players can't reach the CMS
-admin, so a player on a campaign's roster can add their character from the
-game's home base: a name, and optionally a link to their sheet and a few
-words about them. That is kept in D1 on their roster row
-(`campaign_members.character_*`), since it belongs to the seat. Once a player
-has saved theirs it wins over a CMS entry for the same player; until then the
-CMS entry shows (`src/hub/characters.ts`).
+`player` is the player's Discord username or user id. A player can write
+their own character on the game's home base; that is kept on their roster row
+(`campaign_members.character_*`) and wins over a `words` entry for the same
+player (`src/hub/characters.ts`).
 
 **Where Kith reads it** (`src/cms/`): a campaign's tagline, pitch, hero,
-sound, system and logo (its cover, worn above its title and on its card)
-(`src/hub/listings.ts`); a board game's summary and cover, and its art on
-its game days (`src/hub/catalog.ts`); characters and sheet links on rosters
+sound, system and logo (`src/hub/listings.ts`); a game's summary and cover
+(`src/hub/catalog.ts`); characters and sheet links on rosters
 (`src/hub/home-base.ts`); a campaign's pages and links (`src/hub/knowledge.ts`);
-uploaded files at `/media/<key>`. Where a game has no entry in EmDash yet, its
-words still come from D1, and a campaign's pages and links from D1 are listed
-after EmDash's, until they are moved over. A game day's own words stay in D1, and so does a session's episode name
-(`sessions.title`): it belongs to one session row and is named on the game page
-by the table's GM or an organiser after the evening is played.
-Published changes show within 30 seconds (`CMS_TTL_MS`).
+media at `/media/<key>`. A campaign's pages and links kept in the older
+`pages` and `links` tables are listed after the ones in `words`. A session's
+episode name stays on the session row (`sessions.title`).
+Reads are cached for 30 seconds per isolate (`CMS_TTL_MS`), so a change made
+in D1 by hand shows within that.
 
-The content model is `cms/seed/seed.json`. The setup wizard applies it to a
-fresh database; after that, collections and fields are edited in the admin
-(Content types), and `seed/seed.json` is kept in step by hand
-(`bunx emdash export-seed`).
+## Editing
 
-## Setting it up (once)
+Until the dashboard's Table Page tab and Site words page land (phase 11,
+steps 5 and 8), the words imported from EmDash can't be edited on the site.
+They are rows in D1, so an urgent fix is an UPDATE on `words` (keep `data`'s
+shape).
 
-1. **Create its storage.** On a machine where wrangler is signed in to the
-   Cloudflare account: `bin/cms-setup`. It creates `kith-emdash` (D1),
-   `kith-emdash-media` (R2) and `kith-cms-sessions` (KV), and writes their ids
-   into `cms/wrangler.jsonc`. Commit that.
-2. **Put the admin behind Access.** Zero Trust → Access → Applications → the
-   app that guards admin.alxjrvs.com → add `admin.kith.town` as another
-   public hostname. `cms/wrangler.jsonc` already names that app's AUD tag. (If
-   Kith gets its own Access app instead, put its AUD in `CF_ACCESS_AUDIENCE`.)
-   Do this before the first deploy, so the admin is never reachable without it.
-3. **Deploy.** Merging to main deploys kith-cms before the Kith Worker
-   (`bin/deploy`). Until step 1 is committed, the deploy skips kith-cms.
-4. **Run the setup wizard** at admin.kith.town. It applies the content
-   model and makes you its admin.
-5. **Give Kith a token.** In the admin, Settings → API tokens → a token with
-   only `content:read`. Then `bunx wrangler secret put CMS_TOKEN --name kith`.
+## Taking down kith-cms
 
-## Locally
+The code is gone, but the kith-cms Worker, its D1 (`kith-emdash`), its KV
+(`kith-cms-sessions`) and admin.kith.town (a hostname on the Access app that
+guards admin.alxjrvs.com) are still in the Cloudflare account until someone
+deletes them by hand. Anything saved there no longer reaches the site. Keep
+the `kith-emdash-media` bucket: it is Kith's `MEDIA`. The Kith Worker's
+`CMS_TOKEN` secret can go too.
 
-```sh
-bun run dev:cms   # http://localhost:4321/_emdash/admin, local passkey
-```
+## Recovery
 
-Locally EmDash uses a throwaway D1 under `cms/.wrangler/`; the setup wizard
-seeds it from `cms/seed/seed.json`.
-
-## Upgrades and recovery
-
-Never merge an EmDash or Astro upgrade unread: a new EmDash can carry database
-migrations, and production runs them on its first request. A Worker rollback
-does not undo one. `bunx wrangler d1 time-travel restore kith-emdash
---timestamp <ISO time>` rewinds the database to any minute in the last 30
-days. Uploaded files live in `kith-emdash-media`, which that does not cover.
+`bunx wrangler d1 time-travel restore orrey --timestamp <ISO time>` rewinds
+D1, words included, to any minute in the last 30 days. R2 is not covered by
+that: files in `kith-emdash-media` are never overwritten (each upload had a
+fresh key), so keep the bucket.

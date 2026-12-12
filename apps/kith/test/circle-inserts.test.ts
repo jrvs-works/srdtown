@@ -19,10 +19,10 @@ const sources = import.meta.glob("../src/**/*.ts", { query: "?raw", import: "def
   string
 >;
 
-const OWNED = ["campaigns", "games", "gameDays", "datePolls"];
+const OWNED = ["campaigns", "games", "gameDays", "datePolls", "words"];
 const INSERT = new RegExp(`\\.insert\\(\\s*schema\\.(${OWNED.join("|")})\\s*\\)`, "g");
 /** A raw insert's table and its column list, up to `VALUES` or `SELECT`. */
-const RAW_INSERT = /INSERT\s+(?:OR\s+\w+\s+)?INTO\s+`?(campaigns|games|game_days|date_polls)`?\s*\(([\s\S]*?)\b(?:VALUES|SELECT)\b/gi;
+const RAW_INSERT = /INSERT\s+(?:OR\s+\w+\s+)?INTO\s+`?(campaigns|games|game_days|date_polls|words)`?\s*\(([\s\S]*?)\b(?:VALUES|SELECT)\b/gi;
 
 /** The text of the `.values(...)` call after an insert, brackets balanced. */
 function valuesAfter(source: string, from: number): string {
@@ -64,7 +64,8 @@ describe("inserts of circle-owned rows", () => {
   );
 
   it("finds the inserts it is guarding", () => {
-    expect(found.length).toBeGreaterThanOrEqual(5);
+    // Campaigns, the catalog's games and date polls (the CMS sync's two went with EmDash).
+    expect(found.length).toBeGreaterThanOrEqual(3);
   });
 
   it("names a circle in every one", () => {

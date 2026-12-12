@@ -65,10 +65,6 @@
 
   // Outbound projection only: Google Calendar and Discord *scheduled events*.
   // Discord messages are send-only and never queued for reconciliation.
-  // kith-cms (cms/, EmDash): every word on the site is read from it
-  // (src/cms/client.ts, docs/CMS.md). bin/deploy deploys it first.
-  "services": [{ "binding": "CMS", "service": "kith-cms" }],
-
   // Uploaded media, served at /media/<key> (src/cms/client.ts). The bucket
   // EmDash wrote them to: Kith keeps it when kith-cms is retired.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "kith-emdash-media" }],

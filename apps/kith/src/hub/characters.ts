@@ -8,7 +8,7 @@ import { db, schema } from "../db/index.ts";
  * Only somebody on the roster as a player has one: a GM runs the table, and
  * somebody who isn't on it has no seat to describe. Whether they are on the
  * roster is D1's answer, as everywhere else, so the character is kept on the
- * roster row itself (`campaign_members`). A character written in kith-cms
+ * roster row itself (`campaign_members`). A character kept in the words table
  * still shows for anyone who hasn't written their own; once they have, theirs
  * wins (`character_set_at`).
  */

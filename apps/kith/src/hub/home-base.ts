@@ -32,7 +32,7 @@ export interface Seat {
    */
   person: Person | null;
   character: string | null;
-  /** The character's sheet: the player's own link, or kith-cms's. */
+  /** The character's sheet: the player's own link, or the words table's. */
   sheetUrl: string | null;
   /** A few words about the character, as the player wrote them. */
   description: string | null;
@@ -211,7 +211,7 @@ async function campaignRoster(
     .where(eq(schema.campaignMembers.campaignId, listing.id))
     .orderBy(asc(schema.campaignMembers.joinedAt))
     .all();
-  // A character is written in kith-cms, per game and player (docs/CMS.md),
+  // A character is kept in the words table, per game and player (docs/CMS.md),
   // or by the player themselves on this page. Theirs wins once they've
   // written it; until then the CMS's wins over the name given at signup.
   const characters = await charactersFor(env, listing.id);

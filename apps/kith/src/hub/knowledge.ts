@@ -32,7 +32,7 @@ export interface PageSummary {
 export interface Page extends PageSummary {
   body: string;
   updatedBy: Person | null;
-  /** Where it is written: kith-cms, or Kith's own editor (a game day, or a campaign page not moved over yet). */
+  /** Where it is written: the words table (imported from EmDash), or Kith's own editor (a game day, or a campaign page not moved over yet). */
   source: "cms" | "kith";
 }
 
@@ -44,7 +44,7 @@ export class InvalidKnowledge extends Error {
 }
 
 /**
- * A campaign's links and pages are written in kith-cms (docs/CMS.md), under the
+ * A campaign's links and pages are kept in the words table (docs/CMS.md), under the
  * campaign's id as their `game`. Ones still in D1 from before are shown after
  * them, until they are moved over; a D1 page whose slug EmDash also has is
  * hidden by EmDash's. A game day's stay in D1.
@@ -170,7 +170,7 @@ export async function addLink(env: Env, kind: Kind, id: string, input: Record<st
 }
 
 export async function removeLink(env: Env, linkId: string, actor: string): Promise<boolean> {
-  if (linkId.startsWith("cms:")) throw new InvalidKnowledge("this link is written in kith-cms: remove it at admin.kith.town");
+  if (linkId.startsWith("cms:")) throw new InvalidKnowledge("this link came from EmDash and can't be removed here yet");
   const d = db(env);
   const before = await d.select().from(schema.links).where(eq(schema.links.id, linkId)).get();
   if (!before) return false;

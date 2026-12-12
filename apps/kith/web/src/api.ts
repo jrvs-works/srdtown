@@ -127,7 +127,7 @@ export const useListing = (kind: string, id: string) =>
     retry: false,
   });
 
-/** One section of the site's own copy, from kith-cms. */
+/** One section of the site's own copy, from the words table. */
 export interface Copy {
   title: string | null;
   kicker: string | null;
@@ -309,7 +309,7 @@ export function useTableEdits(kind: string, id: string) {
 export interface Seat {
   person: Person | null;
   character: string | null;
-  /** The character's sheet: the player's own link, or kith-cms's. */
+  /** The character's sheet: the player's own link, or the words table's. */
   sheetUrl: string | null;
   /** A few words about the character, as the player wrote them. */
   description: string | null;
