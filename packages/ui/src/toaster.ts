@@ -18,6 +18,7 @@ import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
 import { StElement, define } from './internal/element'
+import { heldToaster, placeToaster, restoreToaster } from './internal/modal'
 import { tokens } from './internal/styles'
 
 /** A notice's colour: `info` (the default), `success`, `warning` or `danger`. */
@@ -451,17 +452,23 @@ function recordOf(toast: Toast): ToastRecord {
   }
 }
 
+/** The page's toaster: the one an open modal holds, else the first on the page. */
+function pageToaster(): StToaster | null {
+  return (heldToaster() as StToaster | undefined) ?? document.querySelector<StToaster>('st-toaster')
+}
+
 /** Toasters `toast()` just added, and when each is ready to be posted to. */
 const settling = new WeakMap<StToaster, Promise<void>>()
 
 /** Posts a notice to the page's <st-toaster>, adding one if there is none. Returns its dismiss function. */
 export function toast(message: string | Node, options: ToastOptions = {}): () => void {
-  let toaster = document.querySelector<StToaster>('st-toaster')
+  restoreToaster()
+  let toaster = pageToaster()
   if (toaster === null) {
     // A live region that arrives holding its message is often not read out,
     // so a new toaster goes in empty and takes posts a moment later.
     toaster = document.createElement('st-toaster') as StToaster
-    document.body.append(toaster)
+    placeToaster(toaster)
     settling.set(toaster, new Promise(resolve => setTimeout(resolve, 100)))
   }
   const ready = settling.get(toaster)
@@ -482,10 +489,11 @@ export function toast(message: string | Node, options: ToastOptions = {}): () =>
 
 /** Takes away the page's notice with `id`, or every notice. */
 export function dismissToast(id?: string | number): void {
-  document.querySelector<StToaster>('st-toaster')?.dismiss(id)
+  restoreToaster()
+  pageToaster()?.dismiss(id)
 }
 
 /** The page's notices showing, oldest first. */
 export function activeToasts(): readonly ToastRecord[] {
-  return document.querySelector<StToaster>('st-toaster')?.list() ?? []
+  return pageToaster()?.list() ?? []
 }

@@ -8,6 +8,9 @@ interface Props {
   readonly heading?: string | undefined
   readonly size?: 'default' | 'wide' | undefined
   readonly closeLabel?: string | undefined
+  readonly native?: boolean | undefined
+  readonly alert?: boolean | undefined
+  readonly contained?: boolean | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined
@@ -15,7 +18,8 @@ interface Props {
 
 const { class: className, ...properties } = Astro.props
 let inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
-if (Astro.slots.has('actions'))
+// A native dialog is the site's own <dialog>, buttons and all: it has no actions slot.
+if (Astro.slots.has('actions') && properties.native !== true)
   inner += `<div slot="actions" style="display: contents">${await Astro.slots.render('actions')}</div>`
 const html = await renderElement('st-dialog', { ...properties, class: className }, inner)
 ---

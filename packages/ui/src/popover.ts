@@ -143,6 +143,10 @@ export class StPopover extends StElement {
   readonly #escape = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || !this.open || !this.#byHover) return
     if (event.composedPath().includes(this)) return
+    // Taken when pressed in the dialog it stands in, so that dialog does not
+    // also close on it; any other press is left for its own handlers.
+    const dialog = openDialogAround(this)
+    if (dialog !== null && openDialogIn(event.composedPath()) === dialog) event.preventDefault()
     this.toggle(false)
     if (this.#pointerIn) this.#hoverSpent = true
   }
@@ -316,6 +320,8 @@ export class StPopover extends StElement {
     this.#seen = true
     if (!on) return
     document.addEventListener('click', this.#outside)
+    // Bubbling, so a handler on the way (a listbox closing) can take the key
+    // first; a dialog around it listens on the window, after this.
     document.addEventListener('keydown', this.#escape)
     // Only a panel in the top layer needs following; in place, it moves with the page.
     if (this.live && typeof requestAnimationFrame === 'function') {
@@ -468,4 +474,21 @@ function boxedOf(element: Element): Element | undefined {
     if (inner !== undefined) return inner
   }
   return undefined
+}
+
+/** The first open <dialog> on an event's path, if any. */
+function openDialogIn(path: readonly EventTarget[]): HTMLDialogElement | null {
+  const found = path.find(node => node instanceof HTMLDialogElement && node.open)
+  return found instanceof HTMLDialogElement ? found : null
+}
+
+/** The open <dialog> an element stands in, through the slots it is shown in and out of shadow roots. */
+function openDialogAround(element: Element): HTMLDialogElement | null {
+  let at: Node | null = element
+  while (at !== null) {
+    if (at instanceof HTMLDialogElement && at.open) return at
+    const slot: HTMLSlotElement | null = at instanceof Element ? at.assignedSlot : null
+    at = slot ?? (at instanceof ShadowRoot ? at.host : at.parentNode)
+  }
+  return null
 }

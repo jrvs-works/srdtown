@@ -11,6 +11,11 @@ export interface DialogProps {
   readonly heading?: string
   readonly size?: 'default' | 'wide'
   readonly closeLabel?: string
+  readonly native?: boolean
+  readonly alert?: boolean
+  readonly contained?: boolean
+  readonly initialFocus?: HTMLElement | null | undefined
+  readonly returnFocus?: HTMLElement | null | undefined
   readonly onStClose?: (event: StCloseEvent) => void
 }
 
