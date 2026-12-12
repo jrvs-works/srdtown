@@ -1,29 +1,90 @@
 // <st-toaster>: where short notices appear ("Copied", "Saved", "Could not
 // reach the server"), announced to screen readers through a live region.
 // `toast()` posts one; it finds the page's <st-toaster> or adds one to the
-// body. Notices go away after `duration` ms (0 keeps them until closed).
-import { css, html } from 'lit'
+// body. Notices go away after `duration` ms (0 keeps them until closed), and
+// wait while the pointer or the keyboard focus is on them.
+//
+// A notice can carry a second line (`description`), one action ("Undo") and an
+// `id`: posting again under an id replaces that notice where it stands.
+// `position` says where the stack stands; `icons` gives each tone (and the
+// close button) the site's own SVG. Parts: region, toast, icon, content,
+// title, description, cancel, action, close. `label` names the region.
+//
+// With `native` (set before it connects) it draws its notices in the page, not
+// in a shadow root, and brings no styles: the site's stylesheet draws them
+// from the same `part` attributes, and the page's own queries see them.
+import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
+import { unsafeHTML } from 'lit/directives/unsafe-html.js'
 import { StElement, define } from './internal/element'
 import { tokens } from './internal/styles'
 
 /** A notice's colour: `info` (the default), `success`, `warning` or `danger`. */
 export type ToastTone = 'info' | 'success' | 'warning' | 'danger'
 
+/** Where the notices stand. */
+export type ToasterPosition = 'bottom-center' | 'bottom-left' | 'bottom-right' | 'top-center'
+
+/** A notice's one action: its label and what pressing it does. The notice goes after. */
+export interface ToastAction {
+  readonly label: string
+  readonly onClick: (event: MouseEvent) => void
+}
+
 export interface ToastOptions {
   readonly tone?: ToastTone
   /** Milliseconds before it goes. Defaults to 4000; 0 keeps it until closed. */
   readonly duration?: number
+  /** Posting again under the same id replaces the notice where it stands. */
+  readonly id?: string | number
+  /** A second line under the message. */
+  readonly description?: string
+  readonly action?: ToastAction
+  /** A second, quieter action before `action` ("Keep"). The notice goes after it too. */
+  readonly cancel?: ToastAction
+  /** Whether it has a close button. Defaults to true. */
+  readonly closable?: boolean
+  /** Whether it shows its tone's icon (from the toaster's `icons`). Defaults to true. */
+  readonly icon?: boolean
+  /** Called when it goes by any way: closed, its action, dismissed or timed out. */
+  readonly onDismiss?: (toast: ToastRecord) => void
+  /** Called when it goes because its time ran out. */
+  readonly onAutoClose?: (toast: ToastRecord) => void
 }
 
-interface Toast {
-  readonly id: number
+/** A notice that is showing. */
+export interface ToastRecord {
+  readonly id: string | number
   readonly message: string
   readonly tone: ToastTone
+  readonly description?: string
+  readonly action?: ToastAction
+  readonly cancel?: ToastAction
+}
+
+/** The SVG markup a toaster draws for each tone's icon and for its close button. */
+export type ToasterIcons = Partial<Record<ToastTone | 'close', string>>
+
+interface Toast {
+  readonly id: string | number
+  /** Words, or a node the site built (figures with an arrow glyph between them). */
+  readonly message: string | Node
+  readonly tone: ToastTone
+  readonly options: ToastOptions
+  /** Bumped when a post under the same id replaces it, so its old timer is ignored. */
+  readonly serial: number
+}
+
+interface Timer {
+  handle: ReturnType<typeof setTimeout> | undefined
+  /** Milliseconds left, while it waits. */
+  left: number
+  started: number
 }
 
 let nextId = 1
+let nextSerial = 1
 
 export class StToaster extends StElement {
   static override styles: CSSResultGroup = [
@@ -40,13 +101,23 @@ export class StToaster extends StElement {
         gap: var(--_space-2);
         pointer-events: none;
       }
+      :host([position='bottom-left']) {
+        align-items: flex-start;
+      }
+      :host([position='bottom-right']) {
+        align-items: flex-end;
+      }
+      :host([position='top-center']) {
+        inset-block: var(--_space-4) auto;
+      }
       .region {
         display: flex;
         flex-direction: column;
-        align-items: center;
+        align-items: inherit;
         gap: var(--_space-2);
       }
       .toast {
+        position: relative;
         display: flex;
         align-items: center;
         gap: var(--_space-3);
@@ -62,6 +133,9 @@ export class StToaster extends StElement {
         animation: rise var(--_motion) ease-out;
         --_tone: var(--_brand);
       }
+      :host([position='top-center']) .toast {
+        animation-name: drop;
+      }
       .toast[data-tone='success'] {
         --_tone: var(--_success);
       }
@@ -71,9 +145,48 @@ export class StToaster extends StElement {
       .toast[data-tone='danger'] {
         --_tone: var(--_danger);
       }
-      button {
+      .icon {
+        display: flex;
+        flex-shrink: 0;
+        color: var(--_tone);
+      }
+      .content {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-inline-size: 0;
+      }
+      .description {
+        font-weight: 400;
+        opacity: 0.85;
+      }
+      .action {
+        flex-shrink: 0;
+        padding: var(--_space-1) var(--_space-2);
+        border: 0;
+        border-radius: var(--_radius);
+        background: var(--_ground);
+        color: var(--_ink);
+        font: inherit;
+        cursor: pointer;
+      }
+      .cancel {
+        flex-shrink: 0;
+        padding: var(--_space-1) var(--_space-2);
+        border: 0;
+        border-radius: var(--_radius);
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .close {
+        display: inline-grid;
+        flex-shrink: 0;
+        place-items: center;
         inline-size: 2rem;
         block-size: 2rem;
+        padding: 0;
         border: 0;
         border-radius: var(--_radius);
         background: none;
@@ -87,66 +200,262 @@ export class StToaster extends StElement {
           translate: 0 0.5rem;
         }
       }
+      @keyframes drop {
+        from {
+          opacity: 0;
+          translate: 0 -0.5rem;
+        }
+      }
     `
   ]
 
   static override properties: PropertyDeclarations = {
     toasts: { state: true },
-    closeLabel: { type: String, attribute: 'close-label' }
+    closeLabel: { type: String, attribute: 'close-label' },
+    position: { type: String, reflect: true },
+    icons: { attribute: false },
+    native: { type: Boolean, reflect: true },
+    label: { type: String }
   }
 
   declare toasts: readonly Toast[]
   /** The close buttons' accessible name. Defaults to "Dismiss". */
   declare closeLabel: string
+  /** Where the notices stand. Defaults to `bottom-center`. */
+  declare position: ToasterPosition
+  /** The SVG markup for each tone's icon and the close button. None: no icons, and a × to close. */
+  declare icons: ToasterIcons
+  /** Draws its notices in the page for the site's stylesheet. Read once, when it first connects. */
+  declare native: boolean
+  /** The region's accessible name. Defaults to "Notifications". */
+  declare label: string
+
+  readonly #timers = new Map<string | number, Timer>()
+  /** The pointer is over the notices. */
+  #hovered = false
+  /** The keyboard focus is in the notices. */
+  #focused = false
 
   constructor() {
     super()
     this.toasts = []
     this.closeLabel = 'Dismiss'
+    this.position = 'bottom-center'
+    this.icons = {}
+    this.native = false
+    this.label = 'Notifications'
+    this.addEventListener('pointerenter', () => {
+      this.#hovered = true
+      this.#hold()
+    })
+    this.addEventListener('pointerleave', () => {
+      this.#hovered = false
+      this.#release()
+    })
+    this.addEventListener('focusin', () => {
+      this.#focused = true
+      this.#hold()
+    })
+    this.addEventListener('focusout', event => {
+      const to = event.relatedTarget
+      if (to instanceof Node && (this.contains(to) || this.renderRoot.contains(to))) return
+      this.#focused = false
+      this.#release()
+    })
   }
 
-  /** Shows `message`; returns a function that takes it away. */
-  post(message: string, options: ToastOptions = {}): () => void {
-    const toast: Toast = { id: nextId++, message, tone: options.tone ?? 'info' }
-    this.toasts = [...this.toasts, toast]
-    const dismiss = (): void => {
-      this.toasts = this.toasts.filter(item => item.id !== toast.id)
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    return this.native || this.hasAttribute('native') ? this : super.createRenderRoot()
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    // Moved (into an open dialog, say): its timers start again where it lands.
+    this.#hovered = false
+    this.#focused = false
+    this.#hold()
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    this.#release()
+  }
+
+  /** Shows `message` (words, or a node the site built); returns a function that takes it away. */
+  post(message: string | Node, options: ToastOptions = {}): () => void {
+    const id = options.id ?? `toast-${nextId++}`
+    const toast: Toast = {
+      id,
+      message,
+      tone: options.tone ?? 'info',
+      options,
+      serial: nextSerial++
     }
+    const at = this.toasts.findIndex(item => item.id === id)
+    this.toasts =
+      at === -1
+        ? [...this.toasts, toast]
+        : [...this.toasts.slice(0, at), toast, ...this.toasts.slice(at + 1)]
+    this.#stop(id)
     const duration = options.duration ?? 4000
-    if (duration > 0) setTimeout(dismiss, duration)
-    return dismiss
+    if (duration > 0) {
+      const timer: Timer = { handle: undefined, left: duration, started: 0 }
+      this.#timers.set(id, timer)
+      if (!this.#held) this.#run(id, timer, toast.serial)
+    }
+    return () => this.#remove(id, toast.serial, 'dismiss')
+  }
+
+  /** Takes away the notice with `id`, or every notice. */
+  dismiss(id?: string | number): void {
+    for (const toast of this.toasts) {
+      if (id === undefined || toast.id === id) this.#remove(toast.id, toast.serial, 'dismiss')
+    }
+  }
+
+  /** The notices showing, oldest first. */
+  list(): readonly ToastRecord[] {
+    return this.toasts.map(recordOf)
+  }
+
+  get #held(): boolean {
+    return this.#hovered || this.#focused || !this.isConnected
+  }
+
+  #run(id: string | number, timer: Timer, serial: number): void {
+    timer.started = Date.now()
+    timer.handle = setTimeout(() => this.#remove(id, serial, 'timeout'), timer.left)
+  }
+
+  #stop(id: string | number): void {
+    const timer = this.#timers.get(id)
+    if (timer !== undefined) clearTimeout(timer.handle)
+    this.#timers.delete(id)
+  }
+
+  /** The pointer or focus came in: every notice waits. */
+  #hold(): void {
+    for (const timer of this.#timers.values()) {
+      if (timer.handle === undefined) continue
+      clearTimeout(timer.handle)
+      timer.handle = undefined
+      timer.left = Math.max(0, timer.left - (Date.now() - timer.started))
+    }
+  }
+
+  /** Neither the pointer nor focus holds them: the clocks run again. */
+  #release(): void {
+    if (this.#held) return
+    for (const [id, timer] of this.#timers) {
+      const toast = this.toasts.find(item => item.id === id)
+      if (timer.handle === undefined && toast !== undefined) this.#run(id, timer, toast.serial)
+    }
+  }
+
+  #remove(id: string | number, serial: number, why: 'dismiss' | 'timeout'): void {
+    const toast = this.toasts.find(item => item.id === id)
+    // Gone, or replaced by a newer post under its id: nothing of this one is left.
+    if (toast === undefined || toast.serial !== serial) return
+    this.#stop(id)
+    this.toasts = this.toasts.filter(item => item !== toast)
+    const record = recordOf(toast)
+    if (why === 'timeout') toast.options.onAutoClose?.(record)
+    toast.options.onDismiss?.(record)
+  }
+
+  #description(toast: Toast): TemplateResult | typeof nothing {
+    const line = toast.options.description
+    return line === undefined
+      ? nothing
+      : html`<div class="description" part="description">${line}</div>`
+  }
+
+  /** The notice's action or its quieter cancel: pressing either runs it, then the notice goes. */
+  #button(toast: Toast, which: 'action' | 'cancel'): TemplateResult | typeof nothing {
+    const action = toast.options[which]
+    if (action === undefined) return nothing
+    return html`<button
+      class=${which}
+      part=${which}
+      type="button"
+      @click=${(event: MouseEvent) => {
+        action.onClick(event)
+        if (!event.defaultPrevented) this.#remove(toast.id, toast.serial, 'dismiss')
+      }}
+    >
+      ${action.label}
+    </button>`
+  }
+
+  #icon(toast: Toast): TemplateResult | typeof nothing {
+    const svg = toast.options.icon === false ? undefined : this.icons[toast.tone]
+    return svg === undefined
+      ? nothing
+      : html`<span class="icon" part="icon" aria-hidden="true">${unsafeHTML(svg)}</span>`
   }
 
   protected override render(): TemplateResult {
-    return html`<div class="region" role="status" aria-live="polite">
+    const close = this.icons.close
+    // A labelled region whose additions are read as they come (not `role="status"`,
+    // which re-reads the whole stack on every change).
+    return html`<section
+      class="region"
+      part="region"
+      aria-label=${this.label}
+      aria-live="polite"
+      aria-relevant="additions text"
+      aria-atomic="false"
+    >
       ${repeat(
         this.toasts,
         toast => toast.id,
         toast =>
           html`<div class="toast" part="toast" data-tone=${toast.tone}>
-            <span>${toast.message}</span>
-            <button
-              type="button"
-              aria-label=${this.closeLabel}
-              @click=${() => {
-                this.toasts = this.toasts.filter(item => item.id !== toast.id)
-              }}
-            >
-              <span aria-hidden="true">×</span>
-            </button>
+            ${this.#icon(toast)}
+            <div class="content" part="content">
+              <div class="title" part="title">${toast.message}</div>
+              ${this.#description(toast)}
+            </div>
+            ${this.#button(toast, 'cancel')}${this.#button(toast, 'action')}
+            ${
+              toast.options.closable === false
+                ? nothing
+                : html`<button
+                    class="close"
+                    part="close"
+                    type="button"
+                    aria-label=${this.closeLabel}
+                    @click=${() => this.#remove(toast.id, toast.serial, 'dismiss')}
+                  >
+                    ${close === undefined ? html`<span aria-hidden="true">×</span>` : unsafeHTML(close)}
+                  </button>`
+            }
           </div>`
       )}
-    </div>`
+    </section>`
   }
 }
 
 define('st-toaster', StToaster)
 
+/** What a page reads back about a notice. */
+function recordOf(toast: Toast): ToastRecord {
+  const { description, action, cancel } = toast.options
+  return {
+    id: toast.id,
+    message: typeof toast.message === 'string' ? toast.message : (toast.message.textContent ?? ''),
+    tone: toast.tone,
+    ...(description === undefined ? {} : { description }),
+    ...(action === undefined ? {} : { action }),
+    ...(cancel === undefined ? {} : { cancel })
+  }
+}
+
 /** Toasters `toast()` just added, and when each is ready to be posted to. */
 const settling = new WeakMap<StToaster, Promise<void>>()
 
 /** Posts a notice to the page's <st-toaster>, adding one if there is none. Returns its dismiss function. */
-export function toast(message: string, options: ToastOptions = {}): () => void {
+export function toast(message: string | Node, options: ToastOptions = {}): () => void {
   let toaster = document.querySelector<StToaster>('st-toaster')
   if (toaster === null) {
     // A live region that arrives holding its message is often not read out,
@@ -169,4 +478,14 @@ export function toast(message: string, options: ToastOptions = {}): () => void {
     cancelled = true
     dismiss?.()
   }
+}
+
+/** Takes away the page's notice with `id`, or every notice. */
+export function dismissToast(id?: string | number): void {
+  document.querySelector<StToaster>('st-toaster')?.dismiss(id)
+}
+
+/** The page's notices showing, oldest first. */
+export function activeToasts(): readonly ToastRecord[] {
+  return document.querySelector<StToaster>('st-toaster')?.list() ?? []
 }

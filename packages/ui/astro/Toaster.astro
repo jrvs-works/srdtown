@@ -5,6 +5,8 @@ import { renderElement } from '../dist/ssr.js'
 
 interface Props {
   readonly closeLabel?: string | undefined
+  readonly position?: 'bottom-center' | 'bottom-left' | 'bottom-right' | 'top-center' | undefined
+  readonly label?: string | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined
