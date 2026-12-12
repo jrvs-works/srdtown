@@ -986,7 +986,7 @@ describe('overlays', () => {
   })
 
   test('st-dialog native moves the toaster in front with it and back', async () => {
-    document.body.innerHTML = '<main><st-toaster></st-toaster></main>'
+    document.body.innerHTML = '<st-toaster></st-toaster><main></main>'
     const main = document.querySelector('main') as HTMLElement
     const toaster = document.querySelector('st-toaster') as HTMLElement
     const host = document.createElement('st-dialog') as StDialog
@@ -1009,7 +1009,8 @@ describe('overlays', () => {
     expect(toaster.parentElement).toBe(host.querySelector('dialog'))
     host.open = false
     await host.updateComplete
-    expect(toaster.parentElement).toBe(main)
+    expect(toaster.parentElement).toBe(document.body)
+    expect(toaster.nextElementSibling).toBe(main)
     expect(document.documentElement.style.overflowY + document.body.style.overflowY).toBe('')
   })
 
@@ -1091,6 +1092,43 @@ describe('overlays', () => {
     dialog.remove()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(document.body.style.overflowY).toBe('')
+  })
+
+  test('st-dialog native leaves a toaster a framework placed in its own tree', async () => {
+    document.body.innerHTML = '<div id="app"><st-toaster></st-toaster></div>'
+    const toaster = document.querySelector('st-toaster') as HTMLElement
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><p>One</p></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    expect(toaster.parentElement?.id).toBe('app')
+  })
+
+  test("st-dialog native: Escape in a drawn dialog inside it is that one's", async () => {
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><st-dialog heading="Pick" open>Body</st-dialog></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const inner = host.querySelector('st-dialog') as StDialog
+    await inner.updateComplete
+    let outer = 0
+    host.addEventListener('st-close', event => {
+      if (event.target === host) outer++
+    })
+    const close = shadow(inner).querySelector('.close') as HTMLButtonElement
+    close.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+        cancelable: true
+      })
+    )
+    expect(outer).toBe(0)
   })
 
   test('st-dialog native opens again when moved while open', async () => {

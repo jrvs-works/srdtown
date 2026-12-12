@@ -34,8 +34,16 @@ export function modalClosed(dialog: HTMLDialogElement): void {
   adoptToaster()
 }
 
+/** The toaster a modal holds, if one does: post there, even while that modal leaves the page. */
+export function heldToaster(): Element | undefined {
+  return adopted
+}
+
 function adoptToaster(): void {
-  const toaster = adopted ?? document.querySelector('st-toaster')
+  // Only a toaster that stands straight in <body> (as `toast()` puts one) is
+  // moved: one a framework renders in its own tree stays where it put it.
+  const found = document.querySelector('body > st-toaster')
+  const toaster = adopted ?? found
   if (toaster === null) return
   const front = modals.at(-1)
   if (front !== undefined) {
@@ -58,7 +66,7 @@ function adoptToaster(): void {
 /** Puts a new toaster on the page: in the modal in front, if one is open, so it can be used. */
 export function placeToaster(toaster: Element): void {
   const front = modals.at(-1)
-  if (front === undefined) {
+  if (front === undefined || adopted !== undefined) {
     document.body.append(toaster)
     return
   }
