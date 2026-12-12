@@ -17,7 +17,7 @@ export const commands = [
   },
   {
     name: "reschedule",
-    description: "Suggest another day for an upcoming session or game day.",
+    description: "Suggest another day for an upcoming session.",
     type: CHAT_INPUT,
     options: [
       {

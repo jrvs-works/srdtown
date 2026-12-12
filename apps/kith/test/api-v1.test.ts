@@ -195,10 +195,6 @@ describe("GET /api/v1/openapi.json", () => {
       "/circles/{id}",
       "/copy",
       "/directory/campaigns",
-      "/game-days",
-      "/game-days/{id}",
-      "/game-days/{id}/interest",
-      "/game-days/{id}/seat",
       "/games",
       "/homes",
       "/homes/{slug}",
@@ -421,7 +417,7 @@ describe("campaigns and sessions", () => {
   });
 });
 
-describe("game days and polls", () => {
+describe("polls", () => {
   const later = Math.floor(Date.now() / 1000) + 7 * 86_400;
 
   beforeEach(async () => {
@@ -429,12 +425,6 @@ describe("game days and polls", () => {
       { id: "arcs", name: "Arcs", category: "board", maxPlayers: 4, circleId: FIRST_CIRCLE_ID },
       { id: "proto", name: "Proto", category: "board", staging: 1, circleId: FIRST_CIRCLE_ID },
     ]);
-    await db(env).insert(schema.gameDays).values([
-      { id: "arcs-day", kind: "single", gameId: "arcs", state: "SEATING", visibility: "public", startsAt: later, endsAt: later + 3600, capacity: 4, circleId: FIRST_CIRCLE_ID },
-      { id: "proto-day", kind: "single", gameId: "proto", state: "SEATING", visibility: "public", startsAt: later, endsAt: later + 3600, circleId: FIRST_CIRCLE_ID },
-      { id: "gone-day", kind: "single", gameId: "arcs", state: "CANCELLED", visibility: "public", startsAt: later, endsAt: later + 3600, circleId: FIRST_CIRCLE_ID },
-    ]);
-    await db(env).insert(schema.signups).values({ targetType: "game_day", targetId: "arcs-day", userId: "1001", state: "in", characterName: "Blue" });
     await db(env).insert(schema.campaigns).values({ id: "umbra", name: "Umbra", kind: "run", state: "RUNNING", visibility: "public", circleId: FIRST_CIRCLE_ID });
     await db(env).insert(schema.campaignMembers).values({ campaignId: "umbra", userId: "1001", role: "player" });
     await db(env).insert(schema.datePolls).values([
@@ -456,23 +446,6 @@ describe("game days and polls", () => {
     ]);
   });
 
-  it("seats somebody at a day and gives it back", async () => {
-    const taken = await put("/game-days/arcs-day/seat", { action: "seat" }, await as("1002"));
-    expect(taken.status).toBe(200);
-    const { day } = (await taken.json()) as { day: { listing: { mine: string | null; taken: number }; seats: { mine: boolean }[] } };
-    expect(day.listing).toMatchObject({ mine: "in", taken: 2 });
-    expect(day.seats.filter((seat) => seat.mine)).toHaveLength(1);
-
-    const left = (await (await put("/game-days/arcs-day/seat", { action: "out" }, await as("1002"))).json()) as { day: { listing: { mine: string | null } } };
-    expect(left.day.listing.mine).toBeNull();
-    // A body that is not JSON at all is the caller's mistake.
-    const garbled = await put("/game-days/arcs-day/seat", "{not json", await as("1002"));
-    expect(garbled.status).toBe(400);
-    expect(await garbled.json()).toMatchObject({ error: { code: "invalid" } });
-    expect((await put("/game-days/proto-day/seat", { action: "seat" }, await as("1002"))).status).toBe(404);
-    expect((await put("/game-days/arcs-day/seat", { action: "sit" }, await as("1002"))).status).toBe(400);
-  });
-
   it("takes a player's dates all at once, and nobody else's", async () => {
     const res = await put("/polls/p-camp/response", { dates: ["pd2", "not-a-date"] }, await as("1001"));
     expect(res.status).toBe(200);
@@ -491,22 +464,6 @@ describe("game days and polls", () => {
     expect((await put("/polls/p-camp/response", { dates: ["pd1"] }, await as("1001"))).status).toBe(409);
   });
 
-  it("lists the days to come that you can see, not a cancelled one or a test", async () => {
-    const res = await get("/game-days");
-    expect(res.status).toBe(200);
-    const { gameDays } = (await res.json()) as { gameDays: { id: string }[] };
-    expect(gameDays.map((d) => d.id)).toEqual(["arcs-day"]);
-  });
-
-  it("shows a day's seats, with people only for those at it", async () => {
-    const outside = (await (await get("/game-days/arcs-day")).json()) as { seats: { person: unknown; character: string }[] };
-    expect(outside.seats).toEqual([expect.objectContaining({ person: null, character: "Blue" })]);
-    const inside = (await (await get("/game-days/arcs-day", await as("1001"))).json()) as { seats: { person: { id: string }; mine: boolean }[] };
-    expect(inside.seats[0]).toMatchObject({ person: { id: "1001" }, mine: true });
-    expect((await get("/game-days/proto-day", await as("1001"))).status).toBe(404);
-    expect((await get("/game-days/nope")).status).toBe(404);
-  });
-
   it("names who can make a campaign's dates only to its table, and counts them for anybody", async () => {
     const outside = (await (await get("/polls/p-camp", await as("1002"))).json()) as { dates: { id: string; available: number; people: unknown; mine: unknown }[] };
     expect(outside.dates.map((d) => [d.id, d.available, d.people, d.mine])).toEqual([
@@ -520,21 +477,4 @@ describe("game days and polls", () => {
     ]);
   });
 
-  it("keeps a game day's poll to its circle, and names its people to each other", async () => {
-    expect((await get("/polls/p-game")).status).toBe(404);
-    expect((await get("/polls/p-multi", await as("1001"))).status).toBe(200);
-    // 1001 has no tie to the fourth circle; 1002 sits at a table in it.
-    expect((await get("/polls/p-away", await as("1001"))).status).toBe(404);
-    expect((await get("/polls/p-away", await as("1002"))).status).toBe(200);
-    const signedIn = (await (await get("/polls/p-game", await as("1001"))).json()) as { dates: { people: { id: string }[] }[] };
-    expect(signedIn.dates[0]!.people.map((p) => p.id)).toEqual(["1002"]);
-
-    expect((await get("/polls/p-proto", await as("1001"))).status).toBe(404);
-    expect((await get("/polls/p-orphan", await as("1001"))).status).toBe(404);
-    roles["1001"] = [ORGANISER_ROLE];
-    forgetOrganisers();
-    expect((await get("/polls/p-proto", await as("1001"))).status).toBe(200);
-    expect((await get("/polls/p-orphan", await as("1001"))).status).toBe(200);
-    expect((await get("/polls/nope")).status).toBe(404);
-  });
 });

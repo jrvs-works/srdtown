@@ -18,7 +18,6 @@ export type Seat = Schemas['Seat']
 export type CampaignSessions = Schemas['CampaignSessions']
 export type PastSession = Schemas['PastSession']
 export type Session = Schemas['Session']
-export type GameDay = Schemas['GameDay']
 export type Poll = Schemas['Poll']
 export type PollDate = Schemas['PollDate']
 export type PublicCampaign = Schemas['PublicCampaign']
@@ -75,19 +74,12 @@ export interface KithClient {
   roster(campaignId: string): Promise<Answer<'/campaigns/{id}/roster', 'get'>>
   campaignSessions(campaignId: string): Promise<Answer<'/campaigns/{id}/sessions', 'get'>>
   session(id: string): Promise<Answer<'/sessions/{id}', 'get'>>
-  gameDays(): Promise<Answer<'/game-days', 'get'>>
-  gameDay(id: string): Promise<Answer<'/game-days/{id}', 'get'>>
   poll(id: string): Promise<Answer<'/polls/{id}', 'get'>>
   /** Say whether you can make a session, with a line beside it if you like. */
   rsvp(
     sessionId: string,
     body: Body<'/sessions/{id}/rsvp', 'put'>
   ): Promise<Answer<'/sessions/{id}/rsvp', 'put'>>
-  /** Take a seat at a game day, queue for one, say you're interested, or give it back. */
-  seat(
-    gameDayId: string,
-    body: Body<'/game-days/{id}/seat', 'put'>
-  ): Promise<Answer<'/game-days/{id}/seat', 'put'>>
   /** The dates you can make on a poll, all at once. */
   answerPoll(
     pollId: string,
@@ -164,11 +156,8 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     roster: campaignId => call('GET', `/campaigns/${id(campaignId)}/roster`),
     campaignSessions: campaignId => call('GET', `/campaigns/${id(campaignId)}/sessions`),
     session: sessionId => call('GET', `/sessions/${id(sessionId)}`),
-    gameDays: () => call('GET', '/game-days'),
-    gameDay: gameDayId => call('GET', `/game-days/${id(gameDayId)}`),
     poll: pollId => call('GET', `/polls/${id(pollId)}`),
     rsvp: (sessionId, body) => call('PUT', `/sessions/${id(sessionId)}/rsvp`, body),
-    seat: (gameDayId, body) => call('PUT', `/game-days/${id(gameDayId)}/seat`, body),
     answerPoll: (pollId, body) => call('PUT', `/polls/${id(pollId)}/response`, body),
     directory: () => call('GET', '/directory/campaigns')
   }

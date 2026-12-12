@@ -34,12 +34,7 @@ export async function postAttendancePost(env: Env, sessionId: string): Promise<s
 
   // A campaign session's post is the message its thread hangs off, so it goes
   // in the channel — never into a thread, its own least of all.
-  //
-  // A game day's is the other way round: the day's signup post is already the
-  // anchor and already has a thread, so this goes *into* that thread. Discord
-  // has no thread inside a thread, which is also why `startSessionThread` stops
-  // rather than trying to open a second one.
-  const channelId = target.gameDay?.threadId ?? (await channelOf(env, target));
+  const channelId = await channelOf(env, target);
   if (!channelId) {
     throw new Error(
       `no channel to post ${sessionId} in — its parent has none and neither does settings`,

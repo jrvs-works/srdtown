@@ -46,9 +46,7 @@ export interface AgendaRow {
   endsAt: number;
   state: string;
   location: string | null;
-  /** Exactly one of these is set — `hasExactlyOneParent` is the rule. */
   campaignId: string | null;
-  gameDayId: string | null;
   /** How many people the roster holds, so a tally reads against something. */
   rosterSize: number;
   tally: AgendaTally;
@@ -82,16 +80,9 @@ export async function agendaBetween(
   // Half-open. A session starting exactly at `to` belongs to the next window,
   // or a month grid would show the first of next month twice.
   const rows = await db(env)
-    .select({
-      session: schema.sessions,
-      campaign: schema.campaigns,
-      gameDay: schema.gameDays,
-      game: schema.games,
-    })
+    .select({ session: schema.sessions, campaign: schema.campaigns })
     .from(schema.sessions)
     .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
-    .leftJoin(schema.gameDays, eq(schema.sessions.gameDayId, schema.gameDays.id))
-    .leftJoin(schema.games, eq(schema.gameDays.gameId, schema.games.id))
     .where(and(gte(schema.sessions.startsAt, from), lt(schema.sessions.startsAt, to)))
     .orderBy(asc(schema.sessions.startsAt), asc(schema.sessions.id))
     .all();
@@ -110,18 +101,13 @@ export async function agendaBetween(
   const rosters = await rosterMembers(
     env,
     live.map(({ campaign }) => campaign?.id).filter((id): id is string => id !== undefined && id !== null),
-    live.map(({ gameDay }) => gameDay?.id).filter((id): id is string => id !== undefined && id !== null),
   );
 
   return {
     asOf: unix(asOf),
     rows: live.map((row) => {
       const said = answers.get(row.session.id) ?? [];
-      const assigned = row.campaign
-        ? (rosters.campaigns.get(row.campaign.id) ?? [])
-        : row.gameDay
-          ? (rosters.days.get(row.gameDay.id) ?? [])
-          : [];
+      const assigned = row.campaign ? (rosters.get(row.campaign.id) ?? []) : [];
       const rosterSize = assigned.length;
 
       const tally = tallyOf(said, rosterSize);
@@ -134,9 +120,8 @@ export async function agendaBetween(
         day: dayOf(row.session.startsAt, timeZone),
         dayLabel: dayLabelOf(row.session.startsAt, timeZone),
         state: row.session.state,
-        location: row.session.location ?? row.gameDay?.venue ?? null,
+        location: row.session.location ?? null,
         campaignId: row.session.campaignId,
-        gameDayId: row.session.gameDayId,
         rosterSize,
         tally,
         // `quorumOf` is the same function the attendance post and `/upcoming`
@@ -244,44 +229,23 @@ async function answersFor(env: Env, sessionIds: string[]): Promise<Map<string, S
  * `rosterSize` is `.length` of the same answer. One query cannot be wrong about
  * two things; two queries counting the same rows two ways eventually are.
  */
-async function rosterMembers(env: Env, campaignIds: string[], gameDayIds: string[]) {
+async function rosterMembers(env: Env, campaignIds: string[]): Promise<Map<string, string[]>> {
   const campaigns = new Map<string, string[]>();
-  const days = new Map<string, string[]>();
-
-  const push = (into: Map<string, string[]>, key: string, userId: string) => {
-    const list = into.get(key) ?? [];
-    list.push(userId);
-    into.set(key, list);
-  };
-
-  if (campaignIds.length > 0) {
-    const rows = await db(env)
-      .select({
-        campaignId: schema.campaignMembers.campaignId,
-        userId: schema.campaignMembers.userId,
-      })
-      .from(schema.campaignMembers)
-      .where(inArray(schema.campaignMembers.campaignId, campaignIds))
-      .all();
-    for (const row of rows) push(campaigns, row.campaignId, row.userId);
+  if (campaignIds.length === 0) return campaigns;
+  const rows = await db(env)
+    .select({
+      campaignId: schema.campaignMembers.campaignId,
+      userId: schema.campaignMembers.userId,
+    })
+    .from(schema.campaignMembers)
+    .where(inArray(schema.campaignMembers.campaignId, campaignIds))
+    .all();
+  for (const row of rows) {
+    const list = campaigns.get(row.campaignId) ?? [];
+    list.push(row.userId);
+    campaigns.set(row.campaignId, list);
   }
-
-  if (gameDayIds.length > 0) {
-    const rows = await db(env)
-      .select({ targetId: schema.signups.targetId, userId: schema.signups.userId })
-      .from(schema.signups)
-      .where(
-        and(
-          eq(schema.signups.targetType, "game_day"),
-          eq(schema.signups.state, "in"),
-          inArray(schema.signups.targetId, gameDayIds),
-        ),
-      )
-      .all();
-    for (const row of rows) push(days, row.targetId, row.userId);
-  }
-
-  return { campaigns, days };
+  return campaigns;
 }
 
 /** `YYYY-MM-DD` in the guild's zone. `en-CA` is the locale that formats that way. */

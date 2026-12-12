@@ -29,18 +29,17 @@ import { confirmClaimsFor } from "../hub/interest-claims.ts";
 import { funnelView, track } from "../obs/funnel.ts";
 import { viewsByPage } from "../obs/views.ts";
 import { deleteUserData, describeReceipt } from "../privacy/delete.ts";
-import { feedFor, gameFeedFor, icsResponse } from "../ics/feed.ts";
+import { feedFor, icsResponse, retiredGameFeedFor } from "../ics/feed.ts";
 import { feedsPanel, rotateFeedToken } from "../ics/feeds-panel.ts";
 import { NotConfigured } from "../console/roles.ts";
 import { canAct, isAdministered } from "../hub/visibility.ts";
-import { campaignSummaries, gameDaySummaries, gameSummaries } from "../console/api.ts";
+import { campaignSummaries, gameSummaries } from "../console/api.ts";
 import { doorRows, letIn, turnAway } from "../hub/server-door.ts";
 import { markSuggestion, stopSignRows, suggestionRows } from "../hub/safety.ts";
 import { campaignPage } from "../console/campaign.ts";
 import { campaignHistory } from "../console/campaign-history.ts";
-import { campaignStats, gameDayStats } from "../console/stats.ts";
+import { campaignStats } from "../console/stats.ts";
 import { campaignPolls } from "../console/campaign-polls.ts";
-import { gameDayPage } from "../console/game-day.ts";
 import { monthGrid } from "../console/month.ts";
 import { deleteGame, gameRows } from "../console/games.ts";
 import { InvalidSetting, putSetting, settingsView } from "../console/settings.ts";
@@ -62,11 +61,6 @@ import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingOr } from "../db/set
 import { openPollFromConsole } from "../console/polls.ts";
 import { InvalidCampaign, createCampaign, updateCampaign } from "../campaigns/write.ts";
 import { IllegalTransition, transition, type CampaignState } from "../campaigns/lifecycle.ts";
-import {
-  IllegalDayTransition,
-  transition as transitionGameDay,
-  type GameDayState,
-} from "../game-days/lifecycle.ts";
 import {
   InvalidGame,
   putGame,
@@ -199,15 +193,15 @@ export function createApp() {
     if (!file.endsWith(".ics")) return c.body(null, 404);
     return ics(c, c.req.param("feedToken"), file.slice(0, -".ics".length));
   });
+  /** Kept so calendars subscribed to a board game's days stay valid: see retiredGameFeedFor. */
   app.get("/ics/:feedToken/game/:file", async (c) => {
     const file = c.req.param("file");
     if (!file.endsWith(".ics")) return c.body(null, 404);
-    const feed = await gameFeedFor(c.env, c.req.param("feedToken"), file.slice(0, -".ics".length));
+    const feed = await retiredGameFeedFor(c.env, c.req.param("feedToken"), file.slice(0, -".ics".length));
     if (!feed) return c.body(null, 404);
     const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000));
     return c.text(body, 200, headers);
   });
-
   app.get("/console/login", async (c) => {
     // Public on purpose: see src/console/link.ts. The state cookie set here is
     // what the callback checks before a code is worth anything.
@@ -387,13 +381,6 @@ export function createApp() {
     }),
   );
 
-  app.patch("/api/game-days/:id/listing", async (c) =>
-    refusable(c, async () => {
-      const found = await updateListing(c.env, "game-day", c.req.param("id"), await c.req.json(), c.get("userId"));
-      return found ? c.json({ ok: true }) : c.json({ error: "Kith does not know that game day." }, 404);
-    }),
-  );
-
   app.patch("/api/games/:id/catalog", async (c) =>
     refusable(c, async () => {
       const found = await updateCatalogEntry(c.env, c.req.param("id"), await c.req.json(), c.get("userId"));
@@ -452,7 +439,6 @@ export function createApp() {
       return c.json({ ok: true });
     }),
   );
-  app.get("/api/game-days", async (c) => c.json({ gameDays: await gameDaySummaries(c.env) }));
 
   /**
    * What is on, between these two moments.
@@ -589,8 +575,6 @@ export function createApp() {
           return c.json({ error: "Nothing to write down." }, 400);
         case "no-session":
           return c.json({ error: "Kith does not know that session." }, 404);
-        case "nobody-running-it":
-          return c.json({ error: "Nobody is down as running that day." }, 403);
         default:
           return c.json({ error: "Only whoever ran it can write it up." }, 403);
       }
@@ -640,8 +624,6 @@ export function createApp() {
     c.json(await campaignStats(c.env, c.req.param("id"))),
   );
 
-  app.get("/api/game-days/stats", async (c) => c.json(await gameDayStats(c.env)));
-
   app.get("/api/campaigns/:id/history", async (c) =>
     c.json(await campaignHistory(c.env, c.req.param("id"))),
   );
@@ -658,19 +640,6 @@ export function createApp() {
   app.get("/api/campaigns/:id/polls", async (c) =>
     c.json(await campaignPolls(c.env, c.req.param("id"))),
   );
-
-  /**
-   * One game day: who holds a seat, who is behind them, and — separately — who
-   * was on the register for the session the day owns.
-   *
-   * Two lists, never merged. Signups attach to the day and attendance attaches
-   * to the session, and a page that showed one roster would imply a signup is an
-   * intent.
-   */
-  app.get("/api/game-days/:id/page", async (c) => {
-    const page = await gameDayPage(c.env, c.req.param("id"));
-    return page ? c.json(page) : c.json({ error: "Kith does not know that day." }, 404);
-  });
 
   /**
    * A month, as the grid draws it.
@@ -797,32 +766,6 @@ export function createApp() {
       return result.ok
         ? c.json({ id: result.pollId }, 201)
         : c.json({ error: result.error }, result.status);
-    }),
-  );
-
-  /**
-   * Opening seating on a day, locking it, calling it off.
-   *
-   * A console page rather than a fifth command — the rule the phase keeps
-   * testing. Opening seating is the one that does real work: it mints the day's
-   * session and arms the jobs that put it on a calendar, and `transition` is
-   * where all of that lives. This route reads a state and hands over.
-   */
-  app.post("/api/game-days/:id/transition", async (c) =>
-    refusable(c, async () => {
-      const { to } = (await c.req.json()) as { to?: GameDayState };
-      if (!to) return c.json({ error: "which state?" }, 400);
-
-      try {
-        return c.json(await transitionGameDay(c.env, c.req.param("id"), to, c.get("userId")));
-      } catch (error) {
-        // An illegal move is the domain saying no to what was asked — a sentence
-        // meant to be read, not a failure to log.
-        if (error instanceof IllegalDayTransition) {
-          return c.json({ error: error.message }, 400);
-        }
-        throw error;
-      }
     }),
   );
 
@@ -987,8 +930,8 @@ async function ics(
   return c.text(body, 200, headers);
 }
 
-function tableKind(raw: string): "campaign" | "game-day" | undefined {
-  return raw === "campaign" || raw === "game-day" ? raw : undefined;
+function tableKind(raw: string): "campaign" | undefined {
+  return raw === "campaign" ? raw : undefined;
 }
 
 async function refusable(

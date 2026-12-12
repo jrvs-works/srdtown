@@ -6,24 +6,22 @@ import { isProvisional } from "./server-door.ts";
 /**
  * Who counts as "the people on it" for `members` visibility: a campaign's
  * roster or live forming signups (In or Interested, and not held for somebody
- * still waiting to be let into the server); a game day's live seats, its queue, and its
- * host. The listing reads the same rows; this is the same answer for links
- * and pages.
+ * still waiting to be let into the server). The listing reads the same rows;
+ * this is the same answer for links and pages.
  */
 export async function isMemberOf(
   env: Env,
-  kind: "campaign" | "game-day",
+  _kind: "campaign",
   id: string,
   userId: string | undefined,
 ): Promise<boolean> {
   if (!userId) return false;
-  const d = db(env);
-  const claim = await d
+  const claim = await db(env)
     .select({ userId: schema.signups.userId })
     .from(schema.signups)
     .where(
       and(
-        eq(schema.signups.targetType, kind === "campaign" ? "campaign_forming" : "game_day"),
+        eq(schema.signups.targetType, "campaign_forming"),
         eq(schema.signups.targetId, id),
         eq(schema.signups.userId, userId),
         inArray(schema.signups.state, ["in", "waitlisted", "interested"]),
@@ -33,47 +31,32 @@ export async function isMemberOf(
   // A signup held for somebody still waiting to be let into the server is a
   // place, not membership: members-only pages wait until they're in.
   if (claim && !(await isProvisional(env, userId))) return true;
-
-  if (kind === "campaign") {
-    const member = await d
-      .select({ userId: schema.campaignMembers.userId })
-      .from(schema.campaignMembers)
-      .where(and(eq(schema.campaignMembers.campaignId, id), eq(schema.campaignMembers.userId, userId)))
-      .get();
-    return member !== undefined;
-  }
-  const day = await d
-    .select({ host: schema.gameDays.hostUserId })
-    .from(schema.gameDays)
-    .where(eq(schema.gameDays.id, id))
-    .get();
-  return day?.host === userId;
+  return onRoster(env, id, userId);
 }
 
-/** The URL kind ("game-day") and the table kind ("game_day") for one target. */
-export function targetType(kind: "campaign" | "game-day"): "campaign" | "game_day" {
-  return kind === "campaign" ? "campaign" : "game_day";
+/** The table kind links and pages are stored under. */
+export function targetType(_kind: "campaign"): "campaign" {
+  return "campaign";
 }
 
 /**
  * Who a game's calendar is for: the players actually in it. A campaign's
- * roster, or an In signup while it is still forming; a game day's In seats and
- * its host. Interested and waitlisted are not in yet, so they get no feed link.
+ * roster, or an In signup while it is still forming. Interested and
+ * waitlisted are not in yet, so they get no feed link.
  */
 export async function isPlayingIn(
   env: Env,
-  kind: "campaign" | "game-day",
+  _kind: "campaign",
   id: string,
   userId: string | undefined,
 ): Promise<boolean> {
   if (!userId) return false;
-  const d = db(env);
-  const seat = await d
+  const seat = await db(env)
     .select({ userId: schema.signups.userId })
     .from(schema.signups)
     .where(
       and(
-        eq(schema.signups.targetType, kind === "campaign" ? "campaign_forming" : "game_day"),
+        eq(schema.signups.targetType, "campaign_forming"),
         eq(schema.signups.targetId, id),
         eq(schema.signups.userId, userId),
         eq(schema.signups.state, "in"),
@@ -81,14 +64,14 @@ export async function isPlayingIn(
     )
     .get();
   if (seat && !(await isProvisional(env, userId))) return true;
-  if (kind === "campaign") {
-    const member = await d
-      .select({ userId: schema.campaignMembers.userId })
-      .from(schema.campaignMembers)
-      .where(and(eq(schema.campaignMembers.campaignId, id), eq(schema.campaignMembers.userId, userId)))
-      .get();
-    return member !== undefined;
-  }
-  const day = await d.select({ host: schema.gameDays.hostUserId }).from(schema.gameDays).where(eq(schema.gameDays.id, id)).get();
-  return day?.host === userId;
+  return onRoster(env, id, userId);
+}
+
+async function onRoster(env: Env, campaignId: string, userId: string): Promise<boolean> {
+  const member = await db(env)
+    .select({ userId: schema.campaignMembers.userId })
+    .from(schema.campaignMembers)
+    .where(and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.userId, userId)))
+    .get();
+  return member !== undefined;
 }

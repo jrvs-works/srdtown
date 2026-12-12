@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
-import { circleOfCampaign, circleOfGameDay } from "../circles/index.ts";
+import { circleOfCampaign } from "../circles/index.ts";
 import { requireGuildId } from "../db/settings.ts";
 import { throughGovernor } from "../discord/governor.ts";
 import { searchGuildMembers } from "../discord/rest.ts";
@@ -15,11 +15,7 @@ import { atTheDoor, checkLater, isProvisional } from "./server-door.ts";
 import { roleJob } from "./game-role.ts";
 import { listingFor } from "./listings.ts";
 import { ANONYMOUS } from "./visibility.ts";
-import { campaignTarget, dayTarget, track } from "../obs/funnel.ts";
-
-function claimTarget(targetType: ClaimTarget, targetId: string): string {
-  return targetType === "campaign_forming" ? campaignTarget(targetId) : dayTarget(targetId);
-}
+import { campaignTarget, track } from "../obs/funnel.ts";
 
 /**
  * "I'm interested" from somebody who fell off Discord sign-in, by typed
@@ -35,7 +31,7 @@ function claimTarget(targetType: ClaimTarget, targetId: string): string {
  * signed a member up and gave them a role would be an identity system of its
  * own. (Discord is the only one.)
  */
-export type ClaimTarget = "campaign_forming" | "game_day";
+export type ClaimTarget = "campaign_forming";
 export const TELL_JOB = "interest.tell";
 export const CONFIRM_JOB = "interest.confirm";
 /** No single listing collects more typed names than this. */
@@ -89,7 +85,7 @@ export async function addClaim(
     .onConflictDoNothing()
     .returning({ id: schema.interestClaims.id });
   if (inserted.length === 0) return "already";
-  await track(env, "claim.noted", { target: claimTarget(targetType, targetId), detail: `claim ${id}` });
+  await track(env, "claim.noted", { target: campaignTarget(targetId), detail: `claim ${id}` });
   await rearm(d, [{ id: `${TELL_JOB}:${id}`, kind: TELL_JOB, payload: { claimId: id }, runAt: Math.floor(Date.now() / 1000) }]);
   return "noted";
 }
@@ -98,8 +94,7 @@ type Claim = typeof schema.interestClaims.$inferSelect;
 
 /** Whether the claim's game still takes signups, read as anybody would see it. */
 async function stillOpen(env: Env, claim: Claim): Promise<boolean> {
-  const kind = claim.targetType === "campaign_forming" ? "campaign" : "game-day";
-  return (await listingFor(env, kind, claim.targetId, ANONYMOUS))?.open ?? false;
+  return (await listingFor(env, "campaign", claim.targetId, ANONYMOUS))?.open ?? false;
 }
 
 export type ConfirmOutcome = "confirmed" | "closed" | "turned-away" | "not-signed-up";
@@ -119,27 +114,10 @@ async function confirm(env: Env, claim: Claim, actor: InteractionUser): Promise<
     console.warn("interest: membership check failed; checking again later", actor.id, error);
     await checkLater(env, actor.id);
   }
-  if (claim.targetType === "campaign_forming") {
-    const outcome = await joinForming(env, claim.targetId, actor.id, "interested");
-    if (outcome !== "interested" && outcome !== "unchanged") return "not-signed-up";
-    if (outcome === "interested" && !(await isProvisional(env, actor.id))) {
-      await rearm(db(env), [roleJob(actor.id, claim.targetId)]);
-    }
-  } else {
-    const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(claim.targetId));
-    await lock.takeSeat({ gameDayId: claim.targetId, actor, prefer: "interested" });
-    const held = await db(env)
-      .select({ state: schema.signups.state })
-      .from(schema.signups)
-      .where(
-        and(
-          eq(schema.signups.targetType, "game_day"),
-          eq(schema.signups.targetId, claim.targetId),
-          eq(schema.signups.userId, actor.id),
-        ),
-      )
-      .get();
-    if (!held || held.state === "out") return "not-signed-up";
+  const outcome = await joinForming(env, claim.targetId, actor.id, "interested");
+  if (outcome !== "interested" && outcome !== "unchanged") return "not-signed-up";
+  if (outcome === "interested" && !(await isProvisional(env, actor.id))) {
+    await rearm(db(env), [roleJob(actor.id, claim.targetId)]);
   }
   await db(env)
     .update(schema.interestClaims)
@@ -185,7 +163,7 @@ export async function confirmClaimsNow(env: Env, userId: string): Promise<number
       console.log("interest: confirm on sign-in", claim.id, outcome);
       if (outcome === "confirmed") {
         confirmed++;
-        await track(env, "claim.confirmed", { userId, target: claimTarget(claim.targetType, claim.targetId) });
+        await track(env, "claim.confirmed", { userId, target: campaignTarget(claim.targetId) });
       }
     } catch (error) {
       console.warn("interest: could not confirm claim on sign-in", claim.id, error);
@@ -209,19 +187,9 @@ async function memberNamed(env: Env, username: string, circleId: string): Promis
   }
 }
 
-async function targetName(env: Env, targetType: ClaimTarget, targetId: string): Promise<string> {
-  const d = db(env);
-  if (targetType === "campaign_forming") {
-    const row = await d.select({ name: schema.campaigns.name }).from(schema.campaigns).where(eq(schema.campaigns.id, targetId)).get();
-    return row?.name ?? targetId;
-  }
-  const row = await d
-    .select({ title: schema.gameDays.title, game: schema.games.name })
-    .from(schema.gameDays)
-    .leftJoin(schema.games, eq(schema.gameDays.gameId, schema.games.id))
-    .where(eq(schema.gameDays.id, targetId))
-    .get();
-  return row?.title ?? row?.game ?? "a game day";
+async function targetName(env: Env, targetId: string): Promise<string> {
+  const row = await db(env).select({ name: schema.campaigns.name }).from(schema.campaigns).where(eq(schema.campaigns.id, targetId)).get();
+  return row?.name ?? targetId;
 }
 
 /**
@@ -234,12 +202,9 @@ export async function tellAboutClaim(env: Env, claimId: string): Promise<void> {
   // Signed in already, as that name: they're an ordinary signup, nothing to flag.
   if (!claim || claim.confirmedBy) return;
 
-  const name = escapeMarkdown(await targetName(env, claim.targetType, claim.targetId));
+  const name = escapeMarkdown(await targetName(env, claim.targetId));
   const handle = `@${escapeMarkdown(claim.username)}`;
-  const circleId =
-    claim.targetType === "campaign_forming"
-      ? await circleOfCampaign(env, claim.targetId)
-      : await circleOfGameDay(env, claim.targetId);
+  const circleId = await circleOfCampaign(env, claim.targetId);
   const member = await memberNamed(env, claim.username, circleId);
   const lines = [
     `Someone says they're **${handle}** on Discord and is Interested in **${name}**. They didn't finish signing in, so it isn't confirmed: no seat, no role.`,
@@ -248,7 +213,7 @@ export async function tellAboutClaim(env: Env, claimId: string): Promise<void> {
       : `Nobody in the Kith server goes by ${handle}. It becomes a real Interested signup if ${handle} signs in to Kith.`,
   ];
 
-  const runner = await runnerOf(env, claim.targetType === "campaign_forming" ? { campaignId: claim.targetId } : { gameDayId: claim.targetId });
+  const runner = await runnerOf(env, { campaignId: claim.targetId });
   const recipients = new Set([runner, await adminUser(env, circleId)].filter((id): id is string => Boolean(id)));
   if (recipients.size === 0) console.warn("interest: nobody to tell about claim", claimId);
   for (const to of recipients) {

@@ -6,14 +6,13 @@ import { createApp } from "../src/http/app.ts";
 import { InteractionType } from "../src/discord/types.ts";
 import { fakeDiscord } from "./discord.ts";
 import { openPollFromConsole } from "../src/console/polls.ts";
-import { FIND_A_DAY } from "../src/discord/interactions.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { resetSettings } from "./reset-settings.ts";
 
 /**
- * A poll with no target — date-finding for the whole server. The rule under test
- * throughout is that the command surface stays at four: this is a console page
- * and a synthetic autocomplete choice, never a fifth command.
+ * A poll with no session. Kith runs campaigns only, so the one poll without a
+ * session is a forming campaign's search for its slot; there is no game day for
+ * a poll to go looking for on its own, from the console or from Discord.
  */
 const realFetch = globalThis.fetch;
 const discord = await fakeDiscord();
@@ -24,6 +23,12 @@ const DATES = "2026-10-01 19:00\n2026-10-08 19:00";
 
 async function game(id: string, name: string, minPlayers: number | null) {
   await db(env).insert(schema.games).values({ id, name, minPlayers, maxPlayers: 6 });
+}
+
+async function campaign(id: string, state: "FORMING" | "RUNNING") {
+  await db(env)
+    .insert(schema.campaigns)
+    .values({ id, name: id, kind: "run", gameId: "blades", state, circleId: FIRST_CIRCLE_ID });
 }
 
 async function person(id: string) {
@@ -55,7 +60,6 @@ beforeEach(async () => {
     "poll_responses",
     "poll_dates",
     "date_polls",
-    "game_days",
     "campaign_members",
     "jobs",
     "sessions",
@@ -78,118 +82,65 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-describe("what an untargeted poll must say", () => {
-  it("is refused by name without a game", async () => {
-    expect(
-      await openPollFromConsole(env, { gameDayKind: "single", dates: DATES }, "ada"),
-    ).toMatchObject({ ok: false, error: "which game is it for?", status: 400 });
+describe("a poll with no session", () => {
+  it("is refused when it names no campaign", async () => {
+    await game("blades", "Blades in the Dark", 3);
+    expect(await openPollFromConsole(env, { gameId: "blades", dates: DATES }, "ada")).toMatchObject({
+      ok: false,
+      status: 400,
+    });
     expect(await polls()).toEqual([]);
   });
 
-  it("is refused by name without a kind", async () => {
+  it("is refused for a campaign that is already running", async () => {
     await game("blades", "Blades in the Dark", 3);
+    await campaign("umbra", "RUNNING");
+    expect(await openPollFromConsole(env, { campaignId: "umbra", dates: DATES }, "ada")).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(await polls()).toEqual([]);
+  });
+
+  it("opens for a forming campaign, which is looking for its slot", async () => {
+    await game("blades", "Blades in the Dark", 3);
+    await campaign("umbra", "FORMING");
     expect(
-      await openPollFromConsole(env, { gameId: "blades", dates: DATES }, "ada"),
-    ).toMatchObject({ ok: false, error: "one table or several?", status: 400 });
+      await openPollFromConsole(env, { campaignId: "umbra", gameId: "blades", dates: DATES }, "ada"),
+    ).toMatchObject({ ok: true });
+    expect((await polls())[0]).toMatchObject({
+      campaignId: "umbra",
+      targetSessionId: null,
+      winRule: "min_players",
+      winThreshold: 3,
+    });
   });
 
   it("is refused without dates", async () => {
     await game("blades", "Blades in the Dark", 3);
-    expect(
-      await openPollFromConsole(env, { gameId: "blades", gameDayKind: "single" }, "ada"),
-    ).toMatchObject({ ok: false, status: 400 });
-  });
-});
-
-describe("the win rule it gets", () => {
-  it("takes the threshold from the game row, not from a constant", async () => {
-    await game("blades", "Blades in the Dark", 3);
-
-    await openPollFromConsole(
-      env,
-      { gameId: "blades", gameDayKind: "single", dates: DATES },
-      "ada",
-    );
-
-    // That number is already the answer to "how many does it take"; having it in
-    // two places is having it wrong in one.
-    expect((await polls())[0]).toMatchObject({ winRule: "min_players", winThreshold: 3 });
-  });
-
-  it("falls back rather than inventing a threshold nobody agreed to", async () => {
-    await game("freeform", "Something Freeform", null);
-
-    await openPollFromConsole(
-      env,
-      { gameId: "freeform", gameDayKind: "multi", dates: DATES },
-      "ada",
-    );
-
-    expect((await polls())[0]).toMatchObject({ winRule: "best_available", winThreshold: null });
-  });
-
-  it("lets an explicit rule override the default", async () => {
-    await game("blades", "Blades in the Dark", 3);
-
-    await openPollFromConsole(
-      env,
-      {
-        gameId: "blades",
-        gameDayKind: "single",
-        dates: DATES,
-        winRule: "organiser_picks",
-      },
-      "ada",
-    );
-
-    expect((await polls())[0]).toMatchObject({ winRule: "organiser_picks" });
+    await campaign("umbra", "FORMING");
+    expect(await openPollFromConsole(env, { campaignId: "umbra" }, "ada")).toMatchObject({
+      ok: false,
+      status: 400,
+    });
   });
 
   it("refuses a rule Kith does not have", async () => {
     await game("blades", "Blades in the Dark", 3);
-
+    await campaign("umbra", "FORMING");
     expect(
-      await openPollFromConsole(
-        env,
-        { gameId: "blades", gameDayKind: "single", dates: DATES, winRule: "vibes" },
-        "ada",
-      ),
+      await openPollFromConsole(env, { campaignId: "umbra", dates: DATES, winRule: "vibes" }, "ada"),
     ).toMatchObject({ ok: false, status: 400 });
     expect(await polls()).toEqual([]);
   });
 });
 
-describe("several at once", () => {
-  it("does not refuse a second untargeted poll", async () => {
-    await game("blades", "Blades in the Dark", 3);
-    const body = { gameId: "blades", gameDayKind: "single" as const, dates: DATES };
-
-    expect(await openPollFromConsole(env, body, "ada")).toMatchObject({ ok: true });
-    expect(await openPollFromConsole(env, body, "ada")).toMatchObject({ ok: true });
-
-    // The partial unique index is scoped to non-null targets. A server can have
-    // several of these open, and often will.
-    expect(await polls()).toHaveLength(2);
-  });
-
-  it("puts them in the scheduling channel", async () => {
-    await game("blades", "Blades in the Dark", 3);
-    await openPollFromConsole(
-      env,
-      { gameId: "blades", gameDayKind: "single", dates: DATES },
-      "ada",
-    );
-
-    expect((await polls())[0]).toMatchObject({ discordChannelId: "chan-scheduling" });
-  });
-});
-
-describe("the two ways in", () => {
+describe("the ways in", () => {
   it("keeps the console route behind the same gate as everything else", async () => {
     const res = await app.fetch(
       new Request("https://kith.test/api/polls", {
         method: "POST",
-        body: JSON.stringify({ gameId: "blades", gameDayKind: "single", dates: DATES }),
+        body: JSON.stringify({ campaignId: "umbra", dates: DATES }),
       }),
       discord.env(env),
     );
@@ -198,65 +149,27 @@ describe("the two ways in", () => {
     expect(await polls()).toEqual([]);
   });
 
-  it("offers the synthetic choice only to an organiser", async () => {
-    const without = await app.fetch(await autocomplete([]), discord.env(env));
-    const withRole = await app.fetch(await autocomplete([ORGANISER_ROLE]), discord.env(env));
-
+  it("offers no 'find a new day' choice in Discord, organiser or not", async () => {
     const values = async (res: Response) =>
       ((await res.json()) as { data: { choices: { value: string }[] } }).data.choices.map(
         (choice) => choice.value,
       );
-
-    expect(await values(without)).not.toContain(FIND_A_DAY);
-    expect(await values(withRole)).toContain(FIND_A_DAY);
+    const withRole = await app.fetch(await autocomplete([ORGANISER_ROLE]), discord.env(env));
+    expect(await values(withRole)).not.toContain("new-day");
   });
 
-  it("gives no organiser powers in a server Kith has no circle for", async () => {
+  it("treats the old sentinel as a session Kith does not know", async () => {
     const res = await app.fetch(
       await discord.request({
         type: InteractionType.APPLICATION_COMMAND,
-        data: { name: "reschedule", options: [{ name: "event", value: FIND_A_DAY }] },
-        member: { user: { id: "ada", username: "ada", global_name: null }, roles: [ORGANISER_ROLE] },
-        guild_id: "somebody-elses-server",
-      }),
-      discord.env(env),
-    );
-    expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      "Only an organiser",
-    );
-  });
-
-  it("checks the role again when somebody types the sentinel", async () => {
-    const res = await app.fetch(
-      await discord.request({
-        type: InteractionType.APPLICATION_COMMAND,
-        data: { name: "reschedule", options: [{ name: "event", value: FIND_A_DAY }] },
-        member: { user: { id: "ada", username: "ada", global_name: null }, roles: [] },
-        guild_id: "g1",
-      }),
-      discord.env(env),
-    );
-
-    // The suggestion is a convenience, not the access check — a person can type
-    // any value they like.
-    expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      "Only an organiser",
-    );
-  });
-
-  it("sends an organiser to the console page rather than growing a fifth command", async () => {
-    const res = await app.fetch(
-      await discord.request({
-        type: InteractionType.APPLICATION_COMMAND,
-        data: { name: "reschedule", options: [{ name: "event", value: FIND_A_DAY }] },
+        data: { name: "reschedule", options: [{ name: "event", value: "new-day" }] },
         member: { user: { id: "ada", username: "ada", global_name: null }, roles: [ORGANISER_ROLE] },
         guild_id: "g1",
       }),
       discord.env(env),
     );
-
-    // If opening a poll here seems to want its own command, that is the console
-    // needing a page — which is what it got.
-    expect(((await res.json()) as { data: { content: string } }).data.content).toContain("console");
+    expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
+      "Kith does not know that session",
+    );
   });
 });

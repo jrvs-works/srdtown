@@ -88,7 +88,7 @@ export async function circleIdsOf(env: Env, userId: string): Promise<string[]> {
   ];
 }
 
-/** The circles of the forming campaigns and game days somebody is signed up to. */
+/** The circles of the forming campaigns somebody is signed up to. */
 async function signupCircles(env: Env, userId: string): Promise<string[]> {
   const d = db(env);
   const rows = await d
@@ -97,14 +97,11 @@ async function signupCircles(env: Env, userId: string): Promise<string[]> {
     .where(eq(schema.signups.userId, userId))
     .all();
   const campaignIds = rows.filter((r) => r.type === "campaign_forming").map((r) => r.id);
-  const dayIds = rows.filter((r) => r.type === "game_day").map((r) => r.id);
-  const [campaigns, days] = await Promise.all([
-    campaignIds.length
-      ? d.select({ circleId: schema.campaigns.circleId }).from(schema.campaigns).where(inArray(schema.campaigns.id, campaignIds)).all()
-      : [],
-    dayIds.length
-      ? d.select({ circleId: schema.gameDays.circleId }).from(schema.gameDays).where(inArray(schema.gameDays.id, dayIds)).all()
-      : [],
-  ]);
-  return [...campaigns, ...days].map(circleOf);
+  if (campaignIds.length === 0) return [];
+  const campaigns = await d
+    .select({ circleId: schema.campaigns.circleId })
+    .from(schema.campaigns)
+    .where(inArray(schema.campaigns.id, campaignIds))
+    .all();
+  return campaigns.map(circleOf);
 }

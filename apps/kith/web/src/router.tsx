@@ -5,7 +5,7 @@ import { Header } from "./components/Header.tsx";
 import { SiteFooter } from "./components/SiteFooter.tsx";
 import { Home } from "./pages/Home.tsx";
 import { Games } from "./pages/Games.tsx";
-import { GameHome, PublicDay } from "./pages/GameHome.tsx";
+import { GameHome } from "./pages/GameHome.tsx";
 import { Join } from "./pages/Join.tsx";
 import { Agenda } from "./pages/Agenda.tsx";
 import { Profile } from "./pages/Profile.tsx";
@@ -37,10 +37,8 @@ function Shell() {
 
 function PublicOnly() {
   // Read once: while the redirect below is under way the router's location is
-  // already the target, and reading it again would send a game day on to "/".
+  // already the target, and reading it again would send it on to "/".
   const [path] = useState(() => window.location.pathname);
-  const day = path.match(/^\/table\/game-day\/([^/]+)/);
-  if (day) return <PublicDay id={decodeURIComponent(day[1]!)} />;
   const game = path.match(/^\/(?:games|table\/campaign)\/([^/]+)/);
   if (game) return <Navigate to="/games/$slug" params={{ slug: decodeURIComponent(game[1]!) }} replace />;
   return <Navigate to="/" replace />;

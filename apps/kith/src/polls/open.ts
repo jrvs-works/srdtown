@@ -12,6 +12,7 @@ import type { ParsedDate } from "./parse-dates.ts";
 import type { WinRule } from "./win-rule.ts";
 import type { InteractionUser } from "../discord/types.ts";
 import { circleForPoll } from "../circles/index.ts";
+import { isFormingPoll } from "./anchor.ts";
 
 /**
  * Writing a poll and asking for it to be posted.
@@ -29,24 +30,8 @@ export type OpenResult =
   | { ok: true; pollId: string }
   | { ok: false; reason: "already-open"; pollId?: string }
   | { ok: false; reason: "no-channel" }
-  | { ok: false; reason: "needs-game" }
-  | { ok: false; reason: "needs-kind" }
+  | { ok: false; reason: "needs-campaign" }
   | { ok: false; reason: "no-dates" };
-
-/**
- * What a poll with no target is for.
- *
- * A poll that names a session is asking "when instead?". A poll that names none
- * is looking for a day that does not exist yet — which needs to know what would
- * be played on it and whether it is one table or several, because those are the
- * two things the announcement and the seating both read.
- */
-export interface Untargeted {
-  gameId: string;
-  gameDayKind: "single" | "multi";
-  winRule?: WinRule | undefined;
-  winThreshold?: number | undefined;
-}
 
 export async function openPoll(
   env: Env,
@@ -55,7 +40,6 @@ export async function openPoll(
     targetSessionId,
     campaignId,
     gameId,
-    gameDayKind,
     winRule,
     winThreshold,
     channelId,
@@ -66,7 +50,6 @@ export async function openPoll(
     targetSessionId?: string | undefined;
     campaignId?: string | undefined;
     gameId?: string | undefined;
-    gameDayKind?: "single" | "multi" | undefined;
     winRule?: WinRule | undefined;
     winThreshold?: number | undefined;
     channelId: string | undefined;
@@ -78,13 +61,12 @@ export async function openPoll(
   if (dates.length === 0) return { ok: false, reason: "no-dates" };
 
   /**
-   * An untargeted poll has to say what it is for. Both are refused by name
-   * rather than defaulted, because a guess here is a game day nobody can
-   * announce and a seating plan phase 5 cannot size.
+   * A poll moves a session or finds a forming campaign its slot, so one with no
+   * session has to name a forming campaign. Kith runs campaigns only: there is
+   * no day for a poll to go looking for on its own.
    */
-  if (!targetSessionId) {
-    if (!gameId) return { ok: false, reason: "needs-game" };
-    if (!gameDayKind) return { ok: false, reason: "needs-kind" };
+  if (!targetSessionId && !(await isFormingPoll(env, campaignId ?? null))) {
+    return { ok: false, reason: "needs-campaign" };
   }
 
   await rememberUser(env, actor);
@@ -145,7 +127,6 @@ export async function openPoll(
         ...(parent ? { campaignId: parent } : {}),
         circleId,
         ...(gameId ? { gameId } : {}),
-        ...(gameDayKind ? { gameDayKind } : {}),
         winRule: derived.winRule,
         ...(derived.winThreshold !== undefined ? { winThreshold: derived.winThreshold } : {}),
         openedBy: actor.id,
@@ -261,7 +242,7 @@ async function defaultRuleFor(
    * The rule is asked, not re-derived. `quorumOf` is the single place that knows
    * when a campaign is unanimous, and a second copy of that test here would be one
    * that disagrees with the post by the phase after next. Everything else — a
-   * forming campaign, a game day, a campaign with nobody entered, one that set a
+   * forming campaign, a campaign with nobody entered, one that set a
    * quorum — keeps `best_available`, which is what a poll about a table still being
    * found should have.
    */

@@ -35,7 +35,7 @@ import {
  */
 
 const unixNow = () => Math.floor(Date.now() / 1000);
-const TableKind = z.enum(["campaign", "game-day"]);
+const TableKind = z.enum(["campaign"]);
 const TableParams = z.object({ kind: TableKind, id: z.string().min(1).max(80) });
 
 const sessionRoute = createRoute({

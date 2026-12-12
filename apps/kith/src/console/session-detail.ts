@@ -99,7 +99,7 @@ export async function sessionDetail(
     startsAt: session.startsAt,
     endsAt: session.endsAt,
     state: session.state,
-    location: session.location ?? target.gameDay?.venue ?? null,
+    location: session.location ?? null,
     campaignId: session.campaignId,
     gameDayId: session.gameDayId,
     quorum: quorumOf(target, rows),

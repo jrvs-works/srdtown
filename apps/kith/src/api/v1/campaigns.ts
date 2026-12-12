@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Env } from "../../env.ts";
 import { db, schema } from "../../db/index.ts";
-import { circleOf, circleOfCampaign, circleOfGameDay } from "../../circles/index.ts";
+import { circleOf, circleOfCampaign } from "../../circles/index.ts";
 import { homeBase, type CampaignHome } from "../../hub/home-base.ts";
 import { listingFor } from "../../hub/listings.ts";
 import { isPlayingIn } from "../../hub/membership.ts";
@@ -46,11 +46,10 @@ export async function agendaOf(env: Env, userId: string, now: Date): Promise<z.i
 async function testsHiddenFrom(
   env: Env,
   userId: string,
-  rows: { sessionId: string; campaignId: string | null; gameDayId: string | null }[],
+  rows: { sessionId: string; campaignId: string | null }[],
 ): Promise<Set<string>> {
   const d = db(env);
   const campaignIds = [...new Set(rows.flatMap((r) => (r.campaignId ? [r.campaignId] : [])))];
-  const dayIds = [...new Set(rows.flatMap((r) => (r.gameDayId ? [r.gameDayId] : [])))];
   const testCircle = new Map<string, string>();
   if (campaignIds.length) {
     for (const c of await d
@@ -61,19 +60,9 @@ async function testsHiddenFrom(
       if (c.staging === 1) testCircle.set(`c:${c.id}`, circleOf(c));
     }
   }
-  if (dayIds.length) {
-    for (const day of await d
-      .select({ id: schema.gameDays.id, staging: schema.games.staging, circleId: schema.gameDays.circleId })
-      .from(schema.gameDays)
-      .leftJoin(schema.games, eq(schema.gameDays.gameId, schema.games.id))
-      .where(inArray(schema.gameDays.id, dayIds))
-      .all()) {
-      if (day.staging === 1) testCircle.set(`d:${day.id}`, circleOf(day));
-    }
-  }
   const hidden = new Set<string>();
   for (const row of rows) {
-    const circleId = testCircle.get(row.campaignId ? `c:${row.campaignId}` : `d:${row.gameDayId}`);
+    const circleId = row.campaignId ? testCircle.get(`c:${row.campaignId}`) : undefined;
     if (circleId && !(await viewerIn(env, userId, circleId)).organiser) hidden.add(row.sessionId);
   }
   return hidden;
@@ -156,18 +145,14 @@ export async function sessionOf(env: Env, id: string, userId: string | undefined
   const session = await d.select().from(schema.sessions).where(eq(schema.sessions.id, id)).get();
   if (!session) return undefined;
 
-  const kind = session.campaignId ? "campaign" : "game-day";
-  const parentId = session.campaignId ?? session.gameDayId;
-  if (!parentId) return undefined;
-  const circleId = session.campaignId
-    ? await circleOfCampaign(env, session.campaignId)
-    : await circleOfGameDay(env, parentId);
-  const viewer = await viewerIn(env, userId, circleId);
+  const campaignId = session.campaignId;
+  if (!campaignId) return undefined;
+  const viewer = await viewerIn(env, userId, await circleOfCampaign(env, campaignId));
   // Seeing the table at all comes first: a test game stays an organiser's.
-  if (!(await listingFor(env, kind, parentId, viewer))) return undefined;
-  // At the table means playing in it: the roster, an In seat, the host. Not
-  // somebody Interested or on the waitlist.
-  if (!viewer.organiser && !(await isPlayingIn(env, kind, parentId, userId))) return undefined;
+  if (!(await listingFor(env, "campaign", campaignId, viewer))) return undefined;
+  // At the table means playing in it: the roster, or an In seat. Not somebody
+  // Interested or on the waitlist.
+  if (!viewer.organiser && !(await isPlayingIn(env, "campaign", campaignId, userId))) return undefined;
 
   const answers = await d
     .select({ user: schema.users, intent: schema.attendance.intent })
@@ -179,7 +164,6 @@ export async function sessionOf(env: Env, id: string, userId: string | undefined
   return Session.parse({
     id: session.id,
     campaignId: session.campaignId,
-    gameDayId: session.gameDayId,
     number: session.number,
     title: session.title,
     startsAt: session.startsAt,

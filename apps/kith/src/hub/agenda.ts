@@ -1,4 +1,4 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from "../db/settings.ts";
@@ -12,12 +12,11 @@ import { HOME_CIRCLE } from "../circles/index.ts";
  *
  * The numbers are the console's and the bot's, from the one query; this file
  * only decides which rows a person sees and adds their own answer. `mine` is a
- * roster seat on the campaign or a seat at the game day. `public` adds what is
- * listed for anyone.
+ * roster seat on the campaign. `public` adds what is listed for anyone.
  */
 export interface HubAgendaRow extends AgendaRow {
   mine: boolean;
-  /** Whether they can say In / Maybe / Out: on the roster, seated, or hosting. Not the waitlist. */
+  /** Whether they can say In / Maybe / Out: on the roster. */
   canAnswer: boolean;
   /** Their answer, or null for "has not said" (which is not "out"). */
   myIntent: "in" | "out" | "maybe" | null;
@@ -42,11 +41,8 @@ export async function agendaFor(
 
   const d = db(env);
   const campaignIds = unique(agenda.rows.map((r) => r.campaignId));
-  const dayIds = unique(agenda.rows.map((r) => r.gameDayId));
 
   const myCampaigns = new Set<string>();
-  const myDays = new Set<string>();
-  const answering = new Set<string>();
   const intents = new Map<string, HubAgendaRow["myIntent"]>();
 
   const visibility = new Map<string, string>();
@@ -56,30 +52,9 @@ export async function agendaFor(
       .from(schema.campaigns)
       .where(inArray(schema.campaigns.id, ids))
       .all()) {
-      visibility.set(`c:${row.id}`, siteVisibility(row.visibility, row.staging));
+      visibility.set(row.id, siteVisibility(row.visibility, row.staging));
     }
   }
-  for (const ids of chunks(dayIds)) {
-    for (const row of await d
-      .select({
-        id: schema.gameDays.id,
-        visibility: schema.gameDays.visibility,
-        host: schema.gameDays.hostUserId,
-        staging: schema.games.staging,
-      })
-      .from(schema.gameDays)
-      .leftJoin(schema.games, eq(schema.gameDays.gameId, schema.games.id))
-      .where(inArray(schema.gameDays.id, ids))
-      .all()) {
-      visibility.set(`d:${row.id}`, siteVisibility(row.visibility, row.staging));
-      // A host is on their own day, seat or no seat, as `isMemberOf` says.
-      if (viewer.userId && row.host === viewer.userId) {
-        myDays.add(row.id);
-        answering.add(row.id);
-      }
-    }
-  }
-
   if (viewer.userId) {
     const userId = viewer.userId;
     for (const row of await d
@@ -88,20 +63,6 @@ export async function agendaFor(
       .where(eq(schema.campaignMembers.userId, userId))
       .all()) {
       myCampaigns.add(row.id);
-    }
-    for (const row of await d
-      .select({ id: schema.signups.targetId, state: schema.signups.state })
-      .from(schema.signups)
-      .where(
-        and(
-          eq(schema.signups.targetType, "game_day"),
-          eq(schema.signups.userId, userId),
-          or(eq(schema.signups.state, "in"), eq(schema.signups.state, "waitlisted")),
-        ),
-      )
-      .all()) {
-      myDays.add(row.id);
-      if (row.state === "in") answering.add(row.id);
     }
     for (const ids of chunks(agenda.rows.map((r) => r.sessionId))) {
       for (const row of await d
@@ -116,13 +77,12 @@ export async function agendaFor(
 
   const rows: HubAgendaRow[] = [];
   for (const row of agenda.rows) {
-    const mine = row.campaignId ? myCampaigns.has(row.campaignId) : row.gameDayId ? myDays.has(row.gameDayId) : false;
-    const key = row.campaignId ? `c:${row.campaignId}` : `d:${row.gameDayId}`;
-    const vis = (visibility.get(key) ?? "members") as "public" | "members" | "organisers";
+    if (!row.campaignId) continue;
+    const mine = myCampaigns.has(row.campaignId);
+    const vis = (visibility.get(row.campaignId) ?? "members") as "public" | "members" | "organisers";
     const wanted = scope === "mine" ? mine : mine || canSee(vis, viewer, mine);
     if (!wanted) continue;
-    const canAnswer = row.campaignId ? myCampaigns.has(row.campaignId) : row.gameDayId ? answering.has(row.gameDayId) : false;
-    rows.push({ ...row, mine, canAnswer, myIntent: intents.get(row.sessionId) ?? null });
+    rows.push({ ...row, mine, canAnswer: mine, myIntent: intents.get(row.sessionId) ?? null });
   }
   return { asOf: agenda.asOf, rows };
 }

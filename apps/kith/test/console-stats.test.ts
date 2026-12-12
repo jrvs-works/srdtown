@@ -7,20 +7,19 @@ import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import { SESSION_CONFIRMED, SESSION_MOVED } from "../src/db/audit.ts";
 import { loadCampaignAttendance } from "../src/stats/campaign.ts";
 import { loadScheduleStats } from "../src/stats/schedule.ts";
-import { loadDaysStats } from "../src/stats/game-day.ts";
 import type { Env, OutboxMessage } from "../src/env.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { resetSettings } from "./reset-settings.ts";
 
 /**
- * Two pages, and the promise that nothing on them reaches Discord.
+ * The campaign stats page, and the promise that nothing on them reaches Discord.
  *
  * #47's third checkbox is the one that could quietly stop being true: a stats
  * page is exactly the thing somebody later wants a weekly summary post hung off.
  * So the absence of a post is asserted here rather than reasoned about.
  *
  * The other claim is that each route is a *view*: the numbers it returns are the
- * ones the three compute functions produce for the same fixtures, never a second
+ * ones the compute functions produce for the same fixtures, never a second
  * implementation that drifts from them.
  */
 const app = createApp();
@@ -118,24 +117,6 @@ async function seed() {
         createdAt: at,
       });
   }
-
-  await db(env)
-    .insert(schema.gameDays)
-    .values({
-      id: "day-1",
-      kind: "single",
-      state: "LOCKED",
-      startsAt: MADE + 30 * 86_400,
-      endsAt: MADE + 30 * 86_400 + 4 * HOUR,
-      capacity: 4,
-      waitlistAtLock: 2,
-    });
-  await db(env)
-    .insert(schema.signups)
-    .values([
-      { targetType: "game_day", targetId: "day-1", userId: "b", state: "in" },
-      { targetType: "game_day", targetId: "day-1", userId: "1001", state: "waitlisted" },
-    ]);
 }
 
 beforeEach(async () => {
@@ -176,10 +157,6 @@ describe("who may read them", () => {
   it("refuses the campaign page without a session", async () => {
     expect((await get("/api/campaigns/umbra/stats", false)).status).toBe(401);
   });
-
-  it("refuses the game-day page without a session", async () => {
-    expect((await get("/api/game-days/stats", false)).status).toBe(401);
-  });
 });
 
 describe("each route is a view, not a second implementation", () => {
@@ -193,55 +170,14 @@ describe("each route is a view, not a second implementation", () => {
       schedule: await loadScheduleStats(env, "umbra"),
     });
   });
-
-  it("returns exactly what the game-day compute function produces", async () => {
-    const res = await get("/api/game-days/stats");
-    expect(res.status).toBe(200);
-
-    const body = (await res.json()) as { days: unknown[] };
-    expect(body.days).toEqual(await loadDaysStats(env));
-  });
-
-  it("averages the fill rate over the days that have one", async () => {
-    // A multi day has no fill rate. Folding its null in as a zero would drag the
-    // average down with evenings that were never going to be full.
-    await db(env)
-      .insert(schema.gameDays)
-      .values({
-        id: "day-2",
-        kind: "multi",
-        state: "LOCKED",
-        startsAt: MADE + 31 * 86_400,
-        endsAt: MADE + 31 * 86_400 + 4 * HOUR,
-        waitlistAtLock: 0,
-      });
-
-    const body = (await (await get("/api/game-days/stats")).json()) as {
-      averageFillRate: number | null;
-    };
-
-    // One seated of four on the only day with a capacity.
-    expect(body.averageFillRate).toBe(0.25);
-  });
-
-  it("says nothing rather than zero when no day has a capacity", async () => {
-    await env.DB.prepare("UPDATE game_days SET capacity = NULL, kind = 'multi'").run();
-
-    const body = (await (await get("/api/game-days/stats")).json()) as {
-      averageFillRate: number | null;
-    };
-
-    expect(body.averageFillRate).toBeNull();
-  });
 });
 
 describe("nothing reaches Discord", () => {
   it("leaves the outbox empty and posts no message", async () => {
     await get("/api/campaigns/umbra/stats");
-    await get("/api/game-days/stats");
 
     // #47's third checkbox, asserted rather than reasoned about. The only calls
-    // either request makes are the gate's own role reads.
+    // the request makes are the gate's own role reads.
     expect(sent).toEqual([]);
     expect(calls.every((url) => url.includes("/members/"))).toBe(true);
     expect(calls.some((url) => url.includes("/messages"))).toBe(false);
@@ -251,7 +187,6 @@ describe("nothing reaches Discord", () => {
     const before = await db(env).select().from(schema.auditLog).all();
 
     await get("/api/campaigns/umbra/stats");
-    await get("/api/game-days/stats");
 
     // A read that logged itself would be a write, and these are reads.
     expect(await db(env).select().from(schema.auditLog).all()).toEqual(before);

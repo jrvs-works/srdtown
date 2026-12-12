@@ -1,10 +1,9 @@
 import type { Env } from "../env.ts";
 import { loadCampaignAttendance, type CampaignAttendance } from "../stats/campaign.ts";
 import { loadScheduleStats, type ScheduleStats } from "../stats/schedule.ts";
-import { loadDaysStats, type DayStats } from "../stats/game-day.ts";
 
 /**
- * The two stats views, assembled from the three compute functions and nothing
+ * The campaign stats view, assembled from the compute functions and nothing
  * else.
  *
  * **Read-only in the strict sense.** Nothing here writes a row, enqueues a
@@ -28,30 +27,5 @@ export async function campaignStats(env: Env, campaignId: string): Promise<Campa
     campaignId,
     attendance: await loadCampaignAttendance(env, campaignId),
     schedule: await loadScheduleStats(env, campaignId),
-  };
-}
-
-export interface GameDayStats {
-  days: DayStats[];
-  /**
-   * The mean fill rate across the days that have one, or null when none does.
-   *
-   * Averaged over the days with a capacity only — a multi day has no fill rate,
-   * and folding its null in as a zero would drag the average down with evenings
-   * that were never going to be full.
-   */
-  averageFillRate: number | null;
-}
-
-export async function gameDayStats(env: Env): Promise<GameDayStats> {
-  const days = await loadDaysStats(env);
-  const rates = days
-    .map((day) => day.fillRate)
-    .filter((rate): rate is number => rate !== null);
-
-  return {
-    days,
-    averageFillRate:
-      rates.length === 0 ? null : rates.reduce((a, b) => a + b, 0) / rates.length,
   };
 }

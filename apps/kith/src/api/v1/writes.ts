@@ -7,12 +7,12 @@ import type { Viewer } from "../../hub/visibility.ts";
 import { atTheDoor, checkLater, isProvisional } from "../../hub/server-door.ts";
 import { loadProjectionTarget } from "../../projection/target.ts";
 import { takesIntent } from "../../sessions/lifecycle.ts";
-import { campaignTarget, dayTarget, track } from "../../obs/funnel.ts";
+import { campaignTarget, track } from "../../obs/funnel.ts";
 import { joinForming, leaveForming, type FormingOutcome } from "../../campaigns/forming-signup.ts";
 import { rearm } from "../../jobs/arm.ts";
 import { roleJob } from "../../hub/game-role.ts";
 import { answerPoll } from "../../polls/respond.ts";
-import { pollAccess } from "./days-polls.ts";
+import { pollAccess } from "./polls.ts";
 import { freshViewerIn } from "./viewer.ts";
 
 /**
@@ -61,43 +61,6 @@ export async function answerSession(
   // as it would if the two buttons were pressed one after the other.
   if (note !== undefined) await lock.setNote({ sessionId, actor, note });
   return { ok: true };
-}
-
-/**
- * A seat at a game day: take one (`seat`), queue (`waitlist`), say you're
- * interested, or give it back (`out`). Somebody not in the Kith server is
- * asked about and their signup held for them; only a "not this time" refuses.
- * The door is still the home circle's server (`src/hub/server-door.ts`): a
- * door per circle comes with the dashboard (phase 11). The caller passes a
- * viewer asked afresh (`freshViewerIn`), since this is a write.
- */
-export async function seatAtDay(
-  env: Env,
-  gameDayId: string,
-  actor: InteractionUser,
-  action: "seat" | "waitlist" | "interested" | "out",
-  viewer: Viewer,
-): Promise<{ ok: true; listing: Listing | undefined } | Refused> {
-  const listing = await listingFor(env, "game-day", gameDayId, viewer);
-  if (!listing) return { refused: "unknown", message: "Kith has no listing here, or it is not public." };
-  if (!listing.open) return { refused: "closed", message: "Seating for that day is closed." };
-  if (action !== "out") {
-    const refused = await doorRefusal(env, actor.id);
-    if (refused) return refused;
-  }
-
-  const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(gameDayId));
-  if (action === "out") await lock.leaveSeat({ gameDayId, actor });
-  else {
-    const before = await daySignup(env, gameDayId, actor.id);
-    await lock.takeSeat({ gameDayId, actor, prefer: action });
-    const after = await daySignup(env, gameDayId, actor.id);
-    // Only a signup that wasn't there before: a repeat click is not another.
-    if (after && after !== "out" && (!before || before === "out")) {
-      await track(env, "signup.made", { userId: actor.id, target: dayTarget(gameDayId), detail: after });
-    }
-  }
-  return { ok: true, listing: await listingFor(env, "game-day", gameDayId, viewer) };
 }
 
 /**
@@ -174,22 +137,7 @@ export async function doorRefusal(env: Env, userId: string): Promise<Refused | u
   return undefined;
 }
 
-async function daySignup(env: Env, gameDayId: string, userId: string): Promise<string | undefined> {
-  const row = await db(env)
-    .select({ state: schema.signups.state })
-    .from(schema.signups)
-    .where(
-      and(
-        eq(schema.signups.targetType, "game_day"),
-        eq(schema.signups.targetId, gameDayId),
-        eq(schema.signups.userId, userId),
-      ),
-    )
-    .get();
-  return row?.state;
-}
-
-/** On the roster of the session's campaign, or holding a seat at (or hosting) its game day. */
+/** On the roster of the session's campaign. */
 async function atTable(
   env: Env,
   target: NonNullable<Awaited<ReturnType<typeof loadProjectionTarget>>>,
@@ -203,22 +151,6 @@ async function atTable(
       .where(and(eq(schema.campaignMembers.campaignId, target.campaign.id), eq(schema.campaignMembers.userId, userId)))
       .get();
     return member !== undefined;
-  }
-  if (target.gameDay) {
-    if (target.gameDay.hostUserId === userId) return true;
-    const seat = await d
-      .select({ userId: schema.signups.userId })
-      .from(schema.signups)
-      .where(
-        and(
-          eq(schema.signups.targetType, "game_day"),
-          eq(schema.signups.targetId, target.gameDay.id),
-          eq(schema.signups.userId, userId),
-          eq(schema.signups.state, "in"),
-        ),
-      )
-      .get();
-    return seat !== undefined;
   }
   return false;
 }

@@ -3,7 +3,6 @@ import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { FIRST_CIRCLE_ID } from "../circles/index.ts";
 import { DISCORD_EVENT_HORIZON } from "../campaigns/event-cap.ts";
-import { DAY_PUBLISHES } from "../projection/target.ts";
 import { enqueueProjection, enqueueUnprojection } from "../projection/outbox.ts";
 import { throughGovernor } from "./governor.ts";
 import { deleteScheduledEvent, isUnknownEvent, listScheduledEvents } from "./rest.ts";
@@ -183,21 +182,6 @@ async function wantedSessions(env: Env, nowSeconds: number, circleId: string): P
       .all();
     for (const row of next) wanted.add(row.id);
   }
-
-  const days = await d
-    .select({ id: schema.sessions.id })
-    .from(schema.sessions)
-    .innerJoin(schema.gameDays, eq(schema.sessions.gameDayId, schema.gameDays.id))
-    .where(
-      and(
-        gte(schema.sessions.startsAt, nowSeconds),
-        ne(schema.sessions.state, "CANCELLED"),
-        inArray(schema.gameDays.state, [...DAY_PUBLISHES]),
-        eq(sql`coalesce(${schema.gameDays.circleId}, ${FIRST_CIRCLE_ID})`, circleId),
-      ),
-    )
-    .all();
-  for (const row of days) wanted.add(row.id);
 
   return wanted;
 }

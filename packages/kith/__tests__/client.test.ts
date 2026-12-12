@@ -92,11 +92,8 @@ describe('the contract', () => {
       client.roster('x'),
       client.campaignSessions('x'),
       client.session('x'),
-      client.gameDays(),
-      client.gameDay('x'),
       client.poll('x'),
       client.rsvp('x', { intent: 'out' }),
-      client.seat('x', { action: 'seat' }),
       client.answerPoll('x', { dates: [] }),
       client.directory()
     ])

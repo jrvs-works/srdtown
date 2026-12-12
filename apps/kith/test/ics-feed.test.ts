@@ -128,38 +128,17 @@ describe("what is in it", () => {
     expect(uidsIn(text)).toEqual([`${await eventIdFor("mine")}@orrey`]);
   });
 
-  it("narrows to one campaign, and drops the game days with it", async () => {
+  it("narrows to one campaign", async () => {
     await person("ada", "tok-ada");
     await campaign("umbra", "Age of Umbra", ["ada"]);
     await campaign("deeps", "The Deeps", ["ada"]);
     await session("umbra-1", "umbra", 0);
     await session("deeps-1", "deeps", 1);
-    await day("day-1", "ada");
 
-    expect(uidsIn(await (await get("/ics/tok-ada/all.ics")).text())).toHaveLength(3);
+    expect(uidsIn(await (await get("/ics/tok-ada/all.ics")).text())).toHaveLength(2);
     expect(uidsIn(await (await get("/ics/tok-ada/campaign/umbra.ics")).text())).toEqual([
       `${await eventIdFor("umbra-1")}@orrey`,
     ]);
-  });
-
-  it("carries the game days the holder has claimed a seat on", async () => {
-    await person("ada", "tok-ada");
-    await campaign("umbra", "Age of Umbra", ["ada"]);
-    await day("day-1", "ada");
-
-    expect(uidsIn(await (await get("/ics/tok-ada/all.ics")).text())).toEqual([
-      `${await eventIdFor("gd-day-1")}@orrey`,
-    ]);
-  });
-
-  it("leaves out a day the holder withdrew from", async () => {
-    await person("ada", "tok-ada");
-    await campaign("umbra", "Age of Umbra", ["ada"]);
-    await day("day-1", "ada", "out");
-
-    // A day somebody left should leave their calendar, and it does because the
-    // event is simply not emitted.
-    expect(uidsIn(await (await get("/ics/tok-ada/all.ics")).text())).toEqual([]);
   });
 
   it("keeps a cancelled session, marked cancelled", async () => {

@@ -46,8 +46,6 @@ export const SETTING_KEYS = {
    * scheduled events are capped per guild and treated as disposable.
    */
   horizonSessions: "horizon.sessions",
-  /** How long before a game day's session its attendance post goes up, in days. */
-  attendanceLeadDays: "attendance.lead_days",
   /**
    * The hour, on the guild's clock, a running campaign's day-of reminder goes up
    * in its own channel. Campaign sessions take no signups ahead of time: the
@@ -66,15 +64,6 @@ export const SETTING_KEYS = {
   reminderStepsHours: "reminder.steps_hours",
   /** How long a date poll takes answers for, in hours. */
   pollWindowHours: "poll.window_hours",
-  /**
-   * How long before a game day starts its table settles, in hours.
-   *
-   * Long enough that whoever is running it can plan for the people who are
-   * actually coming, short enough that somebody deciding on the day before is
-   * not too late. Forty-eight is the compromise; the organiser can lock sooner
-   * by hand, and nothing unlocks.
-   */
-  gameDayLockLeadHours: "gameday.lock_lead_hours",
   /**
    * The open push channel on the Kith calendar: its id, resource id, shared
    * token and expiry.
@@ -97,12 +86,10 @@ export const SETTING_KEYS = {
 /** Used when the setting has not been written. Stated here, next to the key. */
 export const SETTING_DEFAULTS = {
   [SETTING_KEYS.horizonSessions]: 4,
-  [SETTING_KEYS.attendanceLeadDays]: 10,
   [SETTING_KEYS.dayOfHour]: 8,
   [SETTING_KEYS.jeopardyLeadHours]: 24,
   [SETTING_KEYS.reminderStepsHours]: [72, 24, 2],
   [SETTING_KEYS.pollWindowHours]: 72,
-  [SETTING_KEYS.gameDayLockLeadHours]: 48,
   [SETTING_KEYS.timezone]: "Europe/London",
 } as const;
 

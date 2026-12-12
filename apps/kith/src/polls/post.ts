@@ -1,14 +1,13 @@
 import { eq, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
-import { SETTING_KEYS, requireGuildId } from "../db/settings.ts";
+import { requireGuildId } from "../db/settings.ts";
 import { circleOf } from "../circles/index.ts";
 import { throughGovernor } from "../discord/governor.ts";
 import { asDiscordFailure, postMessage } from "../discord/rest.ts";
 import { claim, record, recordFailure, release } from "../projection/publications.ts";
-import { gameDayAnnouncement, pollClosedNotice, renderPollPost } from "./render.ts";
+import { pollClosedNotice, renderPollPost } from "./render.ts";
 import { pollView } from "./rows.ts";
-import { isStagingParent, schedulingChannel } from "../projection/staging.ts";
 
 /**
  * Posting the poll post — once, and from a job.
@@ -151,51 +150,3 @@ export async function postCloseNotice(env: Env, pollId: string): Promise<string 
   return message.id;
 }
 
-/**
- * Announcing a game day. One message, once.
- *
- * Guarded by a labelled ledger row keyed on the day, so a redelivered job posts
- * nothing further — but the id it returns is **not** written anywhere. Nothing
- * will ever reconcile this message, and storing an id Kith will never use is
- * storing a promise it does not make.
- */
-export async function announceGameDay(env: Env, gameDayId: string): Promise<string | undefined> {
-  const day = await db(env)
-    .select()
-    .from(schema.gameDays)
-    .where(eq(schema.gameDays.id, gameDayId))
-    .get();
-  if (!day) return undefined;
-
-  const staging = await isStagingParent(env, { gameId: day.gameId });
-  const channelId = await schedulingChannel(env, staging, circleOf(day));
-  if (!channelId) {
-    const key = staging ? SETTING_KEYS.stagingChannelId : SETTING_KEYS.schedulingChannelId;
-    throw new Error(`setting ${key} is not seeded — there is nowhere to announce`);
-  }
-
-  const ref = {
-    surface: "discord",
-    kind: "message",
-    targetId: gameDayId,
-    label: "gameday",
-  } as const;
-
-  const payload = gameDayAnnouncement(day);
-  const guildId = await requireGuildId(env, circleOf(day));
-
-  const { mine, publication } = await claim(env, ref, channelId);
-  if (!mine) return publication.remoteId ?? undefined;
-
-  let message;
-  try {
-    message = await throughGovernor(env, guildId, () => postMessage(env, channelId, payload));
-  } catch (error) {
-    if (refused(error)) await release(env, ref);
-    else await recordFailure(env, ref, String(error));
-    throw error;
-  }
-
-  await record(env, ref, message.id);
-  return message.id;
-}

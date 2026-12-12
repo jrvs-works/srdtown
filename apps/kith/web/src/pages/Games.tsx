@@ -29,8 +29,6 @@ export function Games() {
   const live = all.filter((g) => g.state !== "CONCLUDED");
   const groups: [string, GameSummary[]][] = [
     ["Campaigns", live.filter((g) => g.kind === "campaign")],
-    ["Board games", live.filter((g) => g.kind === "board")],
-    ["Other game days", live.filter((g) => g.kind === "day")],
     ["Concluded", all.filter((g) => g.state === "CONCLUDED")],
   ];
 
@@ -147,15 +145,9 @@ export function GameCard({ game }: { game: GameSummary }) {
       <div className="panel-body" style={{ flexGrow: 1 }}>
         {game.label ? <span className="chip system" style={{ alignSelf: "flex-start" }}>{game.label}</span> : null}
         <h3 style={{ fontSize: 20, fontWeight: 600 }}>
-          {game.kind === "day" ? (
-            <Link to="/table/$kind/$id" params={{ kind: "game-day", id: game.slug }} style={{ color: "var(--text)" }}>
-              {game.name}
-            </Link>
-          ) : (
-            <Link to="/games/$slug" params={{ slug: game.slug }} style={{ color: "var(--text)" }}>
-              {game.name}
-            </Link>
-          )}
+          <Link to="/games/$slug" params={{ slug: game.slug }} style={{ color: "var(--text)" }}>
+            {game.name}
+          </Link>
         </h3>
         {game.tagline ? (
           <p className="muted" style={{ fontSize: 13 }}>

@@ -1,6 +1,4 @@
 import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { eq } from "drizzle-orm";
 import { SETTING_KEYS, getSetting, requireGuildId } from "../db/settings.ts";
 import { throughGovernor } from "./governor.ts";
 import { isClosedDm, openDm, postMessage } from "./rest.ts";
@@ -11,23 +9,11 @@ import type { MessagePayload } from "../attendance/render.ts";
 /**
  * DM is how Kith talks to whoever runs a game (Jrvs, 2026-11-24: "DM the main
  * way to communicate with me"). The bot DMs only the person who answers for a
- * game, never players: a campaign's GM, a game day's host, and for anything with
- * neither, the admin named in Settings.
+ * game, never players: a campaign's GM, and for anything without one, the
+ * admin named in Settings.
  */
-export async function runnerOf(
-  env: Env,
-  { campaignId, gameDayId }: { campaignId?: string | null; gameDayId?: string | null },
-): Promise<string | undefined> {
-  if (campaignId) return gmOf(env, campaignId);
-  if (gameDayId) {
-    const day = await db(env)
-      .select({ host: schema.gameDays.hostUserId })
-      .from(schema.gameDays)
-      .where(eq(schema.gameDays.id, gameDayId))
-      .get();
-    return day?.host ?? undefined;
-  }
-  return undefined;
+export async function runnerOf(env: Env, { campaignId }: { campaignId?: string | null }): Promise<string | undefined> {
+  return campaignId ? gmOf(env, campaignId) : undefined;
 }
 
 /** Whoever runs a circle, from its Settings. */

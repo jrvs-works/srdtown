@@ -176,10 +176,14 @@ describe("a date poll's circle", () => {
 
   it("is written on the poll when one is opened", async () => {
     await db(env).insert(schema.games).values({ id: "g-open", name: "Game", circleId: "second" }).onConflictDoNothing();
+    await db(env)
+      .insert(schema.campaigns)
+      .values({ id: "c-open", name: "Forming", kind: "run", state: "FORMING", gameId: "g-open", circleId: "second" })
+      .onConflictDoNothing();
     const result = await openPoll(env, {
       actor: { id: "opener", username: "opener", global_name: null },
+      campaignId: "c-open",
       gameId: "g-open",
-      gameDayKind: "single",
       channelId: "chan",
       dates: [{ startsAt: 2_000_000_000, endsAt: 2_000_010_000, source: "a day" }],
       now: new Date("2026-12-11T00:00:00Z"),

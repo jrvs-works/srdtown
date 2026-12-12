@@ -12,7 +12,7 @@ import { linksForGame, pagesForGame, toMarkdown } from "../cms/content.ts";
  * organisers. Each row is checked against its own visibility on the way out,
  * so a members-only rules link never reaches somebody reading a public table.
  */
-type Kind = "campaign" | "game-day";
+type Kind = "campaign";
 
 export interface TableLink {
   id: string;
@@ -135,10 +135,9 @@ export async function pageFor(
 
 const LINK_KINDS = ["vtt", "sheet", "rules", "doc", "discord", "other"] as const;
 
-/** Whether the campaign or game day a link or page would hang off exists. */
-export async function tableExists(env: Env, kind: Kind, id: string): Promise<boolean> {
-  const table = kind === "campaign" ? schema.campaigns : schema.gameDays;
-  const row = await db(env).select({ id: table.id }).from(table).where(eq(table.id, id)).get();
+/** Whether the campaign a link or page would hang off exists. */
+export async function tableExists(env: Env, _kind: Kind, id: string): Promise<boolean> {
+  const row = await db(env).select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.id, id)).get();
   return row !== undefined;
 }
 
