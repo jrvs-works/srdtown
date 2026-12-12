@@ -18,6 +18,7 @@ import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
 import { StElement, define } from './internal/element'
+import { placeToaster } from './internal/modal'
 import { tokens } from './internal/styles'
 
 /** A notice's colour: `info` (the default), `success`, `warning` or `danger`. */
@@ -461,7 +462,7 @@ export function toast(message: string | Node, options: ToastOptions = {}): () =>
     // A live region that arrives holding its message is often not read out,
     // so a new toaster goes in empty and takes posts a moment later.
     toaster = document.createElement('st-toaster') as StToaster
-    document.body.append(toaster)
+    placeToaster(toaster)
     settling.set(toaster, new Promise(resolve => setTimeout(resolve, 100)))
   }
   const ready = settling.get(toaster)

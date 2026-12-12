@@ -2,9 +2,19 @@
 // Escape closes it and the page behind is inert. Set `open` (or call
 // `show()`) to open it; it fires `st-close` with `{ reason }` when it closes.
 // Content goes in the default slot, buttons in the `actions` slot.
+//
+// With `native` it draws nothing: the site's own <dialog> goes in the slot,
+// in the site's look, and the element drives it. The site owns `open`: Escape,
+// a press outside (not with `alert`) and `close()` fire `st-close`, and the
+// site closes it by setting `open` to false. It opens as a modal (the page
+// behind inert and still, the page's <st-toaster> moved in front with it), or
+// with `contained` as a dialog over one part of the page that keeps focus in
+// itself. Focus starts on `initialFocus` (else the first thing Tab reaches)
+// and goes back to `returnFocus` (else what had it before) when it closes.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit, hasSlotted, watchChildren } from './internal/element'
+import { deepActive, modalClosed, modalOpened, tabbables } from './internal/modal'
 import { tokens } from './internal/styles'
 
 /** Why the dialog closed: its close button, Escape, a press outside it, or the page. */
@@ -86,7 +96,12 @@ export class StDialog extends StElement {
     heading: { type: String },
     size: { type: String, reflect: true },
     closeLabel: { type: String, attribute: 'close-label' },
-    hasActions: { state: true }
+    hasActions: { state: true },
+    native: { type: Boolean, reflect: true },
+    alert: { type: Boolean, reflect: true },
+    contained: { type: Boolean, reflect: true },
+    initialFocus: { attribute: false },
+    returnFocus: { attribute: false }
   }
 
   declare open: boolean
@@ -96,6 +111,16 @@ export class StDialog extends StElement {
   /** The close button's accessible name. Defaults to "Close". */
   declare closeLabel: string
   declare hasActions: boolean
+  /** Drives the site's own <dialog>, in the slot, instead of drawing one. */
+  declare native: boolean
+  /** `native`: a question to answer, so a press outside does not close it (Escape still asks). */
+  declare alert: boolean
+  /** `native`: over one part of the page, not modal; focus stays in it. */
+  declare contained: boolean
+  /** `native`: where focus starts. Else the first thing Tab reaches in it. */
+  declare initialFocus: HTMLElement | null | undefined
+  /** `native`: where focus goes when it closes. Else what had focus before it opened. */
+  declare returnFocus: HTMLElement | null | undefined
 
   constructor() {
     super()
@@ -105,6 +130,18 @@ export class StDialog extends StElement {
     this.closeLabel = 'Close'
     // Shown until the client finds no actions, so server-rendered actions show.
     this.hasActions = true
+    this.native = false
+    this.alert = false
+    this.contained = false
+    // `cancel` and `close` do not bubble: catch them on the way down.
+    this.addEventListener('cancel', event => this.#nativeCancel(event), true)
+    this.addEventListener('close', event => this.#nativeClosed(event), true)
+    this.addEventListener('pointerdown', event => {
+      if (this.native) this.#pressed = event.target
+    })
+    this.addEventListener('click', event => {
+      if (this.native) this.#nativeBackdrop(event)
+    })
   }
 
   #stop: (() => void) | undefined
@@ -119,6 +156,7 @@ export class StDialog extends StElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     this.#stop?.()
+    this.#hide()
   }
 
   get #dialog(): HTMLDialogElement | null {
@@ -130,14 +168,176 @@ export class StDialog extends StElement {
     this.open = true
   }
 
-  /** Closes the dialog and fires `st-close` with `reason` (default `action`). */
+  /**
+   * Closes the dialog and fires `st-close` with `reason` (default `action`).
+   * `native`: only asks, by the event; the site closes it.
+   */
   close(reason: DialogCloseReason = 'action'): void {
     if (!this.open) return
-    this.open = false
+    if (!this.native) this.open = false
     emit(this, 'st-close', { reason })
   }
 
+  /** `native`: the site's <dialog> it drives. */
+  get #own(): HTMLDialogElement | null {
+    return this.querySelector(':scope > dialog')
+  }
+
+  /** `native`: the <dialog> it has open. */
+  #shown: HTMLDialogElement | undefined
+  /** `native`: what had focus before it opened. */
+  #opener: Element | null = null
+  /** `native`: stops listening to the document. */
+  #unlisten: (() => void) | undefined
+
+  #sync(): void {
+    if (!this.native) return
+    if (this.open && this.isConnected) this.#reveal()
+    else this.#hide()
+  }
+
+  #reveal(): void {
+    const dialog = this.#own
+    if (dialog === null || this.#shown === dialog) return
+    this.#hide()
+    this.#opener = deepActive()
+    this.#shown = dialog
+    if (this.contained) dialog.show()
+    else if (typeof dialog.showModal === 'function') dialog.showModal()
+    else dialog.setAttribute('open', '')
+    if (!this.contained) modalOpened(dialog)
+    const keydown = (event: KeyboardEvent): void => this.#nativeKey(event)
+    const pointerdown = (event: PointerEvent): void => this.#outside(event)
+    const focusin = (event: FocusEvent): void => this.#strayFocus(event)
+    // On the document, in the bubbling phase: a press the page's own
+    // handlers inside the dialog already took (an inline edit's Escape) has
+    // been marked by then.
+    document.addEventListener('keydown', keydown)
+    if (this.contained) {
+      document.addEventListener('pointerdown', pointerdown, true)
+      document.addEventListener('focusin', focusin)
+    }
+    this.#unlisten = () => {
+      document.removeEventListener('keydown', keydown)
+      document.removeEventListener('pointerdown', pointerdown, true)
+      document.removeEventListener('focusin', focusin)
+    }
+    this.#focusStart(dialog)
+  }
+
+  #focusStart(dialog: HTMLDialogElement): void {
+    const start = this.initialFocus ?? tabbables(dialog)[0]
+    if (start?.isConnected) {
+      start.focus()
+      return
+    }
+    if (!dialog.hasAttribute('tabindex')) dialog.tabIndex = -1
+    dialog.focus()
+  }
+
+  #hide(): void {
+    const dialog = this.#shown
+    if (dialog === undefined) return
+    this.#shown = undefined
+    this.#unlisten?.()
+    this.#unlisten = undefined
+    const active = deepActive()
+    if (dialog.open) dialog.close()
+    modalClosed(dialog)
+    // Give focus back only if it was still in the dialog (or lost with it),
+    // never taking it from where the person has since put it.
+    const lost = active === null || active === document.body || dialog.contains(active)
+    const target = this.returnFocus ?? this.#opener
+    this.#opener = null
+    if (lost && target instanceof HTMLElement && target.isConnected) target.focus()
+  }
+
+  /** `native`: did `event` happen in this dialog, and not in an open one inside it? */
+  #front(event: Event): boolean {
+    const dialog = this.#shown
+    return (
+      dialog !== undefined &&
+      event.target instanceof Element &&
+      event.target.closest('dialog[open]') === dialog
+    )
+  }
+
+  #nativeKey(event: KeyboardEvent): void {
+    if (!this.#front(event) || event.defaultPrevented) return
+    if (event.key === 'Escape' && !event.isComposing) {
+      event.preventDefault()
+      this.close('escape')
+    } else if (event.key === 'Tab' && this.contained) {
+      this.#wrapTab(event)
+    }
+  }
+
+  /** `contained`: Tab past either end comes round to the other. */
+  #wrapTab(event: KeyboardEvent): void {
+    const dialog = this.#shown
+    if (dialog === undefined) return
+    const stops = tabbables(dialog)
+    const first = stops[0]
+    const last = stops.at(-1)
+    const active = deepActive()
+    if (first === undefined || last === undefined) {
+      event.preventDefault()
+      return
+    }
+    if (event.shiftKey && (active === first || active === dialog)) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
+  /** `contained`: focus that lands outside it is brought back. */
+  #strayFocus(event: FocusEvent): void {
+    const dialog = this.#shown
+    if (dialog === undefined || !(event.target instanceof Node) || dialog.contains(event.target))
+      return
+    this.#focusStart(dialog)
+  }
+
+  /** `contained`: a press outside it closes it, unless it is an `alert`. */
+  #outside(event: PointerEvent): void {
+    const dialog = this.#shown
+    if (dialog === undefined || this.alert) return
+    if (event.target instanceof Node && dialog.contains(event.target)) return
+    this.close('backdrop')
+  }
+
+  #nativeCancel(event: Event): void {
+    if (!this.native || event.target !== this.#shown) return
+    // Escape (or the platform's back gesture): asked, not done.
+    event.preventDefault()
+    this.close('escape')
+  }
+
+  #nativeClosed(event: Event): void {
+    const dialog = this.#shown
+    if (!this.native || event.target !== dialog || dialog.open) return
+    // The browser closed it itself (a form with method="dialog"): follow it.
+    this.#hide()
+    this.close('escape')
+  }
+
+  #nativeBackdrop(event: MouseEvent): void {
+    const dialog = this.#shown
+    const started = this.#pressed
+    this.#pressed = null
+    if (dialog === undefined || this.alert || this.contained) return
+    if (event.target !== dialog || started !== dialog) return
+    if (outsideBox(dialog, event)) this.close('backdrop')
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
+    if (this.native) {
+      if (changed.has('open') || changed.has('native')) this.#sync()
+      return
+    }
     if (!changed.has('open')) return
     const dialog = this.#dialog
     if (dialog === null) return
@@ -170,18 +370,11 @@ export class StDialog extends StElement {
     const started = this.#pressed
     this.#pressed = null
     if (event.target !== dialog || started !== dialog) return
-    // The <dialog> is the target both for its backdrop and for its own padding
-    // or scrollbar: close only when the press was outside its box.
-    const box = dialog.getBoundingClientRect()
-    const inside =
-      event.clientX >= box.left &&
-      event.clientX <= box.right &&
-      event.clientY >= box.top &&
-      event.clientY <= box.bottom
-    if (!inside || box.width === 0) this.close('backdrop')
+    if (outsideBox(dialog, event)) this.close('backdrop')
   }
 
   protected override render(): TemplateResult {
+    if (this.native) return html`<slot @slotchange=${() => this.#sync()}></slot>`
     return html`<dialog
       part="dialog"
       aria-labelledby=${this.heading ? 'heading' : nothing}
@@ -207,3 +400,17 @@ export class StDialog extends StElement {
 }
 
 define('st-dialog', StDialog)
+
+/**
+ * The <dialog> is the target both for its backdrop and for its own padding or
+ * scrollbar: a press is outside only when it lands beyond its box.
+ */
+function outsideBox(dialog: HTMLDialogElement, event: MouseEvent): boolean {
+  const box = dialog.getBoundingClientRect()
+  const inside =
+    event.clientX >= box.left &&
+    event.clientX <= box.right &&
+    event.clientY >= box.top &&
+    event.clientY <= box.bottom
+  return !inside || box.width === 0
+}

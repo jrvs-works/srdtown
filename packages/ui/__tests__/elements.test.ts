@@ -48,6 +48,7 @@ import type { StTabs } from '../src/tabs'
 import '../src/tab-list'
 import '../src/tabs'
 import { toast } from '../src/toaster'
+import '../src/toaster'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -910,6 +911,168 @@ describe('overlays', () => {
     if (native.open === false) native.dispatchEvent(new Event('close'))
     expect((await closed).detail.reason).toBe('escape')
     expect(dialog.open).toBe(false)
+  })
+
+  test("st-dialog native drives the site's dialog; the site owns open", async () => {
+    document.body.innerHTML = '<button id="opener">Open</button>'
+    const opener = document.getElementById('opener') as HTMLButtonElement
+    opener.focus()
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><h2>Rename</h2><button id="first">×</button><input /></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const dialog = host.querySelector('dialog') as HTMLDialogElement
+    expect(host.shadowRoot?.querySelector('header')).toBeNull()
+    expect(dialog.open).toBe(true)
+    expect(document.activeElement?.id).toBe('first')
+
+    // Escape asks; it stays open until the site says otherwise.
+    const asked = nextEvent<CustomEvent<{ reason: string }>>(host, 'st-close')
+    const escPress = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true
+    })
+    dialog.querySelector('input')?.dispatchEvent(escPress)
+    expect((await asked).detail.reason).toBe('escape')
+    expect(escPress.defaultPrevented).toBe(true)
+    expect(dialog.open).toBe(true)
+
+    host.open = false
+    await host.updateComplete
+    expect(dialog.open).toBe(false)
+    expect(document.activeElement).toBe(opener)
+  })
+
+  test('st-dialog native leaves an Escape the page already took', async () => {
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><input /></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const input = host.querySelector('input') as HTMLInputElement
+    input.addEventListener('keydown', event => event.preventDefault())
+    let asked = 0
+    host.addEventListener('st-close', () => asked++)
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    )
+    expect(asked).toBe(0)
+  })
+
+  test('st-dialog native: a backdrop press closes it, but not an alert', async () => {
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog role="alertdialog"><p>Sure?</p></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const dialog = host.querySelector('dialog') as HTMLDialogElement
+    const reasons: string[] = []
+    host.addEventListener('st-close', event => reasons.push((event as CustomEvent).detail.reason))
+    const press = (): void => {
+      dialog.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      dialog.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: -10, clientY: -10 }))
+    }
+    press()
+    expect(reasons).toEqual(['backdrop'])
+    host.alert = true
+    await host.updateComplete
+    press()
+    expect(reasons).toEqual(['backdrop'])
+  })
+
+  test('st-dialog native moves the toaster in front with it and back', async () => {
+    document.body.innerHTML = '<main><st-toaster></st-toaster></main>'
+    const main = document.querySelector('main') as HTMLElement
+    const toaster = document.querySelector('st-toaster') as HTMLElement
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><p>One</p></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    expect(toaster.parentElement).toBe(host.querySelector('dialog'))
+
+    const inner = document.createElement('st-dialog') as StDialog
+    inner.native = true
+    inner.innerHTML = '<dialog><p>Two</p></dialog>'
+    document.body.append(inner)
+    inner.open = true
+    await inner.updateComplete
+    expect(toaster.parentElement).toBe(inner.querySelector('dialog'))
+
+    inner.remove()
+    expect(toaster.parentElement).toBe(host.querySelector('dialog'))
+    host.open = false
+    await host.updateComplete
+    expect(toaster.parentElement).toBe(main)
+    expect(document.documentElement.style.overflowY + document.body.style.overflowY).toBe('')
+  })
+
+  test('a toaster made while a modal is open is made in it', async () => {
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><p>One</p></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    toast('Saved')
+    const toaster = document.querySelector('st-toaster') as HTMLElement
+    expect(toaster.parentElement).toBe(host.querySelector('dialog'))
+    host.remove()
+    expect(toaster.parentElement).toBe(document.body)
+  })
+
+  test('st-dialog native: Escape in a dialog inside another closes only the inner one', async () => {
+    const outer = document.createElement('st-dialog') as StDialog
+    outer.native = true
+    outer.innerHTML = '<dialog><st-dialog native><dialog><input /></dialog></st-dialog></dialog>'
+    document.body.append(outer)
+    outer.open = true
+    await outer.updateComplete
+    const inner = outer.querySelector('st-dialog') as StDialog
+    inner.open = true
+    await inner.updateComplete
+    const reasons: string[] = []
+    outer.addEventListener('st-close', event => {
+      if (event.target === outer) reasons.push('outer')
+    })
+    inner.addEventListener('st-close', () => reasons.push('inner'))
+    inner
+      .querySelector('input')
+      ?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      )
+    expect(reasons).toEqual(['inner'])
+  })
+
+  test('st-dialog native contained: Tab comes round and a press outside closes it', async () => {
+    document.body.innerHTML = '<button id="away">Away</button>'
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.contained = true
+    host.innerHTML = '<dialog><button id="a">A</button><button id="b">B</button></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    expect(document.documentElement.style.overflowY).toBe('')
+    expect(document.activeElement?.id).toBe('a')
+    const b = document.getElementById('b') as HTMLButtonElement
+    b.focus()
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    b.dispatchEvent(tab)
+    expect(tab.defaultPrevented).toBe(true)
+    expect(document.activeElement?.id).toBe('a')
+    const reasons: string[] = []
+    host.addEventListener('st-close', event => reasons.push((event as CustomEvent).detail.reason))
+    document
+      .getElementById('away')
+      ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    expect(reasons).toEqual(['backdrop'])
   })
 
   test('confirmDialog resolves to the answer and cleans up', async () => {

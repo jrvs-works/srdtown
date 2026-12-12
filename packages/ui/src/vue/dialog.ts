@@ -8,11 +8,21 @@ export type DialogProps = {
   readonly heading?: string
   readonly size?: 'default' | 'wide'
   readonly closeLabel?: string
+  readonly native?: boolean
+  readonly alert?: boolean
+  readonly contained?: boolean
+  readonly initialFocus?: HTMLElement | null
+  readonly returnFocus?: HTMLElement | null
 }
 
 export const Dialog: VueWrapper<DialogProps> = wrapVue<DialogProps>('StDialog', 'st-dialog', [
   'open',
   'heading',
   'size',
-  'closeLabel'
+  'closeLabel',
+  'native',
+  'alert',
+  'contained',
+  'initialFocus',
+  'returnFocus'
 ])
