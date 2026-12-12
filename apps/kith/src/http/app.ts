@@ -69,6 +69,7 @@ import {
   rosterRows,
 } from "../campaigns/roster-write.ts";
 import { HOME_CIRCLE } from "../circles/index.ts";
+import { CmsNotReachable, importWords } from "../cms/import.ts";
 
 /** A same-origin path with one query parameter set. */
 function withQuery(path: string, key: string, value: string): string {
@@ -480,6 +481,20 @@ export function createApp() {
    * does the work — the console is a caller, not a second implementation, which
    * is what keeps "every write lands in audit_log" true rather than hopeful.
    */
+  /**
+   * EmDash's words into D1 and its media into R2 (src/cms/import.ts), for the
+   * console's organisers. Safe to run again: it updates in place and deletes
+   * nothing.
+   */
+  app.post("/api/words/import", async (c) => {
+    try {
+      return c.json(await importWords(c.env, c.get("userId")));
+    } catch (error) {
+      if (error instanceof CmsNotReachable) return c.json({ error: error.message }, 503);
+      throw error;
+    }
+  });
+
   app.post("/api/campaigns", async (c) =>
     refusable(c, async () => {
       const id = await createCampaign(c.env, await c.req.json(), c.get("userId"));

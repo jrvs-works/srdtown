@@ -10,6 +10,26 @@ The Kith Worker reads published entries from EmDash's content API over a
 `CMS` service binding, with a read-only API token. It never reads EmDash's
 tables directly, and never writes to EmDash.
 
+## Retiring EmDash (phase 11)
+
+EmDash is on its way out: Kith will manage its own words. Step one is already
+in place:
+
+- **Words move into D1.** `words` holds one row per entry (collection, slug,
+  the entry's fields as EmDash shaped them, its circle, its order). Once a
+  collection has rows there, Kith reads it from D1 and stops asking EmDash
+  (`src/cms/client.ts`); until then EmDash still answers.
+- **Media stay in R2.** Kith binds `kith-emdash-media` itself (`MEDIA`) and
+  serves `/media/<key>` from it, asking kith-cms only for a file R2 lacks.
+- **The import.** An organiser runs `POST /api/words/import` (signed in to the
+  console) once, in production. It copies every published entry into `words`,
+  makes sure each file they name is in R2, and answers what it did. It can be
+  run again: it updates by slug and deletes nothing.
+
+After the import, the dashboard's Table Page tab and Site words page edit
+`words` directly. Then the `CMS` binding, kith-cms (`cms/`) and
+admin.kith.town are removed.
+
 ## What lives where
 
 | EmDash (words)                                   | D1 (state)                                         |

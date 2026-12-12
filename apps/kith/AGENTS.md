@@ -20,14 +20,14 @@ rules that are easy to violate by accident.
   that came *from* that message. The one exception is the cutover strip-components step.
 - **Kith's database is the source of truth.** Discord and Google are projections. Never
   read state back out of a Discord message.
-- **Words live in EmDash; state lives in D1.** Every word a visitor reads (game copy,
-  characters, knowledge pages, links, the site's own copy) is written in kith-cms
-  (`cms/`, admin at admin.kith.town) and read over the `CMS` service binding.
-  Anything a rule reads (rosters, attendance, schedules, signups, visibility of a
-  table) stays in D1. A game is born in EmDash; its D1 row follows it. The
-  exceptions are words people write on the site, because they can't reach the CMS:
-  a player's own character, kept on their roster row, and a session's episode name,
-  given by its GM afterwards and kept on the session row. `docs/CMS.md`.
+- **Words are leaving EmDash for D1's `words` table.** Every word a visitor reads (game
+  copy, characters, knowledge pages, links, the site's own copy) is an entry of a
+  collection: read from `words` once that collection has rows there, otherwise from
+  kith-cms over the `CMS` binding (`src/cms/client.ts`). Media are served from the
+  `MEDIA` R2 bucket. Add no new reader of the CMS binding: it is being removed
+  (`docs/CMS.md`, "Retiring EmDash"). Anything a rule reads (rosters, attendance,
+  schedules, signups, visibility of a table) stays in its own D1 tables. A player's own
+  character stays on their roster row, and a session's episode name on the session row.
 - **Discord is the only identity system.** `identify` scope only; never request `guilds`.
   Who may run a circle is `canAct` (`src/hub/visibility.ts`) and nothing else: its owner
   and organisers, which Kith stores, its server's organiser role, read with the bot token
