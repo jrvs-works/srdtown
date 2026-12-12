@@ -280,9 +280,10 @@ export class StDialog extends StElement {
   #focusStart(dialog: HTMLDialogElement): void {
     const wanted = this.initialFocus
     // The site's choice, then its own `autofocus`, then the first Tab stop.
-    const start = wanted?.isConnected
-      ? wanted
-      : (dialog.querySelector<HTMLElement>('[autofocus]') ?? tabbables(dialog)[0])
+    const start =
+      wanted?.isConnected && within(dialog, wanted)
+        ? wanted
+        : (dialog.querySelector<HTMLElement>('[autofocus]') ?? tabbables(dialog)[0])
     if (start !== undefined) {
       start.focus()
       return
@@ -294,7 +295,8 @@ export class StDialog extends StElement {
     dialog.focus()
   }
 
-  #hide(): void {
+  /** Lets go of the shown dialog. `refocus`: focus goes back even if it has already moved (the browser moved it). */
+  #hide(refocus = false): void {
     const dialog = this.#shown
     if (dialog === undefined) return
     this.#shown = undefined
@@ -308,7 +310,7 @@ export class StDialog extends StElement {
     modalClosed(dialog)
     // Give focus back only if it was still in the dialog (or lost with it),
     // never taking it from where the person has since put it.
-    const lost = active === null || active === document.body || within(dialog, active)
+    const lost = refocus || active === null || active === document.body || within(dialog, active)
     const target = this.returnFocus ?? this.#opener
     this.#opener = null
     if (lost && target instanceof HTMLElement && target.isConnected) target.focus()
@@ -386,11 +388,15 @@ export class StDialog extends StElement {
   #nativeClosed(event: Event): void {
     const dialog = this.#shown
     if (!this.native || event.target !== dialog || dialog.open) return
-    // The browser closed it itself: a form with method="dialog" (an answer)
-    // or a close request (a dismissal). Follow it, as
-    // the drawn dialog does, so `open` says what is on screen.
-    this.#hide()
-    this.close(this.#submitted ? 'action' : 'escape')
+    // It closed without the element: the site closed it while answering an
+    // `st-close` (nothing more to say), or the browser did, for a form with
+    // method="dialog" (an answer) or a close request (a dismissal). Follow
+    // it, as the drawn dialog does, so `open` says what is on screen.
+    const answering = this.#closing
+    const reason = this.#submitted ? 'action' : 'escape'
+    // The browser has already put focus back where it was: send it on to `returnFocus`.
+    this.#hide(true)
+    if (!answering) this.close(reason)
     this.open = false
   }
 

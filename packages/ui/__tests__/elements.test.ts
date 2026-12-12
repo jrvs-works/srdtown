@@ -1156,6 +1156,29 @@ describe('overlays', () => {
     expect(host.open).toBe(false)
   })
 
+  test('st-dialog native: a site that closes its own dialog hears one st-close', async () => {
+    const host = document.createElement('st-dialog') as StDialog
+    host.native = true
+    host.innerHTML = '<dialog><input /></dialog>'
+    document.body.append(host)
+    host.open = true
+    await host.updateComplete
+    const dialog = host.querySelector('dialog') as HTMLDialogElement
+    let heard = 0
+    host.addEventListener('st-close', () => {
+      heard++
+      dialog.close()
+      dialog.dispatchEvent(new Event('close'))
+    })
+    host
+      .querySelector('input')
+      ?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      )
+    expect(heard).toBe(1)
+    expect(host.open).toBe(false)
+  })
+
   test('st-dialog native opens again when moved while open', async () => {
     document.body.innerHTML = '<section></section>'
     const host = document.createElement('st-dialog') as StDialog
