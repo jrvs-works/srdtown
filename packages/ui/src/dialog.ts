@@ -304,16 +304,16 @@ export class StDialog extends StElement {
     const keydown = (event: KeyboardEvent): void => this.#nativeKey(event)
     const pointerdown = (event: PointerEvent): void => this.#outside(event)
     const focusin = (event: FocusEvent): void => this.#strayFocus(event)
-    // On the document, in the bubbling phase: a press the page's own
-    // handlers inside the dialog already took (an inline edit's Escape) has
-    // been marked by then.
-    document.addEventListener('keydown', keydown)
+    // On the window, in the bubbling phase: a press the page's own handlers
+    // already took (an inline edit's Escape, a hover popover in it, anything
+    // listening on the document) has been marked by then.
+    window.addEventListener('keydown', keydown)
     if (this.contained) {
       document.addEventListener('pointerdown', pointerdown, true)
       document.addEventListener('focusin', focusin)
     }
     this.#unlisten = () => {
-      document.removeEventListener('keydown', keydown)
+      window.removeEventListener('keydown', keydown)
       document.removeEventListener('pointerdown', pointerdown, true)
       document.removeEventListener('focusin', focusin)
     }
@@ -425,7 +425,9 @@ export class StDialog extends StElement {
   /** `contained`: a press outside it closes it, unless it is an `alert`. */
   #outside(event: PointerEvent): void {
     const dialog = this.#shown
-    if (dialog === undefined || this.alert || !(event.target instanceof Node)) return
+    // One question at a time: a second press while the site answers asks nothing more.
+    if (dialog === undefined || this.alert || this.#closing || !(event.target instanceof Node))
+      return
     if (within(dialog, event.target) || onToaster(event) || this.#inOtherModal(event)) return
     // A press on what opened it is that control's to answer (a toggle closes it itself).
     // Both what opened it and where focus goes back count as its controls.
@@ -484,7 +486,7 @@ export class StDialog extends StElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has('native') && !this.native) this.#hide()
-    if (changed.has('open') && !this.open) this.#dismissed = false
+    if ((changed.has('open') && !this.open) || changed.has('native')) this.#dismissed = false
     if (changed.has('contained') && this.#shown !== undefined) {
       // Another kind of dialog now: open it again as that.
       this.#hide()

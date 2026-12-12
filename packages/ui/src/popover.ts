@@ -311,7 +311,7 @@ export class StPopover extends StElement {
 
   #listen(on: boolean): void {
     document.removeEventListener('click', this.#outside)
-    document.removeEventListener('keydown', this.#escape, true)
+    document.removeEventListener('keydown', this.#escape)
     if (this.#frame !== undefined) cancelAnimationFrame(this.#frame)
     this.#frame = undefined
     this.#sight?.disconnect()
@@ -320,9 +320,9 @@ export class StPopover extends StElement {
     this.#seen = true
     if (!on) return
     document.addEventListener('click', this.#outside)
-    // Capturing: a hover popover answers Escape before anything listening on
-    // the way back up (a dialog it is in) can.
-    document.addEventListener('keydown', this.#escape, true)
+    // Bubbling, so a handler on the way (a listbox closing) can take the key
+    // first; a dialog around it listens on the window, after this.
+    document.addEventListener('keydown', this.#escape)
     // Only a panel in the top layer needs following; in place, it moves with the page.
     if (this.live && typeof requestAnimationFrame === 'function') {
       this.#frame = requestAnimationFrame(this.#follow)
